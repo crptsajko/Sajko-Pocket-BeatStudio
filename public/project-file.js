@@ -1,0 +1,142 @@
+import { PAD_COUNT } from './banks.js';
+import { kits } from './kits.js';
+import { BARS, LANES } from './song.js';
+import { PAD_PLAY_MODES } from './live-pads.js';
+import { MAX_STRAIGHT_STEPS, MAX_TRIPLET_STEPS } from './rhythm.js';
+
+export const MAX_PROJECT_FILE = 64 * 1024 * 1024;
+const MAX_HEADER = 2 * 1024 * 1024;
+const MAGIC = [83, 65, 74, 79, 1, 0, 0, 0];
+const littleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+const object = (value) => value && typeof value === 'object' && !Array.isArray(value);
+const between = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
+const integer = (value, min, max) => Number.isInteger(value) && between(value, min, max);
+const optional = (value, check) => value === undefined || check(value);
+const bool = (value) => typeof value === 'boolean';
+const text = (value, max) => typeof value === 'string' && value.length <= max;
+const sized = (value, count, check) => Array.isArray(value) && value.length === count && value.every(check);
+const bankKits = new Set(['empty', ...kits.map(({ id }) => id)]);
+const scopes = new Set(['off', 'glue', 'punch', 'smooth', 'tight', 'custom']);
+const compressors = { threshold: [-60, 0], ratio: [1, 20], knee: [0, 40], attack: [0, 250], release: [1, 1000], makeup: [-12, 18] };
+const fxNumbers = {
+  saturation: [0, 100], satBias: [-50, 50], satMix: [0, 100], delayMix: [0, 100],
+  delayTime: [40, 900], delayFeedback: [0, 72], delayTone: [500, 16000], reverbMix: [0, 100], reverbTail: [100, 3000], reverbPre: [0, 150],
+};
+
+function validFx(fx) {
+  return object(fx) && optional(fx.compressor, (name) => scopes.has(name)) &&
+    optional(fx.reverb, (name) => ['room', 'hall', 'plate'].includes(name)) &&
+    optional(fx.satShape, (name) => ['soft', 'hard', 'tape'].includes(name)) &&
+    optional(fx.comp, (comp) => object(comp) && Object.entries(compressors).every(([key, [min, max]]) => optional(comp[key], (n) => between(n, min, max)))) &&
+    Object.entries(fxNumbers).every(([key, [min, max]]) => optional(fx[key], (n) => between(n, min, max)));
+}
+
+function note(value) {
+  return object(value) && integer(value.pad, 0, PAD_COUNT - 1) && integer(value.key, 0, 127) &&
+    between(value.velocity, 1, 100) && (value.ticks === undefined ? integer(value.length, 1, 64) : integer(value.ticks, 1, 64));
+}
+
+function pad(value) {
+  return object(value) && between(value.volume, 0, 100) && between(value.pan, -100, 100) && between(value.pitch, -24, 24) &&
+    between(value.start, 0, 1) && between(value.end, 0, 1) && value.start < value.end &&
+    ['mute', 'solo', 'reverse', 'loop'].every((key) => optional(value[key], bool)) &&
+    optional(value.playMode, (mode) => Object.hasOwn(PAD_PLAY_MODES, mode)) &&
+    optional(value.choke, (key) => ['', 'A', 'B', 'C', 'D'].includes(key)) &&
+    optional(value.fitBeats, (n) => [0, 1, 2, 4, 8].includes(n));
+}
+
+const isSlot = (key) => /^(0|[1-9]\d?)$/.test(key) && Number(key) < PAD_COUNT;
+
+function validProject(data) {
+  const validNotes = (rows, steps) => sized(rows, 4, (row) => sized(row, steps,
+    (step) => Array.isArray(step) && step.length <= PAD_COUNT * 128 && step.every(note)));
+  const hits = (rows) => sized(rows, 4, (row) => sized(row, PAD_COUNT, (mask) => integer(mask, 0, 1048575)));
+  return object(data) && !Object.hasOwn(data, 'samples') && text(data.name, 120) && between(data.bpm, 40, 240) &&
+    between(data.swing, 0, 75) && between(data.master, 0, 100) && bool(data.metronome) &&
+    integer(data.active, 0, 3) && integer(data.bank, 0, 3) && sized(data.kits, 4, (kit) => bankKits.has(kit)) &&
+    sized(data.settings, PAD_COUNT, pad) && hits(data.patterns) && hits(data.tripletPatterns) &&
+    validNotes(data.notes, MAX_STRAIGHT_STEPS) && validNotes(data.tripletNotes, MAX_TRIPLET_STEPS) &&
+    sized(data.song, LANES.length, (lane) => sized(lane, BARS, (pattern) => integer(pattern, -1, 3))) &&
+    optional(data.meter, (value) => ['2/4', '3/4', '4/4', '5/4', '6/8', '7/8'].includes(value)) &&
+    optional(data.grid, (value) => ['straight', 'triplet'].includes(value)) &&
+    optional(data.countIn, (n) => integer(n, 0, 2)) && optional(data.clickVolume, (n) => between(n, 0, 100)) &&
+    optional(data.mix, (mix) => object(mix) && validFx(mix.master) && object(mix.pads) &&
+      Object.entries(mix.pads).every(([key, fx]) => isSlot(key) && validFx(fx)));
+}
+
+function sourceDetails(source) {
+  if (!object(source) || !text(source.url, 4000) || !text(source.license, 400)) return;
+  try {
+    const url = new URL(source.url);
+    if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) {
+      return { url: url.href, license: source.license };
+    }
+  } catch { /* An invalid source URL isn't restored as a link. */ }
+}
+
+const bad = () => new Error('That file is not a valid SAJO project, or uses a newer format.');
+function channelBytes(channel) {
+  if (littleEndian) return new Uint8Array(channel.buffer, channel.byteOffset, channel.byteLength);
+  const view = new DataView(new ArrayBuffer(channel.byteLength));
+  channel.forEach((value, index) => view.setFloat32(index * 4, value, true));
+  return new Uint8Array(view.buffer);
+}
+
+export function writeProjectFile(project) {
+  const { samples, ...data } = project;
+  const entries = [];
+  const parts = [];
+  let length = 0;
+  for (const [key, sample] of Object.entries(samples)) {
+    const { name, rate, channels, source } = sample;
+    const frames = channels[0].length;
+    for (const channel of channels) {
+      length += channel.byteLength;
+      if (length > MAX_PROJECT_FILE) throw new Error('This project is too large for a portable file (64 MB limit).');
+      parts.push(channelBytes(channel));
+    }
+    entries.push({ pad: Number(key), name, rate, frames, channels: channels.length, source: sourceDetails(source) });
+  }
+  const header = new TextEncoder().encode(JSON.stringify({ data, entries }));
+  const padded = Math.ceil(header.length / 4) * 4;
+  if (header.length > MAX_HEADER || 12 + padded + length > MAX_PROJECT_FILE) {
+    throw new Error('This project is too large for a portable file (64 MB limit).');
+  }
+  const prefix = new Uint8Array(12 + padded);
+  prefix.set(MAGIC);
+  new DataView(prefix.buffer).setUint32(8, header.length, true);
+  prefix.set(header, 12);
+  return new Blob([prefix, ...parts], { type: 'application/octet-stream' });
+}
+
+export function readProjectFile(buffer) {
+  if (buffer.byteLength < 12 || buffer.byteLength > MAX_PROJECT_FILE) throw bad();
+  const view = new DataView(buffer);
+  if (!MAGIC.every((value, index) => view.getUint8(index) === value)) throw bad();
+  const length = view.getUint32(8, true);
+  let offset = 12 + Math.ceil(length / 4) * 4;
+  if (length > MAX_HEADER || offset > buffer.byteLength) throw bad();
+  let meta;
+  try { meta = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(buffer, 12, length))); }
+  catch { throw bad(); }
+  if (!object(meta) || !validProject(meta.data) || !Array.isArray(meta.entries) || meta.entries.length > PAD_COUNT) throw bad();
+  const samples = {};
+  for (const entry of meta.entries) {
+    if (!object(entry) || !integer(entry.pad, 0, PAD_COUNT - 1) || samples[entry.pad] || !text(entry.name, 400) ||
+      !integer(entry.rate, 8000, 192000) || !integer(entry.frames, 1, entry.rate * 60) || !integer(entry.channels, 1, 2) ||
+      offset + entry.frames * entry.channels * 4 > buffer.byteLength) throw bad();
+    const channels = [];
+    for (let ch = 0; ch < entry.channels; ch++) {
+      // IndexedDB stores backing buffers. Keep each channel independent of the full archive.
+      const channel = littleEndian ? new Float32Array(buffer, offset, entry.frames).slice() :
+        Float32Array.from({ length: entry.frames }, (_, i) => view.getFloat32(offset + i * 4, true));
+      if (!channel.every((value) => between(value, -16, 16))) throw bad();
+      channels.push(channel);
+      offset += entry.frames * 4;
+    }
+    const source = sourceDetails(entry.source);
+    samples[entry.pad] = { name: entry.name, rate: entry.rate, channels, ...(source && { source }) };
+  }
+  if (offset !== buffer.byteLength) throw bad();
+  return { ...meta.data, samples };
+}

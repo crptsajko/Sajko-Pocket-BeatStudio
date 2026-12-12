@@ -1,0 +1,52 @@
+import { build } from 'esbuild';
+import { readFile, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const dest = process.argv[2] ?? 'SAJO.html';
+const read = (path) => readFile(resolve(root, path), 'utf8');
+const bundle = async (entry, options = {}) => (await build({
+  absWorkingDir: root, target: ['chrome109'], platform: 'browser', entryPoints: [entry],
+  bundle: true, format: 'iife', write: false, minify: true, legalComments: 'inline', ...options,
+})).outputFiles[0].text;
+const externalEncoder = {
+  name: 'unmodified-encoder',
+  setup(builder) {
+    builder.onResolve({ filter: /^\.\/lame-encoder\.js$/ }, (args) => ({ path: args.path, external: true }));
+  },
+};
+const [template, style, icon, app, worklet, encoder, license, lgpl, gpl] = await Promise.all([
+  read('public/index.html'), read('public/studio.css'), read('public/mark.svg'),
+  bundle('public/studio.js', { plugins: [externalEncoder] }), bundle('public/take-worklet.js'),
+  read('public/lame-encoder.js'), read('public/licenses/lamejs-license.txt'), read('public/licenses/lamejs-lgpl-v3.txt'), read('public/licenses/lamejs-gpl-v3.txt'),
+]);
+const base64 = (content) => Buffer.from(content).toString('base64');
+const safeScript = (content) => content.replace(/<\/script\b/gi, '<\\/script');
+const iconUrl = 'data:image/svg+xml;base64,' + base64(icon);
+const makeModules = `(() => {
+  const toModule = (id) => {
+    const bytes = Uint8Array.from(atob(document.getElementById(id).textContent.trim()), (c) => c.charCodeAt(0));
+    return URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' }));
+  };
+  let mp3Url, workletUrl;
+  window.SajoPortable = {
+    get mp3Url() { return mp3Url ||= toModule('portable-lame-module'); },
+    get workletUrl() { return workletUrl ||= toModule('portable-take-worklet'); },
+  };
+})();`;
+const offline = template
+  .replaceAll('"mark.svg"', '"' + iconUrl + '"')
+  .replace(/<link rel="stylesheet" href="studio\.css(?:\?[^"]*)?">/, () => '<style>\n' + style + '\n</style>')
+  .replace(/  <script type="module" src="studio\.js(?:\?[^"]*)?"><\/script>/, '')
+  .replace('</body>', () => `
+  <!-- Unmodified @breezystack/lamejs 1.2.7 (LAME, LGPL):
+       https://lame.sourceforge.io/
+       Corresponding source: https://github.com/shijinyu/lamejs/tree/1fb0ef5fa177413107e2e107d054a9b994e3f79c
+${[license, lgpl, gpl].join('\n\n').replace(/--/g, '—')} -->
+  <script type="application/octet-stream" id="portable-lame-module">${base64(encoder)}</script>
+  <script type="application/octet-stream" id="portable-take-worklet">${base64(worklet)}</script>
+  <script>${safeScript(makeModules)}</script>
+  <script>${safeScript(app)}</script>
+</body>`);
+await writeFile(resolve(dest), offline);

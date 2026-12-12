@@ -1,0 +1,1123 @@
+import { BANKS, BANK_SIZE, bankOf, padSlots, padLabel } from './banks.js';
+import {
+  PATTERNS, KEYS, DEFAULT_TRACKS, clamp, padColor, duration, emptyPattern,
+  defaultSettings, renderPattern,
+} from './audio.js?v=0.11.0';
+import { icon } from './icons.js';
+import { bindScrub } from './scrub.js';
+import { makeProject, projectAddress, showProjectMenu } from './project-menu.js?v=0.11.0';
+import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=0.11.0';
+import { createTransport } from './transport.js?v=0.11.0';
+import { createTapTempo } from './tap-tempo.js';
+import { connectImporter } from './import-dialog.js?v=0.11.0';
+import { connectChopper } from './chop-editor.js';
+import { connectArranger } from './arranger.js';
+import { createKitLibrary, kits } from './kits.js';
+import { blankNotes, hasEvents, hasHit, upgradeProject, writeHit } from './song.js';
+import { MAX_TRIPLET_STEPS, rhythmFor } from './rhythm.js';
+import { createWaveView, editWave } from './wave-edit.js';
+import { channelAudible } from './mix.js';
+import { PAD_PLAY_MODES, padPlayMode } from './live-pads.js';
+import { connectMixer } from './mixer-ui.js';
+import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=0.11.0';
+import { decodeSample } from './sample-import.js';
+
+async function initializeStudio() {
+  const $ = (id) => document.getElementById(id);
+  for (const item of document.querySelectorAll('[data-icon]')) item.innerHTML = icon(item.dataset.icon);
+  const theme = $('theme-toggle');
+  function setTheme(dark) {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    theme.textContent = dark ? 'Light mode' : 'Dark mode';
+    theme.setAttribute('aria-pressed', String(dark));
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#262420' : '#eae1cf';
+  }
+  let dark = false;
+  try { dark = localStorage.getItem('sajo-theme') === 'dark'; } catch { /* Storage may be unavailable. */ }
+  setTheme(dark);
+  theme.addEventListener('click', () => {
+    dark = !dark;
+    setTheme(dark);
+    try { localStorage.setItem('sajo-theme', dark ? 'dark' : 'light'); } catch { /* Keep this session's choice. */ }
+  });
+  $('tutorial-open').addEventListener('click', () => $('tutorial').showModal());
+
+  const projectId = new URLSearchParams(location.search).get('project');
+  let db;
+  try {
+    db = await openStorage();
+    await migrateProject(db);
+  } catch {
+    db?.close();
+    db = undefined;
+  }
+  const files = bindFileMenu(db);
+  if (!projectId) {
+    await showProjectMenu(db);
+    return;
+  }
+  let project;
+  try {
+    project = projectId === 'scratch' ? makeProject() : db ? await readProject(db, projectId) : null;
+  } catch { project = null; }
+  if (!project) {
+    history.replaceState(null, '', projectAddress());
+    await showProjectMenu(db, 'That project could not be opened. Choose a project below.');
+    return;
+  }
+  if (projectId === 'scratch') {
+    db?.close();
+    db = undefined;
+  }
+  if (!db) $('save-status').textContent = 'Local storage unavailable';
+  const library = createKitLibrary();
+  $('studio-workspace').hidden = false;
+  $('studio-actions').hidden = false;
+
+  upgradeProject(project);
+  let bank = BANKS[project.bank] ? project.bank : 0;
+  const selectedSlots = BANKS.map(() => 0);
+  let selected = bank * BANK_SIZE;
+  let page = 'pads';
+  const empty = { name: 'Empty pad', rate: 32000, channels: [new Float32Array(3200)] };
+  let showTracks = false;
+  let recording = false;
+  let running = false;
+  let starting = false;
+  let transportRequest = 0;
+  let playhead = -1;
+  let noticeTimer;
+  let saveTimer;
+  let saveVersion = 0;
+  let savedVersion = 0;
+  const flashes = new Map();
+  const waveforms = new WeakMap();
+  const hasSound = (pad) => Boolean(project.samples[pad]) || project.kits[bankOf(pad)] !== 'empty';
+  const getSample = (pad) => project.samples[pad] ?? (hasSound(pad) ? library.sample(project.kits[bankOf(pad)], pad % BANK_SIZE) : null);
+  const getName = (pad) => project.samples[pad]?.name ?? (hasSound(pad) ? library.title(project.kits[bankOf(pad)], pad % BANK_SIZE) : 'Empty pad');
+  const settings = () => project.settings[selected];
+  const transport = createTransport(project, getSample, (step, bar, count) => {
+    playhead = step;
+    $('count-status').textContent = count ? 'Count-in · ' + count : '';
+    markPlayhead();
+    arranger.mark(bar, step);
+  }, (pad, active) => {
+    if (bankOf(pad) === bank) padButtons[pad % BANK_SIZE].classList.toggle('sustaining', active);
+  });
+
+  function announce(message) {
+    $('notice').textContent = message;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => { $('notice').textContent = ''; }, 3200);
+  }
+
+  function queueSave() {
+    if (!db) return;
+    saveVersion++;
+    $('save-status').textContent = 'Saving…';
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, 150);
+  }
+  async function save() {
+    clearTimeout(saveTimer);
+    if (!db || saveVersion <= savedVersion) return true;
+    const version = saveVersion;
+    try {
+      await writeProject(db, projectId, project);
+      savedVersion = Math.max(savedVersion, version);
+      if (version === saveVersion) $('save-status').textContent = 'Saved on this device';
+      return true;
+    } catch {
+      if (version === saveVersion) $('save-status').textContent = 'Could not save on this device';
+      return false;
+    }
+  }
+  $('back-projects').addEventListener('click', async () => {
+    if (await save()) location.assign(projectAddress());
+    else announce('Could not save your changes. Free some storage and try again.');
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') void save();
+  });
+
+  function button(className, name, handle) {
+    const node = document.createElement('button');
+    node.type = 'button';
+    node.className = className;
+    node.setAttribute('aria-label', name);
+    node.addEventListener('click', handle);
+    return node;
+  }
+  const bankButtons = BANKS.map((letter, index) => {
+    const node = button('bank-button', 'Bank ' + letter, () => selectBank(index));
+    node.textContent = letter;
+    $('banks').append(node);
+    return node;
+  });
+  const pageButtons = [...document.querySelectorAll('[data-page]')];
+  function showPage(next) {
+    page = next;
+    $('pads-page').hidden = page !== 'pads';
+    $('editor').hidden = page !== 'sample';
+    $('sequence-page').hidden = page !== 'sequence';
+    $('mix-page').hidden = page !== 'mix';
+    $('faders-page').hidden = page !== 'mixer';
+    $('effects-page').hidden = page !== 'effects';
+    pageButtons.forEach((node) => node.setAttribute('aria-pressed', node.dataset.page === page));
+    if (page === 'pads') renderPadPerformance();
+    if (page === 'sample') updateEditor();
+    if (page === 'sequence') {
+      renderGrid();
+      arranger.render();
+    }
+    mixer.show(page);
+  }
+  pageButtons.forEach((node) => node.addEventListener('click', () => showPage(node.dataset.page)));
+  $('edit-pad').addEventListener('click', () => showPage('sample'));
+
+  const padPitch = $('pad-pitch');
+  const modeButtons = [...document.querySelectorAll('[data-pad-mode]')];
+  const semitones = (value) => (value > 0 ? '+' : '') + value + ' st';
+  function renderPadPerformance() {
+    const mode = padPlayMode(settings().playMode);
+    $('tune-pad').textContent = padLabel(selected);
+    padPitch.value = settings().pitch;
+    $('pad-pitch-value').value = semitones(settings().pitch);
+    padPitch.setAttribute('aria-valuetext', settings().pitch + ' semitones');
+    for (const node of modeButtons) node.setAttribute('aria-pressed', node.dataset.padMode === mode);
+    $('pad-mode-hint').textContent = PAD_PLAY_MODES[mode];
+  }
+
+  padPitch.addEventListener('input', () => {
+    settings().pitch = Number(padPitch.value);
+    renderPadPerformance();
+    queueSave();
+  });
+  for (const node of modeButtons) node.addEventListener('click', () => {
+    const mode = node.dataset.padMode;
+    if (mode === padPlayMode(settings().playMode)) return;
+    transport.live.stopPad(selected);
+    settings().playMode = mode;
+    renderPadPerformance();
+    queueSave();
+  });
+
+  const keyToken = (event) => 'key:' + (event.code || event.key);
+  const padButtons = padSlots(0).map((slot) => {
+    const node = document.createElement('button');
+    node.className = 'pad';
+    node.type = 'button';
+    node.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      node.setPointerCapture(event.pointerId);
+      strike(bank * BANK_SIZE + slot, event.pointerId);
+    });
+    for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      node.addEventListener(eventName, (event) => transport.live.release(event.pointerId));
+    }
+    node.addEventListener('keydown', (event) => {
+      if (event.key !== ' ' && event.key !== 'Enter') return;
+      event.preventDefault();
+      if (!event.repeat) strike(bank * BANK_SIZE + slot, keyToken(event));
+    });
+    node.addEventListener('keyup', (event) => {
+      if (event.key === ' ' || event.key === 'Enter') event.preventDefault();
+    });
+    node.addEventListener('click', (event) => {
+      if (event.detail !== 0) return;
+      // Accessibility activation has no keyup; treat it as a brief tap.
+      const token = Symbol();
+      const mode = strike(bank * BANK_SIZE + slot, token);
+      if (mode === 'hold') setTimeout(() => transport.live.release(token), 120);
+    });
+    node.style.setProperty('--pad-color', padColor(slot));
+    node.innerHTML = '<span class="pad-top"><span></span><kbd>' + KEYS[slot].toUpperCase() + '</kbd></span><span class="pad-name"></span>';
+    $('pads').append(node);
+    return node;
+  });
+  function updatePads() {
+    $('kit-select').value = project.kits[bank];
+    $('pad-display-id').textContent = padLabel(selected);
+    $('pad-display-name').textContent = getName(selected);
+    $('pad-display').setAttribute('aria-label', 'Select pad · ' + padLabel(selected) + ' · ' + getName(selected));
+    bankButtons.forEach((node, index) => node.setAttribute('aria-pressed', index === bank));
+    padButtons.forEach((node, slot) => {
+      const pad = bank * BANK_SIZE + slot;
+      const name = getName(pad);
+      node.firstElementChild.firstElementChild.textContent = padLabel(pad);
+      node.lastElementChild.textContent = hasSound(pad) ? name : 'Empty';
+      node.classList.toggle('unloaded', !hasSound(pad));
+      node.classList.toggle('sustaining', transport.live.toggled(pad));
+      node.title = name + ' · ' + KEYS[slot].toUpperCase();
+      node.setAttribute('aria-label', padLabel(pad) + ' · ' + name);
+      node.setAttribute('aria-pressed', pad === selected);
+    });
+    renderPadPerformance();
+  }
+  function selectBank(index) {
+    if (index === bank) return;
+    flashes.forEach((timer, node) => { clearTimeout(timer); node.classList.remove('hit'); });
+    flashes.clear();
+    bank = index;
+    project.bank = index;
+    selectPad(index * BANK_SIZE + selectedSlots[index]);
+    queueSave();
+  }
+  function selectPad(pad) {
+    const nextBank = bankOf(pad);
+    if (nextBank !== bank) {
+      flashes.forEach((timer, node) => { clearTimeout(timer); node.classList.remove('hit'); });
+      flashes.clear();
+      bank = nextBank;
+      project.bank = nextBank;
+      queueSave();
+    }
+    if (selected === pad) return;
+    selected = pad;
+    selectedSlots[bank] = pad % BANK_SIZE;
+    updatePads();
+    if (page === 'sample') updateEditor();
+    if (page === 'sequence') { renderGrid(); arranger.render(); }
+    if (page === 'mix') mixer.renderMix();
+    if (page === 'mixer') mixer.renderFaders();
+    if (page === 'effects') mixer.renderEffects();
+  }
+
+  const picker = $('pad-picker');
+  function renderPadPicker(pickerBank) {
+    const bankChoices = BANKS.map((letter, index) => {
+      const node = button('secondary', 'Show bank ' + letter, () => {
+        renderPadPicker(index);
+        $('picker-banks').children[index].focus();
+      });
+      node.textContent = letter;
+      node.setAttribute('aria-pressed', index === pickerBank);
+      return node;
+    });
+    const padChoices = padSlots(pickerBank).map((pad) => {
+      const label = padLabel(pad);
+      const name = getName(pad);
+      const node = button('secondary', label + ' · ' + name, () => { selectPad(pad); if (page === 'effects') mixer.setScope('pad'); picker.close(); });
+      node.setAttribute('aria-pressed', pad === selected);
+      const title = document.createElement('strong');
+      title.textContent = label;
+      const sound = document.createElement('span');
+      sound.textContent = name;
+      node.append(title, sound);
+      return node;
+    });
+    $('picker-banks').replaceChildren(...bankChoices);
+    $('picker-pads').replaceChildren(...padChoices);
+  }
+  $('pad-display').addEventListener('click', () => {
+    renderPadPicker(bank);
+    picker.showModal();
+    $('picker-pads').querySelector('[aria-pressed="true"]')?.focus();
+  });
+
+  function strike(pad, token) {
+    selectPad(pad);
+    if (!hasSound(pad)) {
+      announce('Pad ' + padLabel(pad) + ' is empty. Open Sample or Find Sample to load it.');
+      return;
+    }
+    const mode = padPlayMode(settings().playMode);
+    const stopping = mode === 'toggle' && transport.live.toggled(pad);
+    if (recording && running && !stopping) {
+      const step = transport.recordStep();
+      if (step !== null) setHit(pad, step, true);
+    }
+    const solo = project.settings.some((item) => item.solo);
+    if (!channelAudible(project.settings, pad, solo) || project.master === 0 || project.settings[pad].volume === 0) {
+      announce(padLabel(pad) + ' is muted, soloed out, or has its level at zero. Check Mixer.');
+    }
+    void transport.live.press(pad, mode, token).catch(audioError);
+    const node = padButtons[pad % BANK_SIZE];
+    node.classList.add('hit');
+    clearTimeout(flashes.get(node));
+    flashes.set(node, setTimeout(() => node.classList.remove('hit'), 125));
+    return mode;
+  }
+
+  function audioError(error) {
+    announce(error?.message || 'Audio could not start. Try Test sound.');
+  }
+  $('test-sound').addEventListener('click', async () => {
+    try {
+      await transport.testOutput();
+      announce('Two test beeps sent. If you hear nothing, check the tab and system volume or open the PC file.');
+    } catch (error) { audioError(error); }
+  });
+
+  const controls = [
+    ['volume', 'LEVEL', 0, 100, (value) => value + '%'],
+    ['pitch', 'PITCH', -24, 24, (value) => (value > 0 ? '+' : '') + value + ' st'],
+    ['pan', 'PAN', -100, 100, (value) => value === 0 ? 'Center' : Math.abs(value) + (value < 0 ? ' L' : ' R')],
+  ].map(([key, title, min, max, format]) => {
+    const label = document.createElement('label');
+    label.className = 'sample-setting';
+    label.innerHTML = '<span class="setting-meta"><span>' + title + '</span><output></output></span><input class="control-number" type="number" inputmode="numeric">';
+    const input = label.querySelector('input');
+    input.setAttribute('aria-label', 'Sample ' + key);
+    input.min = min;
+    input.max = max;
+    input.step = 1;
+    bindScrub(input, () => settings()[key]);
+    const output = label.querySelector('output');
+    input.addEventListener('input', () => {
+      if (!input.value || !input.validity.valid) return;
+      settings()[key] = Number(input.value);
+      if (key !== 'pitch') transport.updateMix(selected);
+      paintRange(input, output, format);
+      queueSave();
+    });
+    input.addEventListener('change', () => {
+      if (input.value) settings()[key] = clamp(Math.round(Number(input.value)), min, max);
+      input.value = settings()[key];
+      if (key !== 'pitch') transport.updateMix(selected);
+      paintRange(input, output, format);
+      queueSave();
+    });
+    $('sample-controls').append(label);
+    return { key, input, output, format };
+  });
+
+  function paintRange(input, output, format) {
+    const value = Number(input.value);
+    input.style.setProperty('--fill', 100 * (value - Number(input.min)) / (Number(input.max) - Number(input.min)) + '%');
+    output.textContent = format(value);
+  }
+
+  function updateEditor() {
+    const sample = getSample(selected) ?? empty;
+    $('editor').style.setProperty('--pad-color', padColor(selected));
+    $('sample-pad').textContent = 'PAD ' + padLabel(selected);
+    $('sample-name').textContent = sample.name;
+    const source = $('sample-source');
+    source.hidden = !sample.source;
+    if (sample.source) {
+      source.href = sample.source.url;
+      source.textContent = 'Source · ' + sample.source.license;
+    } else {
+      source.removeAttribute('href');
+      source.textContent = '';
+    }
+    $('wave-duration').textContent = sample === empty ? 'Drop audio here' : duration(sample).toFixed(2) + ' s';
+    $('audition').disabled = sample === empty;
+    $('chop-toggle').disabled = sample === empty;
+    $('trim-start').hidden = $('trim-end').hidden = sample === empty;
+    for (const key of ['reverse', 'loop']) {
+      $('sample-' + key).disabled = sample === empty;
+      $('sample-' + key).setAttribute('aria-pressed', Boolean(settings()[key]));
+    }
+    $('sample-fit').disabled = $('sample-choke').disabled = sample === empty;
+    $('sample-fit').value = settings().fitBeats ?? 0;
+    $('sample-choke').value = settings().choke ?? '';
+    for (const { key, input, output, format } of controls) {
+      input.value = settings()[key];
+      input.style.setProperty('--fill-color', padColor(selected));
+      paintRange(input, output, format);
+    }
+    if (waveformSample !== sample) {
+      waveformSample = sample;
+      waveView.reset();
+      chopper.change(sample);
+    }
+    syncWaveTools(sample);
+    paintTrim();
+  }
+
+  for (const key of ['reverse', 'loop']) $('sample-' + key).addEventListener('click', () => {
+    settings()[key] = !settings()[key];
+    $('sample-' + key).setAttribute('aria-pressed', settings()[key]);
+    queueSave();
+  });
+  $('sample-fit').addEventListener('change', () => {
+    settings().fitBeats = Number($('sample-fit').value);
+    queueSave();
+  });
+  $('sample-choke').addEventListener('change', () => {
+    settings().choke = $('sample-choke').value;
+    queueSave();
+  });
+
+  const waveView = createWaveView();
+  let waveformSample;
+  let waveFrame;
+  let lastEdit;
+  const editButtons = ['crop', 'normalize', 'fade-in', 'fade-out'];
+  const WAVE_BINS = 720;
+  const WAVE_INSET = 7;
+  function peaksFor(sample) {
+    if (!waveforms.has(sample)) {
+      const peaks = new Float32Array(WAVE_BINS);
+      const frames = sample.channels[0].length;
+      for (let bin = 0; bin < WAVE_BINS; bin++) {
+        const first = Math.floor(bin * frames / WAVE_BINS);
+        const end = Math.max(first + 1, Math.floor((bin + 1) * frames / WAVE_BINS));
+        for (const channel of sample.channels) {
+          for (let i = first, stride = Math.max(1, Math.floor((end - first) / 32)); i < end; i += stride) peaks[bin] = Math.max(peaks[bin], Math.abs(channel[i]));
+        }
+      }
+      waveforms.set(sample, peaks);
+    }
+    return waveforms.get(sample);
+  }
+
+  function waveformFraction(clientX) {
+    const { left, width } = $('wave').getBoundingClientRect();
+    return waveView.toFraction((clientX - left - WAVE_INSET) / (width - WAVE_INSET * 2));
+  }
+
+  function syncWaveTools(sample = getSample(selected) ?? empty) {
+    const { start, span, zoom } = waveView.state();
+    $('wave-zoom').textContent = Number(zoom.toFixed(1)) + '×';
+    const length = duration(sample);
+    $('wave-window').textContent = sample === empty ? '—' : (start * length).toFixed(3) + '–' + ((start + span) * length).toFixed(3) + ' s';
+    $('wave-minus').disabled = sample === empty || zoom <= 1;
+    $('wave-plus').disabled = sample === empty || zoom >= 64;
+    $('wave-fit').disabled = $('wave-full').disabled = sample === empty;
+    $('wave-pan').disabled = span >= 1;
+    $('wave-pan').value = span >= 1 ? 0 : Math.round(1000 * start / (1 - span));
+    $('waveform').classList.toggle('zoomed', zoom > 1);
+    editButtons.forEach((key) => { $('edit-' + key).disabled = sample === empty; });
+    $('edit-undo').disabled = lastEdit?.pad !== selected;
+  }
+
+  function changeView(mutator) {
+    mutator();
+    if (waveFrame !== undefined) return;
+    waveFrame = requestAnimationFrame(() => {
+      waveFrame = undefined;
+      syncWaveTools();
+      chopper.viewChanged();
+      paintTrim();
+    });
+  }
+
+  let waveDrag;
+  let pinch;
+  let pinched = false;
+  const touches = new Map();
+  const canvas = $('wave');
+  function fingers() {
+    const [one, two] = touches.values();
+    const rect = canvas.getBoundingClientRect();
+    return { midpoint: ((one.x + two.x) / 2 - rect.left - WAVE_INSET) / Math.max(1, rect.width - 2 * WAVE_INSET),
+      distance: Math.max(1, Math.hypot(one.x - two.x, one.y - two.y)) };
+  }
+  canvas.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || !hasSound(selected)) return;
+    if (event.pointerType === 'touch') {
+      if (!touches.size) pinched = false;
+      touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      canvas.setPointerCapture(event.pointerId);
+      if (touches.size === 2) {
+        const { midpoint, distance } = fingers();
+        pinch = { distance, span: waveView.state().span, anchor: waveView.toFraction(midpoint) };
+        pinched = true;
+        waveDrag = undefined;
+      }
+    }
+    if (pinched || waveView.state().span >= 1 || $('waveform').classList.contains('is-chopping')) return;
+    waveDrag = { id: event.pointerId, x: event.clientX, ...waveView.state() };
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    if (touches.has(event.pointerId)) {
+      touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (pinch && touches.size === 2) {
+        const { midpoint, distance } = fingers();
+        changeView(() => waveView.pinch(pinch.span, pinch.distance, distance, pinch.anchor, midpoint));
+        return;
+      }
+    }
+    if (waveDrag?.id !== event.pointerId) return;
+    const offset = (waveDrag.x - event.clientX) / Math.max(1, canvas.clientWidth - 2 * WAVE_INSET) * waveDrag.span;
+    changeView(() => waveView.scroll((waveDrag.start + offset) / (1 - waveDrag.span)));
+  });
+  function finishWavePointer(event) {
+    if (touches.delete(event.pointerId) && touches.size < 2) pinch = undefined;
+    if (waveDrag?.id === event.pointerId) waveDrag = undefined;
+  }
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(event, finishWavePointer);
+  canvas.addEventListener('click', (event) => {
+    if (pinched && event.pointerType === 'touch') event.stopImmediatePropagation();
+  }, true);
+  $('wave-minus').addEventListener('click', () => changeView(() => waveView.zoom(.5)));
+  $('wave-plus').addEventListener('click', () => changeView(() => {
+    if (waveView.state().span === 1) waveView.zoom(2, (settings().start + settings().end) / 2);
+    else waveView.zoom(2);
+  }));
+  $('wave-fit').addEventListener('click', () => changeView(() => waveView.fit(settings().start, settings().end)));
+  $('wave-full').addEventListener('click', () => changeView(waveView.reset));
+  $('wave-pan').addEventListener('input', () => changeView(() => waveView.scroll(Number($('wave-pan').value) / 1000)));
+
+  function paintTrim() {
+    const canvas = $('wave');
+    const { width, height } = canvas.getBoundingClientRect();
+    if (!width || !height) return;
+    const scale = window.devicePixelRatio || 1;
+    const targetW = Math.round(width * scale);
+    const targetH = Math.round(height * scale);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    const sample = getSample(selected) ?? empty;
+    const { start, end } = settings();
+    const length = duration(sample);
+    const span = width - WAVE_INSET * 2;
+    const view = waveView.state();
+    const timeX = (fraction) => WAVE_INSET + waveView.toView(fraction) * span;
+    const left = Math.max(start, view.start);
+    const right = Math.min(end, view.end);
+    if (right > left) {
+      ctx.fillStyle = padColor(selected) + '0b';
+      ctx.fillRect(timeX(left), 0, timeX(right) - timeX(left), height);
+    }
+    ctx.strokeStyle = '#36393c';
+    ctx.lineWidth = .6;
+    ctx.beginPath();
+    for (let i = 0; i <= 8; i++) {
+      const x = WAVE_INSET + i / 8 * span;
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+    }
+    ctx.moveTo(0, height / 2);
+    ctx.lineTo(width, height / 2);
+    ctx.stroke();
+    const peaks = peaksFor(sample);
+    const bars = Math.max(1, Math.floor(span / 3));
+    const max = Math.max(.01, ...peaks);
+    const frames = sample.channels[0].length;
+    for (let i = 0; i < bars; i++) {
+      let peak = 0;
+      if (view.zoom === 1) {
+        const from = Math.floor(i * WAVE_BINS / bars);
+        const to = Math.ceil((i + 1) * WAVE_BINS / bars);
+        for (let bin = from; bin < to; bin++) peak = Math.max(peak, peaks[bin]);
+      } else {
+        const from = Math.floor(waveView.toFraction(i / bars) * frames);
+        const to = Math.min(frames, Math.ceil(waveView.toFraction((i + 1) / bars) * frames));
+        const stride = Math.max(1, Math.floor((to - from) / 18));
+        for (const channel of sample.channels) {
+          for (let frame = from; frame < to; frame += stride) peak = Math.max(peak, Math.abs(channel[frame]));
+        }
+      }
+      const amplitude = (Math.min(1, peak / max)) ** .65 * height * .39 + .6;
+      const cursor = waveView.toFraction((i + .5) / bars);
+      ctx.fillStyle = padColor(selected) + (cursor >= start && cursor <= end ? 'da' : '42');
+      ctx.fillRect(timeX(cursor), height / 2 - amplitude, 1.6, amplitude * 2);
+    }
+    for (const [edge, fraction] of [['start', start], ['end', end]]) {
+      const handle = $('trim-' + edge);
+      const minGap = trimGap(length);
+      const label = (fraction * length).toFixed(3) + ' s';
+      handle.hidden = sample === empty || fraction < view.start - 1e-8 || fraction > view.end + 1e-8;
+      handle.style.left = timeX(fraction) + 'px';
+      handle.setAttribute('aria-valuemin', (edge === 'start' ? 0 : (start + minGap) * length).toFixed(3));
+      handle.setAttribute('aria-valuemax', (edge === 'start' ? (end - minGap) * length : length).toFixed(3));
+      handle.setAttribute('aria-valuenow', (fraction * length).toFixed(3));
+      handle.setAttribute('aria-valuetext', label);
+      const time = $(edge + '-time');
+      time.min = (edge === 'start' ? 0 : (start + minGap) * length).toFixed(3);
+      time.max = (edge === 'start' ? (end - minGap) * length : length).toFixed(3);
+      time.disabled = sample === empty;
+      if (document.activeElement !== time || time.classList.contains('scrubbing')) time.value = (fraction * length).toFixed(3);
+    }
+  }
+
+  for (const operation of editButtons) $('edit-' + operation).addEventListener('click', () => {
+    const sample = getSample(selected);
+    if (!sample) return;
+    const { start, end } = settings();
+    const fade = clamp(Number($('edit-fade-ms').value) || 15, 1, 1000);
+    const result = editWave(sample, start, end, operation, fade);
+    if (!result) { announce('The selected range has no audio to normalize.'); return; }
+    lastEdit = { pad: selected, stored: project.samples[selected], settings: { ...settings() } };
+    project.samples[selected] = result;
+    if (operation === 'crop') { settings().start = 0; settings().end = 1; }
+    updatePads();
+    updateEditor();
+    queueSave();
+    const edited = { crop: 'Cropped to trim.', normalize: 'Normalized the trim range.', 'fade-in': 'Applied the fade-in.', 'fade-out': 'Applied the fade-out.' };
+    announce(edited[operation]);
+  });
+  $('edit-undo').addEventListener('click', () => {
+    if (lastEdit?.pad !== selected) return;
+    if (lastEdit.stored) project.samples[selected] = lastEdit.stored;
+    else delete project.samples[selected];
+    project.settings[selected] = lastEdit.settings;
+    lastEdit = undefined;
+    updatePads();
+    updateEditor();
+    queueSave();
+    announce('Last sample edit undone.');
+  });
+
+  function trimGap(length) {
+    return Math.min(1, .001 / length);
+  }
+  function setTrim(edge, value) {
+    const config = settings();
+    const gap = trimGap(duration(getSample(selected) ?? empty));
+    config[edge] = edge === 'start' ? clamp(value, 0, config.end - gap) : clamp(value, config.start + gap, 1);
+    paintTrim();
+    chopper.trimChanged();
+    queueSave();
+  }
+  for (const edge of ['start', 'end']) {
+    const handle = $('trim-' + edge);
+    const time = $(edge + '-time');
+    bindScrub(time, () => settings()[edge] * duration(getSample(selected) ?? empty));
+    function applyTime() {
+      const length = duration(getSample(selected) ?? empty);
+      if (time.value) setTrim(edge, Number(time.value) / length);
+      time.value = (settings()[edge] * length).toFixed(3);
+    }
+    time.addEventListener('input', () => { if (time.classList.contains('scrubbing')) applyTime(); });
+    time.addEventListener('change', applyTime);
+    const move = (event) => {
+      setTrim(edge, waveformFraction(event.clientX));
+    };
+    handle.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      handle.setPointerCapture(event.pointerId);
+      move(event);
+    });
+    handle.addEventListener('pointermove', (event) => {
+      if (handle.hasPointerCapture(event.pointerId)) move(event);
+    });
+    handle.addEventListener('keydown', (event) => {
+      const delta = (event.shiftKey ? .01 : .001) / duration(getSample(selected) ?? empty);
+      const change = { ArrowRight: delta, ArrowUp: delta, ArrowLeft: -delta, ArrowDown: -delta, Home: -1, End: 1 }[event.key];
+      if (change === undefined) return;
+      event.preventDefault();
+      setTrim(edge, settings()[edge] + change);
+    });
+  }
+  new ResizeObserver(paintTrim).observe($('waveform'));
+
+  const grid = $('step-grid');
+  let renderedTracks = [];
+  function visibleTracks() {
+    const pattern = project.patterns[project.active];
+    const pads = padSlots(bank);
+    return showTracks ? pads : pads.filter((pad) =>
+      DEFAULT_TRACKS.includes(pad % BANK_SIZE) || pattern[pad] || project.tripletPatterns[project.active][pad] || pad === selected);
+  }
+  function markPlayhead() {
+    if ($('sequence-page').hidden || $('steps-view').hidden) return;
+    grid.querySelectorAll('.current').forEach((cell) => cell.classList.remove('current'));
+    if (playhead >= 0) grid.querySelectorAll('[data-step="' + playhead + '"]').forEach((cell) => cell.classList.add('current'));
+  }
+  function setHit(pad, step, on) {
+    const tick = rhythmFor(project).steps[step]?.tick;
+    if (tick === undefined) return;
+    writeHit(project, project.active, pad, tick, on);
+    const cell = grid.querySelector('[data-pad="' + pad + '"][data-step="' + step + '"]');
+    cell?.setAttribute('aria-pressed', on);
+    queueSave();
+  }
+  function renderGrid(force = false) {
+    const tracks = visibleTracks();
+    const rhythm = rhythmFor(project);
+    grid.style.setProperty('--step-count', rhythm.steps.length);
+    grid.style.minWidth = Math.max(510, 118 + rhythm.steps.length * 28) + 'px';
+    if (!force && String(tracks) === String(renderedTracks)) {
+      grid.querySelectorAll('.step').forEach((cell) => {
+        cell.setAttribute('aria-pressed', hasHit(project, project.active, Number(cell.dataset.pad), rhythm.steps[Number(cell.dataset.step)].tick));
+      });
+      return;
+    }
+    const focusedTrack = document.activeElement?.dataset.track;
+    renderedTracks = tracks;
+    const content = document.createDocumentFragment();
+    const lead = document.createElement('span');
+    lead.className = 'step-index track-label';
+    lead.textContent = 'TRACK';
+    content.append(lead);
+    for (let step = 0; step < rhythm.steps.length; step++) {
+      const number = document.createElement('span');
+      number.className = 'step-index' + (rhythm.steps[step].beat ? ' beat' : '');
+      number.dataset.step = step;
+      number.textContent = String(step + 1).padStart(2, '0');
+      content.append(number);
+    }
+    for (const pad of tracks) {
+      const label = button('track-label', 'Select ' + getName(pad), () => selectPad(pad));
+      label.dataset.track = pad;
+      label.style.setProperty('--pad-color', padColor(pad));
+      label.innerHTML = '<span class="track-dot"></span><span></span>';
+      label.lastElementChild.textContent = getName(pad);
+      content.append(label);
+      for (let step = 0; step < rhythm.steps.length; step++) {
+        const stepButton = button('step' + (rhythm.steps[step].group % 2 ? ' alt' : ''), getName(pad) + ' step ' + (step + 1), () => {
+          setHit(pad, step, !hasHit(project, project.active, pad, rhythm.steps[step].tick));
+        });
+        stepButton.dataset.step = step;
+        stepButton.dataset.pad = pad;
+        stepButton.style.setProperty('--pad-color', padColor(pad));
+        stepButton.setAttribute('aria-pressed', hasHit(project, project.active, pad, rhythm.steps[step].tick));
+        content.append(stepButton);
+      }
+    }
+    grid.replaceChildren(content);
+    if (focusedTrack !== undefined) grid.querySelector('[data-track="' + focusedTrack + '"]')?.focus();
+    markPlayhead();
+  }
+
+  const patternButtons = PATTERNS.map((name, index) => {
+    const node = button('pattern', 'Pattern ' + name, () => {
+      project.active = index;
+      renderPatterns();
+      renderGrid();
+      arranger.render();
+      queueSave();
+    });
+    node.textContent = name;
+    $('patterns').append(node);
+    return node;
+  });
+  function renderPatterns() {
+    patternButtons.forEach((node, index) => node.setAttribute('aria-pressed', index === project.active));
+  }
+  $('show-tracks').addEventListener('click', () => {
+    showTracks = !showTracks;
+    $('show-tracks').setAttribute('aria-pressed', showTracks);
+    $('show-tracks').innerHTML = (showTracks ? 'Show used tracks' : 'Show all bank tracks') + ' ' + icon('chevron');
+    renderGrid();
+  });
+
+  let clearTarget;
+  $('clear').addEventListener('click', () => {
+    clearTarget = project.active;
+    $('clear-pattern').textContent = PATTERNS[clearTarget];
+    $('clear-dialog').returnValue = '';
+    $('clear-dialog').showModal();
+  });
+  $('clear-dialog').addEventListener('close', () => {
+    if ($('clear-dialog').returnValue !== 'clear') return;
+    project.patterns[clearTarget] = emptyPattern();
+    project.tripletPatterns[clearTarget] = emptyPattern();
+    project.tripletNotes[clearTarget] = blankNotes(MAX_TRIPLET_STEPS);
+    arranger.clearNotes(clearTarget);
+    renderGrid();
+    queueSave();
+    announce('Pattern ' + PATTERNS[clearTarget] + ' cleared.');
+  });
+
+  function updatePlay() {
+    $('play').innerHTML = icon(running ? 'pause' : 'play');
+    $('play').setAttribute('aria-label', running ? 'Pause' : 'Play');
+  }
+  async function start() {
+    if (starting || running) return;
+    const request = ++transportRequest;
+    starting = true;
+    try {
+      await transport.ready();
+      if (request !== transportRequest) return;
+      transport.start(arranger.isSong());
+      running = true;
+      updatePlay();
+    } catch {
+      if (request === transportRequest) audioError();
+    } finally {
+      if (request === transportRequest) starting = false;
+    }
+  }
+  function halt(reset) {
+    transportRequest++;
+    starting = false;
+    transport.halt(reset);
+    running = false;
+    updatePlay();
+    if (reset && recording) toggleRecord();
+  }
+  function togglePlay() {
+    if (running || starting) halt(false);
+    else void start();
+  }
+  function toggleRecord() {
+    if (arranger.isSong()) { announce('Select Steps or Piano Roll to record into a pattern.'); return; }
+    recording = !recording;
+    $('record').setAttribute('aria-pressed', recording);
+    if (recording) void start();
+  }
+  $('play').addEventListener('click', togglePlay);
+  $('stop').addEventListener('click', () => halt(true));
+  $('record').addEventListener('click', toggleRecord);
+  $('audition').addEventListener('click', () => void transport.audition(selected).catch(audioError));
+  $('help').addEventListener('click', () => $('shortcuts').showModal());
+  $('metronome').setAttribute('aria-pressed', project.metronome);
+  $('metronome').addEventListener('click', () => {
+    project.metronome = !project.metronome;
+    $('metronome').setAttribute('aria-pressed', project.metronome);
+    queueSave();
+  });
+  const rhythmLabel = $('rhythm-settings');
+  const pullRhythm = () => {
+    const rhythm = rhythmFor(project);
+    $('rhythm-meter').value = rhythm.meter;
+    $('rhythm-grid').value = project.grid ?? 'straight';
+    $('click-volume').value = project.clickVolume ?? 80;
+    $('count-in').value = project.countIn ?? 0;
+    rhythmLabel.textContent = rhythm.meter;
+  };
+  pullRhythm();
+  rhythmLabel.addEventListener('click', () => $('rhythm-dialog').showModal());
+  for (const [id, field] of [['rhythm-meter', 'meter'], ['rhythm-grid', 'grid']]) {
+    $(id).addEventListener('change', () => {
+      halt(true);
+      project[field] = $(id).value;
+      pullRhythm();
+      renderGrid(true);
+      arranger.render();
+      queueSave();
+      announce(field === 'meter' ? 'Meter set to ' + project.meter + '.' : 'Grid changed. Notes keep their rhythmic positions.');
+    });
+  }
+  $('count-in').addEventListener('change', () => { project.countIn = Number($('count-in').value); queueSave(); });
+  bindScrub($('click-volume'), () => project.clickVolume ?? 80);
+  $('click-volume').addEventListener('input', () => {
+    if ($('click-volume').value && $('click-volume').validity.valid) {
+      project.clickVolume = Number($('click-volume').value);
+      queueSave();
+    }
+  });
+  $('click-volume').addEventListener('change', () => {
+    if ($('click-volume').value) project.clickVolume = clamp(Math.round(Number($('click-volume').value)), 0, 100);
+    $('click-volume').value = project.clickVolume ?? 80;
+    queueSave();
+  });
+
+  const bpmInput = $('bpm');
+  const tapTempo = createTapTempo(Number(bpmInput.min), Number(bpmInput.max));
+  function applyProjectTempo(bpm) {
+    project.bpm = bpm;
+    bpmInput.value = bpm;
+    queueSave();
+    announce('Project tempo set to ' + bpm + ' BPM.');
+  }
+
+  $('tap-tempo').addEventListener('click', () => {
+    const { bpm, ignored } = tapTempo.tap(performance.now());
+    if (ignored) return;
+    if (bpm === null) announce('Tap a few times in rhythm to set the tempo.');
+    else applyProjectTempo(bpm);
+  });
+
+  for (const [key, min, max] of [['bpm', 40, 240], ['swing', 0, 75]]) {
+    const node = $(key);
+    node.value = project[key];
+    node.inputMode = 'numeric';
+    bindScrub(node, () => project[key], key === 'bpm' ? 4 : 5);
+    node.addEventListener('input', () => {
+      if (key === 'bpm') tapTempo.reset();
+      if (!node.validity.valid || !node.value) return;
+      project[key] = Number(node.value);
+      queueSave();
+    });
+    node.addEventListener('change', () => {
+      project[key] = node.value ? clamp(Math.round(Number(node.value)), min, max) : project[key];
+      node.value = project[key];
+      queueSave();
+    });
+  }
+  const formatPercent = (value) => value + '%';
+  $('master').value = project.master;
+  bindScrub($('master'), () => project.master);
+  bindScrub($('piano-velocity'), () => Number($('piano-velocity').value) || 85);
+  paintRange($('master'), $('master-value'), formatPercent);
+  $('master').addEventListener('input', () => {
+    if (!$('master').value || !$('master').validity.valid) return;
+    project.master = Number($('master').value);
+    transport.setMaster();
+    mixer.setMasterValue(project.master);
+    paintRange($('master'), $('master-value'), formatPercent);
+    queueSave();
+  });
+  $('master').addEventListener('change', () => {
+    if ($('master').value) project.master = clamp(Math.round(Number($('master').value)), 0, 100);
+    $('master').value = project.master;
+    transport.setMaster();
+    mixer.setMasterValue(project.master);
+    paintRange($('master'), $('master-value'), formatPercent);
+    queueSave();
+  });
+  $('project-name').value = project.name;
+  $('rename').addEventListener('click', () => { $('project-name').focus(); $('project-name').select(); });
+  $('project-name').addEventListener('input', () => {
+    project.name = $('project-name').value.trim() || 'Untitled beat';
+    queueSave();
+  });
+  $('project-name').addEventListener('change', () => { $('project-name').value = project.name; });
+  document.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented || event.repeat || event.metaKey || event.altKey || event.ctrlKey ||
+      event.target.closest('input, textarea, select, [contenteditable], dialog')) return;
+    if (event.code === 'Space') {
+      if (event.target.closest('button')) return;
+      event.preventDefault();
+      togglePlay();
+    } else if (!event.shiftKey) {
+      const key = event.key.toLowerCase();
+      const pad = key.length === 1 ? KEYS.indexOf(key) : -1;
+      if (pad >= 0 && page === 'pads') strike(bank * BANK_SIZE + pad, keyToken(event));
+    }
+  });
+
+  document.addEventListener('keyup', (event) => transport.live.release(keyToken(event)));
+  window.addEventListener('blur', () => transport.live.releaseHeld());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) transport.live.releaseHeld();
+  });
+
+  const arranger = connectArranger({
+    project,
+    getName,
+    selectedPad: () => selected,
+    activeBank: () => bank,
+    selectPad,
+    onChange: queueSave,
+    onMode: (next, previous) => {
+      if (next === 'song' || previous === 'song') halt(true);
+    },
+    listen: (note) => void transport.audition(note.pad, project.settings[note.pad], note).catch(audioError),
+  });
+
+  const mixer = connectMixer({
+    project, transport, getName,
+    getBank: () => bank,
+    getPad: () => selected, selectPad,
+    openEffects: (target) => {
+      if (target !== 'master') selectPad(target);
+      mixer.setScope(target === 'master' ? 'master' : 'pad');
+      showPage('effects');
+    },
+    onchange: (scope) => {
+      if (scope === 'master') {
+        $('master').value = project.master;
+        paintRange($('master'), $('master-value'), formatPercent);
+      }
+      queueSave();
+    },
+  });
+
+  $('kit-select').replaceChildren(new Option('Empty bank', 'empty'), ...kits.map((kit) => new Option(kit.name, kit.id)));
+  $('kit-select').addEventListener('change', () => {
+    for (const pad of padSlots(bank)) if (!project.samples[pad]) transport.live.stopPad(pad);
+    project.kits[bank] = $('kit-select').value;
+    if (lastEdit && bankOf(lastEdit.pad) === bank && !lastEdit.stored) lastEdit = undefined;
+    updatePads();
+    if (page === 'sample') updateEditor();
+    renderGrid(true);
+    arranger.render();
+    queueSave();
+    if (page === 'mix') mixer.renderMix();
+    if (page === 'mixer') mixer.renderFaders();
+    if (page === 'effects') mixer.renderEffects();
+    const kit = kits.find((item) => item.id === project.kits[bank]);
+    if (kit) announce(kit.desc + (kit.bpm ? ' · loops at ' + kit.bpm + ' BPM.' : '.'));
+  });
+
+  const chopper = connectChopper({
+    pad: () => selected,
+    trim: settings,
+    inset: WAVE_INSET,
+    toView: waveView.toView,
+    waveformFraction,
+    audition: (region) => void transport.audition(selected, { ...settings(), ...region }).catch(audioError),
+    applyTempo: (bpm) => {
+      tapTempo.reset();
+      applyProjectTempo(bpm);
+    },
+    transfer: (slices) => {
+      slices.forEach(({ pad, sample, settings }) => {
+        if (lastEdit?.pad === pad) lastEdit = undefined;
+        transport.live.stopPad(pad);
+        const { mute, solo, playMode } = project.settings[pad];
+        project.samples[pad] = sample;
+        project.settings[pad] = { ...settings, mute, solo, playMode };
+        transport.updateMix(pad);
+      });
+      queueSave();
+      updatePads();
+      renderGrid(true);
+      arranger.render();
+      if (page === 'mix') mixer.renderMix();
+    if (page === 'mixer') mixer.renderFaders();
+      if (page === 'effects') mixer.renderEffects();
+      announce('Loaded ' + slices.length + ' slices onto pads.');
+    },
+  });
+
+  function loadOnPad(pad, sample) {
+    if (lastEdit?.pad === pad) lastEdit = undefined;
+    transport.live.stopPad(pad);
+    const { mute, solo, playMode } = project.settings[pad];
+    project.samples[pad] = sample;
+    project.settings[pad] = { ...defaultSettings(), mute, solo, playMode };
+    transport.updateMix(pad);
+    queueSave();
+    updatePads();
+    if (page === 'sample') updateEditor();
+    renderGrid(true);
+    arranger.render();
+    if (page === 'mix') mixer.renderMix();
+    if (page === 'mixer') mixer.renderFaders();
+    if (page === 'effects') mixer.renderEffects();
+    announce('Loaded ' + sample.name + ' on pad ' + padLabel(pad) + '.');
+  }
+
+  connectImporter({ currentPad: () => selected, announce, onLoad: loadOnPad });
+
+  function mixHasAudio(song) {
+    const solo = project.settings.some((settings) => settings.solo);
+    return hasEvents(project, song, (pad) => hasSound(pad) && channelAudible(project.settings, pad, solo));
+  }
+
+  let resamplePad;
+  $('resample').addEventListener('click', () => {
+    resamplePad = selected;
+    $('resample-target').textContent = 'This replaces the sound on ' + padLabel(resamplePad) + ' · ' + getName(resamplePad) + '.';
+    $('resample-source').value = arranger.isSong() ? 'song' : 'pattern';
+    $('resample-pre-master').checked = true;
+    $('resample-dialog').returnValue = '';
+    $('resample-dialog').showModal();
+  });
+  $('resample-dialog').addEventListener('close', async () => {
+    if ($('resample-dialog').returnValue !== 'render') return;
+    const song = $('resample-source').value === 'song';
+    if (!mixHasAudio(song)) { announce('Add an audible hit or note before resampling.'); return; }
+    const pad = resamplePad;
+    const preMaster = $('resample-pre-master').checked;
+    const bpm = project.bpm;
+    $('resample').disabled = true;
+    try {
+      const wav = await renderPattern(project, getSample, song, preMaster);
+      const sample = await decodeSample(await wav.arrayBuffer(), song ? 'Resampled song' : 'Resampled pattern ' + PATTERNS[project.active]);
+      if (project.mix?.pads) delete project.mix.pads[pad];
+      loadOnPad(pad, { ...sample, bpm });
+    } catch {
+      announce('Resampling failed. Try again.');
+    } finally {
+      $('resample').disabled = false;
+    }
+  });
+
+  connectProjectFiles({
+    project, getSample, files, mixHasAudio, isSong: arranger.isSong, onchange: { queue: queueSave, flush: save },
+  });
+
+  updatePads();
+  renderPatterns();
+  renderGrid();
+  arranger.render();
+}
+
+void initializeStudio();

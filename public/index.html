@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eae1cf">
+  <meta name="description" content="SAJO Pocket Studio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
+  <title>SAJO — Pocket Studio</title>
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="studio.css?v=0.11.0">
+  <script type="module" src="studio.js?v=0.11.0"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="top-inner">
+      <div class="brand"><img src="mark.svg" width="36" height="36" alt=""><span>SAJO<small>POCKET STUDIO</small></span></div>
+      <nav class="header-actions file-bar" aria-label="Application menu">
+        <details id="file-menu"><summary class="secondary">File ▾</summary>
+          <div class="file-menu-panel">
+            <button type="button" id="open-project-file">Open project file…</button>
+            <button type="button" data-project-file-action id="save-project-file" hidden>Save project file…</button>
+            <button type="button" data-project-file-action id="file-project-settings" hidden>Project settings…</button>
+            <button type="button" data-project-file-action id="file-export" hidden>Export audio…</button>
+          </div>
+        </details>
+        <button type="button" class="secondary" id="fullscreen">Full screen</button>
+      </nav>
+      <div class="header-actions">
+        <button type="button" class="secondary" id="theme-toggle" aria-pressed="false">Dark mode</button>
+        <button type="button" class="secondary" id="tutorial-open">Quick guide</button>
+      </div>
+      <div class="header-actions" id="studio-actions" hidden>
+        <button type="button" class="secondary" id="test-sound">Test sound</button>
+        <button type="button" class="secondary" id="back-projects">Projects</button>
+        <button type="button" id="find-sample" class="secondary"><span data-icon="wave"></span> Find Sample</button>
+        <button type="button" class="icon-button help" id="help" title="Keyboard shortcuts" aria-label="Keyboard shortcuts" data-icon="keyboard"></button>
+        <button type="button" class="export" id="export"><span data-icon="download"></span> Export audio</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace project-menu" id="project-menu" hidden>
+    <section class="menu-hero panel">
+      <div><span class="menu-kicker">SAJO POCKET STUDIO</span><h1>Projects</h1><p>Start fresh, pick a groove, or pick up where you left off.</p></div>
+      <div class="file-button-row"><button type="button" class="secondary" id="menu-open-file">Open .sajo file</button><button type="button" class="export" id="new-project">+ New project</button></div>
+    </section>
+    <p id="menu-status" role="status"></p>
+    <div class="menu-columns">
+      <section class="panel menu-section" aria-labelledby="templates-title">
+        <div class="menu-heading"><h2 id="templates-title">Templates</h2><p>Start with a kit and a beat already loaded.</p></div>
+        <div id="template-list" class="menu-tickets"></div>
+      </section>
+      <section class="panel menu-section" aria-labelledby="saved-title">
+        <div class="menu-heading"><h2 id="saved-title">Saved projects</h2><p>Available on this device.</p></div>
+        <p id="saved-empty">No saved projects yet.</p>
+        <div id="saved-list" class="menu-tickets"></div>
+      </section>
+    </div>
+  </main>
+  <main class="workspace" id="studio-workspace" hidden>
+    <div class="studio-nav">
+      <nav class="page-tabs" aria-label="Studio pages">
+        <button type="button" data-page="pads" aria-pressed="true" aria-controls="pads-page"><span data-icon="grid"></span> Pads</button>
+        <button type="button" data-page="sample" aria-pressed="false" aria-controls="editor"><span data-icon="wave"></span> Sample</button>
+        <button type="button" data-page="sequence" aria-pressed="false" aria-controls="sequence-page"><span data-icon="steps"></span> Sequence</button>
+        <button type="button" data-page="mix" aria-pressed="false" aria-controls="mix-page"><span data-icon="volume"></span> Mix / Master</button>
+        <button type="button" data-page="mixer" aria-pressed="false" aria-controls="faders-page"><span data-icon="volume"></span> Mixer</button>
+        <button type="button" data-page="effects" aria-pressed="false" aria-controls="effects-page"><span data-icon="wave"></span> Effects</button>
+      </nav>
+      <div class="project">
+        <span data-icon="folder"></span>
+        <label for="project-name"><span>LOCAL PROJECT</span><input id="project-name" maxlength="48" aria-label="Project name" value="Untitled beat" autocomplete="off" spellcheck="false"></label>
+        <button type="button" class="icon-button rename" id="rename" aria-label="Rename project" title="Rename project" data-icon="edit"></button>
+      </div>
+    </div>
+
+    <section class="transport panel" aria-label="Transport">
+      <div class="transport-buttons">
+        <button type="button" id="play" class="icon-button play" aria-label="Play" title="Play / Pause (Space)" data-icon="play"></button>
+        <button type="button" id="stop" class="icon-button" aria-label="Stop" title="Stop" data-icon="stop"></button>
+        <button type="button" id="record" class="icon-button record" aria-label="Record pads" aria-pressed="false" title="Record pad hits into the pattern" data-icon="record"></button>
+      </div>
+      <div class="tempo transport-group">
+        <label class="transport-value"><span>TEMPO</span><span><input id="bpm" type="number" min="40" max="240" value="92" aria-label="Tempo in BPM"> <small>BPM</small></span></label>
+        <button type="button" class="secondary tap-tempo" id="tap-tempo" aria-label="Tap tempo" title="Tap at least three times in rhythm to set the BPM">Tap</button>
+        <label class="transport-value swing"><span>SWING</span><span><input id="swing" type="number" min="0" max="75" value="0" aria-label="Swing percent"> <small>%</small></span></label>
+      </div>
+      <div class="transport-group master">
+        <span data-icon="volume"></span>
+        <label for="master">MASTER</label>
+        <input id="master" class="control-number" type="number" inputmode="numeric" min="0" max="100" value="80">
+        <output id="master-value" for="master">80%</output>
+      </div>
+      <div class="rhythm-transport"><output id="count-status" aria-live="polite"></output>
+      <button type="button" id="rhythm-settings" class="secondary" aria-label="Rhythm and metronome settings" aria-haspopup="dialog">4/4</button>
+      <button type="button" class="icon-button metronome" id="metronome" aria-label="Metronome" aria-pressed="false" title="Metronome" data-icon="metronome"></button></div>
+    </section>
+
+    <div class="bank-panel panel">
+      <div class="bank-control"><span class="bank-title">PAD BANK</span><div id="banks" aria-label="Pad bank"></div></div>
+      <button type="button" id="pad-display" aria-haspopup="dialog" aria-controls="pad-picker"><span id="pad-display-id"></span><strong id="pad-display-name"></strong><span aria-hidden="true">▾</span></button>
+      <label class="kit-badge"><span data-icon="layers"></span><select id="kit-select" aria-label="Sound kit for this bank"></select></label>
+    </div>
+
+    <div class="studio-grid">
+      <section class="panel pads-panel" id="pads-page" aria-label="Performance pads">
+        <div class="pads" id="pads" aria-label="Sample pads"></div>
+        <div class="pad-performance">
+          <label class="pad-tune" for="pad-pitch"><strong>Pitch</strong><span id="tune-pad"></span><input id="pad-pitch" type="range" min="-24" max="24" step="1" value="0"><output id="pad-pitch-value" for="pad-pitch">0 st</output></label>
+          <div class="pad-modes" role="group" aria-label="Live pad playback" aria-describedby="pad-mode-hint">
+            <button type="button" class="secondary" data-pad-mode="shot" aria-pressed="true">One Shot</button>
+            <button type="button" class="secondary" data-pad-mode="hold" aria-pressed="false">Hold</button>
+            <button type="button" class="secondary" data-pad-mode="toggle" aria-pressed="false">Toggle</button>
+          </div>
+          <p id="pad-mode-hint"></p>
+        </div>
+        <div class="panel-foot pad-footer"><span><span data-icon="keyboard"></span> Tap a pad or use your keyboard.</span><button class="text-button" id="edit-pad" type="button"><span data-icon="wave"></span> Edit selected pad</button></div>
+      </section>
+
+      <section class="panel sample-panel" id="editor" aria-labelledby="sample-title" hidden>
+        <header class="panel-heading">
+          <div class="panel-title"><span class="section-icon" data-icon="wave"></span><div><h2 id="sample-title">Sample Editor</h2><p>Trim and shape the selected sound</p></div></div>
+          <div class="sample-actions">
+            <button type="button" id="record-pad" class="secondary"><span data-icon="record"></span> Mic</button>
+            <button type="button" id="import" class="secondary"><span data-icon="upload"></span> Import</button>
+          </div>
+          <input id="file" type="file" accept="audio/*,.wav,.mp3,.aif,.aiff,.ogg,.flac,.m4a" hidden>
+        </header>
+        <div class="sample-identity">
+          <span class="sample-pad" id="sample-pad">PAD 01</span>
+          <h3 id="sample-name">Kick</h3>
+          <a class="sample-source" id="sample-source" target="_blank" rel="noopener noreferrer" hidden></a>
+          <button type="button" class="tempo-badge" id="sample-tempo" disabled></button>
+          <button type="button" class="icon-button audition" id="audition" aria-label="Preview sample" title="Preview sample" data-icon="play"></button>
+        </div>
+        <div class="wave-toolbar" aria-label="Waveform zoom">
+          <button type="button" class="secondary" id="wave-minus" aria-label="Zoom out">−</button>
+          <output id="wave-zoom">1×</output>
+          <button type="button" class="secondary" id="wave-plus" aria-label="Zoom in">+</button>
+          <button type="button" class="secondary" id="wave-fit">Fit trim</button>
+          <button type="button" class="secondary" id="wave-full">Full</button>
+          <label>Scroll <input id="wave-pan" type="range" min="0" max="1000" value="0" aria-label="Scroll zoomed waveform"></label>
+        </div>
+        <div class="waveform" id="waveform">
+          <canvas id="wave" aria-label="Waveform of the selected sample"></canvas>
+          <div class="wave-label"><span data-icon="wave"></span> <span id="wave-duration">0.45 s</span></div>
+          <div class="chop-markers" id="chop-markers" hidden></div>
+          <button type="button" class="trim-handle trim-start" id="trim-start" role="slider" aria-label="Sample start" title="Drag to trim sample start"></button>
+          <button type="button" class="trim-handle trim-end" id="trim-end" role="slider" aria-label="Sample end" title="Drag to trim sample end"></button>
+        </div>
+        <div class="wave-times"><label>IN <input id="start-time" type="number" inputmode="decimal" min="0" max="0" step=".001" aria-label="Trim start in seconds"> s</label><output id="wave-window" aria-label="Visible waveform range"></output><label>OUT <input id="end-time" type="number" inputmode="decimal" min="0" max="0" step=".001" aria-label="Trim end in seconds"> s</label></div>
+        <div class="wave-edits" aria-label="Sample edits">
+          <button type="button" class="secondary" id="edit-crop">Crop to trim</button>
+          <button type="button" class="secondary" id="edit-normalize">Normalize</button>
+          <button type="button" class="secondary" id="edit-fade-in">Fade in</button>
+          <button type="button" class="secondary" id="edit-fade-out">Fade out</button>
+          <label>Fade <input id="edit-fade-ms" type="number" min="1" max="1000" value="15" inputmode="numeric"> ms</label>
+          <button type="button" class="secondary" id="edit-undo">Undo edit</button>
+        </div>
+        <div class="sample-controls" id="sample-controls"></div>
+        <div class="sample-performance">
+          <button type="button" id="sample-reverse" class="secondary" aria-pressed="false">Reverse</button>
+          <button type="button" id="sample-loop" class="secondary" aria-pressed="false" title="Repeat the trim range while a longer Piano Roll note plays">Note loop</button>
+          <label>RePitch fit <select id="sample-fit"><option value="0">Off</option><option value="1">1 beat</option><option value="2">2 beats</option><option value="4">1 bar</option><option value="8">2 bars</option></select></label>
+          <label>Choke group <select id="sample-choke"><option value="">Off</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
+        </div>
+        <div class="panel-foot editor-foot"><span class="trim-tip"><span data-icon="pointer"></span> Drag the handles to trim.</span><button type="button" id="chop-toggle" class="secondary" aria-expanded="false" aria-controls="chop-tools"><span data-icon="chop"></span> Chop</button></div>
+        <div id="chop-tools" class="chop-tools" hidden>
+          <p>Tap the waveform to add a cut. Drag a marker to move it or tap it to remove it.</p>
+          <div class="chop-actions">
+            <button type="button" id="chop-auto" class="secondary">Auto Chop</button>
+            <button type="button" id="chop-reset" class="secondary">Reset</button>
+            <button type="button" id="chop-assign" class="export">Send to pads</button>
+          </div>
+          <form id="chop-add" class="chop-add"><label for="chop-time">Cut at (seconds)</label><input type="number" id="chop-time" min="0" step="any" inputmode="decimal" required><button type="submit" class="secondary">Add cut</button></form>
+          <div id="chop-pieces" class="chop-pieces" aria-label="Preview slices"></div>
+          <p id="chop-status" class="chop-status" role="status"></p>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel sequence-panel" id="sequence-page" aria-labelledby="sequence-title" hidden>
+      <header class="panel-heading">
+        <div class="panel-title"><span class="section-icon" data-icon="steps"></span><div><h2 id="sequence-title">Sequencer</h2><p id="sequence-caption">16 steps · 1 bar</p></div></div>
+        <div class="sequence-actions">
+          <div class="patterns" id="patterns" aria-label="Active pattern"></div>
+          <button type="button" id="clear" class="secondary"><span data-icon="trash"></span> Clear</button>
+        </div>
+      </header>
+      <div class="workspace-modes" aria-label="Sequencer view">
+        <button type="button" class="secondary" data-mode="steps" aria-pressed="true">Steps</button>
+        <button type="button" class="secondary" data-mode="piano" aria-pressed="false">Piano Roll</button>
+        <button type="button" class="secondary" data-mode="song" aria-pressed="false">Song</button>
+      </div>
+      <div id="steps-view">
+      <div class="step-scroll" id="step-scroll" tabindex="0" role="region" aria-label="Sequencer grid"><div class="step-grid" id="step-grid"></div></div>
+      <div class="panel-foot sequencer-foot"><span><span data-icon="pointer"></span> Tap a step to add or remove a hit.</span><button type="button" class="text-button" id="show-tracks" aria-pressed="false">Show all bank tracks <span data-icon="chevron"></span></button></div>
+      </div>
+      <div id="piano-view" hidden>
+        <div class="piano-controls">
+          <label>Sound <select id="piano-pad"></select></label>
+          <label>Octave <select id="piano-octave"><option value="48">3</option><option value="60" selected>4</option><option value="72">5</option></select></label>
+          <label>Length <select id="piano-length"><option value="1">1 step</option><option value="2">2 steps</option><option value="4" selected>4 steps</option><option value="8">8 steps</option><option value="bar">To bar end</option></select></label>
+          <label>Velocity <input id="piano-velocity" type="number" min="1" max="100" value="85"></label>
+          <button type="button" class="secondary" id="piano-erase" aria-pressed="false">Erase</button>
+        </div>
+        <div class="step-scroll piano-scroll" tabindex="0" role="region" aria-label="Piano roll"><div id="piano-grid" class="step-grid"></div></div>
+        <p class="panel-foot">Set length and velocity, then tap a note to add or edit it. Turn on Erase to remove notes.</p>
+      </div>
+      <div id="song-view" hidden>
+        <div class="step-scroll" tabindex="0" role="region" aria-label="Song timeline"><div id="song-grid"></div></div>
+        <p class="panel-foot">Choose a pattern (A–D) for each track and bar. Play and Export WAV use the song while this view is open.</p>
+      </div>
+    </section>
+    <section class="panel mixer-page" id="mix-page" aria-labelledby="mix-title" hidden>
+      <header class="panel-heading"><div class="panel-title"><span class="section-icon" data-icon="volume"></span><div><h2 id="mix-title">Mix / Master</h2><p>Levels, pan, pitch, mute and solo</p></div></div><button class="secondary" id="mix-master-effects" type="button">Master FX</button></header>
+      <div class="master-strip"><label for="mix-meter">Master output</label><meter id="mix-meter" min="0" max="1" low=".65" high=".9" optimum="0" value="0"></meter><output id="mix-peak">−∞ dBFS</output><input type="number" min="0" max="100" value="80" id="mix-master" aria-label="Master volume in mixer"></div>
+      <div class="step-scroll" role="region" tabindex="0" aria-label="Mixer channels"><table id="mix-channels"><thead><tr><th scope="col">Pad</th><th scope="col">Level</th><th scope="col">Pan</th><th scope="col">Pitch (st)</th><th scope="col">Mute</th><th scope="col">Solo</th><th scope="col">Effects</th></tr></thead><tbody id="mix-body"></tbody></table></div>
+    </section>
+    <section class="panel mixer-page" id="faders-page" aria-labelledby="faders-title" hidden>
+      <header class="panel-heading"><div class="panel-title"><span class="section-icon" data-icon="volume"></span><div><h2 id="faders-title">Mixer</h2><p id="fader-bank"></p></div></div><button class="secondary" id="fader-master-effects" type="button">Master FX</button></header>
+      <div class="fader-console"><div id="fader-master" class="fader-strip"></div><div id="fader-channels" class="fader-channels" role="region" aria-label="Pad channel strips" tabindex="0"></div></div>
+    </section>
+    <section class="panel mixer-page" id="effects-page" aria-labelledby="effects-title" hidden>
+      <header class="panel-heading"><div class="panel-title"><span class="section-icon" data-icon="wave"></span><div><h2 id="effects-title">Effects</h2><p>Per pad or on the whole mix</p></div></div><button class="secondary" id="resample" type="button">Resample to pad</button></header>
+      <div class="fx-target"><button type="button" id="fx-pad" class="secondary" aria-pressed="true">Selected pad</button><button type="button" class="secondary" id="fx-master" aria-pressed="false">Master</button><output id="fx-target-name"></output></div>
+      <div class="fx-grid">
+        <article class="fx-card"><h3>Compressor</h3><canvas id="curve-compressor" class="fx-curve" role="img" aria-label="Input → output in dB · drag the threshold or ratio point"></canvas><p class="fx-hint">Input → output in dB · drag the threshold or ratio point</p><div class="fx-controls"><label>Preset <select id="fx-compressor"></select></label><label>Threshold <input id="fx-threshold" type="number" inputmode="decimal" min="-60" max="0" step="0.5"><span>dB</span></label><label>Ratio <input id="fx-ratio" type="number" inputmode="decimal" min="1" max="20" step="0.1"><span>:1</span></label><label>Knee <input id="fx-knee" type="number" inputmode="decimal" min="0" max="40" step="1"><span>dB</span></label><label>Attack <input id="fx-attack" type="number" inputmode="decimal" min="0" max="250" step="1"><span>ms</span></label><label>Release <input id="fx-release" type="number" inputmode="decimal" min="1" max="1000" step="1"><span>ms</span></label><label>Makeup <input id="fx-makeup" type="number" inputmode="decimal" min="-12" max="18" step="0.5"><span>dB</span></label></div></article>
+        <article class="fx-card"><h3>Saturation</h3><canvas id="curve-saturation" class="fx-curve" role="img" aria-label="Input → output · drag to set drive and bias"></canvas><p class="fx-hint">Input → output · drag to set drive and bias</p><div class="fx-controls"><label>Shape <select id="fx-satShape"><option value="soft">Soft</option><option value="hard">Hard</option><option value="tape">Tape</option></select></label><label>Drive <input id="fx-saturation" type="number" inputmode="decimal" min="0" max="100" step="1"><span>%</span></label><label>Bias <input id="fx-satBias" type="number" inputmode="decimal" min="-50" max="50" step="1"><span>%</span></label><label>Mix <input id="fx-satMix" type="number" inputmode="decimal" min="0" max="100" step="1"><span>%</span></label></div></article>
+        <article class="fx-card"><h3>Delay</h3><canvas id="curve-delay" class="fx-curve" role="img" aria-label="Echo time → level · drag to set time and feedback"></canvas><p class="fx-hint">Echo time → level · drag to set time and feedback</p><div class="fx-controls"><label>Mix <input id="fx-delayMix" type="number" inputmode="decimal" min="0" max="100" step="1"><span>%</span></label><label>Time <input id="fx-delayTime" type="number" inputmode="decimal" min="40" max="900" step="1"><span>ms</span></label><label>Feedback <input id="fx-delayFeedback" type="number" inputmode="decimal" min="0" max="72" step="1"><span>%</span></label><label>Low-pass <input id="fx-delayTone" type="number" inputmode="decimal" min="500" max="16000" step="100"><span>Hz</span></label></div></article>
+        <article class="fx-card"><h3>Reverb</h3><canvas id="curve-reverb" class="fx-curve" role="img" aria-label="Time → tail level · drag to set tail and mix"></canvas><p class="fx-hint">Time → tail level · drag to set tail and mix</p><div class="fx-controls"><label>Space <select id="fx-reverb"></select></label><label>Mix <input id="fx-reverbMix" type="number" inputmode="decimal" min="0" max="100" step="1"><span>%</span></label><label>Tail <input id="fx-reverbTail" type="number" inputmode="decimal" min="100" max="3000" step="10"><span>ms</span></label><label>Pre-delay <input id="fx-reverbPre" type="number" inputmode="decimal" min="0" max="150" step="1"><span>ms</span></label></div></article>
+      </div>
+      <p class="panel-foot">Choose Off to bypass the compressor. Set the mix or drive to zero to bypass the other effects. Effects are included in WAV and resampling.</p>
+    </section>
+    <footer><span><strong>SAJO</strong> / POCKET STUDIO</span><span id="save-status">Saved on this device</span></footer>
+  </main>
+  <div id="notice" class="notice" role="status"></div>
+  <input type="file" id="project-file-input" accept=".sajo,application/octet-stream" hidden>
+  <dialog id="project-read" aria-labelledby="project-read-title">
+    <div class="dialog-heading"><h2 id="project-read-title">Open project</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close open project" data-icon="close"></button></form></div>
+    <p id="project-read-message" role="status"></p>
+  </dialog>
+  <dialog id="project-file-save" aria-labelledby="project-save-title">
+    <div class="dialog-heading"><h2 id="project-save-title">Save project file</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close save project" data-icon="close"></button></form></div>
+    <p id="project-write-message" role="status"></p>
+    <a id="project-download" class="export file-download" hidden></a><button id="project-native" class="export" type="button" hidden></button>
+  </dialog>
+  <dialog id="output-dialog" aria-labelledby="output-title">
+    <div class="dialog-heading"><h2 id="output-title">Export audio</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close output" data-icon="close"></button></form></div>
+    <div class="file-controls">
+      <label id="output-scope-field">Range <select id="output-scope"><option value="pattern">Current pattern</option><option value="song">Song arrangement</option></select></label>
+      <label>Format <select id="output-format"><option value="wav">WAV</option><option value="mp3">MP3</option></select></label>
+      <label>Sample rate <select id="output-rate"><option value="44100">44,100 Hz</option><option value="48000">48,000 Hz</option><option id="output-rate-96" value="96000">96,000 Hz</option></select></label>
+      <label id="output-bit-field">WAV bit depth <select id="output-bits"><option value="16">16 bit</option><option value="24">24 bit</option></select></label>
+      <label id="output-kbps-field" hidden>MP3 bitrate <select id="output-kbps"><option value="128">128 kbps</option><option value="192">192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps</option></select></label>
+    </div>
+    <p class="file-status" id="output-status" role="status"></p>
+    <div class="file-button-row"><button type="button" class="secondary" id="output-render">Render audio</button><a id="output-download" class="export file-download" hidden></a><button id="output-native" class="export" type="button" hidden></button></div>
+  </dialog>
+  <dialog id="pad-picker" aria-labelledby="pad-picker-title">
+    <div class="dialog-heading"><h2 id="pad-picker-title">Select pad</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close pad picker" data-icon="close"></button></form></div>
+    <div id="picker-banks" aria-label="Pad banks"></div><div id="picker-pads"></div>
+  </dialog>
+  <dialog id="chop-confirm" aria-labelledby="chop-confirm-title">
+    <div class="dialog-heading"><h2 id="chop-confirm-title">Send slices to pads?</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close" data-icon="close"></button></form></div>
+    <p id="chop-targets"></p>
+    <form method="dialog" class="dialog-actions"><button type="submit" class="secondary">Cancel</button><button type="submit" value="assign" class="export">Replace pad sounds</button></form>
+  </dialog>
+  <dialog id="import-dialog" aria-labelledby="import-title">
+    <div class="dialog-heading"><div><p class="import-target" id="import-target"></p><h2 id="import-title">Import sample</h2></div><form method="dialog"><button type="submit" class="icon-button" aria-label="Close" data-icon="close"></button></form></div>
+    <button type="button" class="secondary import-local" id="import-local"><span data-icon="upload"></span> Choose a file from your device</button>
+    <div id="find-tools" hidden>
+      <div class="find-modes">
+        <button class="secondary" type="button" id="find-library">Sample Library</button>
+        <button class="secondary" type="button" id="find-youtube">YouTube</button>
+      </div>
+      <div id="youtube-panel" hidden>
+        <form id="video-search">
+          <label for="video-query">Search YouTube</label>
+          <div class="import-field"><input id="video-query" type="search" required maxlength="120" placeholder="Find a video" autocomplete="off"><button class="secondary" type="submit">Search</button></div>
+          <label for="video-key">YouTube Data API key <small>(optional; only for search inside SAJO)</small></label>
+          <div class="import-field"><input id="video-key" type="password" autocomplete="off" placeholder="Leave empty to open YouTube search"></div>
+        </form>
+        <form id="video-open">
+          <label for="video-url">Play a YouTube link</label>
+          <div class="import-field"><input id="video-url" type="text" inputmode="url" required maxlength="1400" placeholder="Paste a YouTube video link"><button class="secondary" type="submit">Play</button></div>
+        </form>
+        <p id="video-status" class="import-message" role="status"></p>
+        <ul id="video-results"></ul>
+        <div id="video-player" hidden></div>
+        <div id="video-take" hidden>
+          <div class="clip-markers"><label>IN <input type="number" id="video-in" aria-label="Video IN seconds" min="0" step="1" value="0"> s</label><label>OUT <input type="number" id="video-out" aria-label="Video OUT seconds" min="0" step=".001" value="5"> s</label></div>
+          <p class="import-message">Open the video at IN and pause it. Share that video tab with audio, then press Play there. SAJO stops and loads the take after OUT − IN seconds of audio.</p>
+          <div class="video-take-actions"><a class="sample-source" id="video-at-in" target="_blank" rel="noopener noreferrer">Open at IN ↗</a><button class="secondary" id="video-capture" type="button">Share tab &amp; record</button></div>
+          <p class="import-message" id="video-take-status" role="status"></p>
+        </div>
+        <a class="sample-source" id="video-fallback" target="_blank" rel="noopener noreferrer" hidden>Open this video on YouTube</a>
+      </div>
+      <div class="live-row">
+        <label>Input <select id="record-source"><option value="mic">Microphone</option></select></label>
+        <button class="secondary" type="button" id="live-start">● Live Record</button>
+      </div>
+      <p id="live-status" class="import-message" role="status">Saves a recording to this pad. Up to 60 seconds.</p>
+    </div>
+    <div class="import-web" id="sample-library">
+      <form id="import-link-form" novalidate>
+        <label for="import-url">From a link</label>
+        <div class="import-field"><input type="url" id="import-url" placeholder="https://example.com/beat.wav" autocomplete="off" spellcheck="false" aria-describedby="import-link-hint"><button type="submit" class="export" id="import-download">Load audio</button></div>
+        <p id="import-link-hint">Use a direct audio file link from a host that allows browser downloads. Up to 25 MB and 60 seconds.</p>
+      </form>
+      <form id="import-search-form">
+        <label for="import-query">Find samples on Commons &amp; Openverse</label>
+        <div class="import-field"><input type="search" id="import-query" placeholder="Try ‘drum’, ‘bass’, or ‘rain’" required maxlength="80" autocomplete="off"><button type="submit" class="secondary">Search</button></div>
+      </form>
+      <p id="import-search-status" class="import-message" role="status"></p>
+      <p id="import-progress" class="import-message" role="status"></p>
+      <p id="import-error" class="import-message" role="alert"></p>
+      <section class="clip-preview" id="clip-preview" aria-label="Preview sample and mark a clip" hidden>
+        <div class="clip-preview-head"><strong id="clip-title"></strong><button type="button" class="secondary" id="clip-close" aria-label="Close preview">Close</button></div>
+        <audio id="clip-player" controls preload="metadata" aria-label="Sample preview"></audio>
+        <div class="clip-markers">
+          <label>In <input id="clip-in" type="number" min="0" step=".001" inputmode="decimal" value="0"> s</label>
+          <button type="button" class="secondary" id="clip-set-in">Set in</button>
+          <label>Out <input id="clip-out" type="number" min="0" step=".001" inputmode="decimal" value="0"> s</label>
+          <button type="button" class="secondary" id="clip-set-out">Set out</button>
+        </div>
+        <div class="clip-preview-head">
+          <button type="button" class="secondary" id="clip-play">Play clip</button>
+          <button type="button" class="export" id="clip-use">Load clip</button>
+        </div>
+        <p id="clip-status" class="import-message" role="status"></p>
+      </section>
+      <ul id="import-results" aria-label="Matching sounds"></ul>
+    </div>
+  </dialog>
+  <dialog id="rhythm-dialog" aria-labelledby="rhythm-title">
+    <div class="dialog-heading"><h2 id="rhythm-title">Rhythm &amp; metronome</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close rhythm settings" data-icon="close"></button></form></div>
+    <div class="rhythm-fields">
+      <label>Time signature <select id="rhythm-meter"><option>2/4</option><option>3/4</option><option selected>4/4</option><option>5/4</option><option>6/8</option><option>7/8</option></select></label>
+      <label>Grid <select id="rhythm-grid"><option value="straight">Straight · 1/16</option><option value="triplet">Triplets · 1/8T</option></select></label>
+      <label>Click volume <input id="click-volume" type="number" min="0" max="100" value="80" inputmode="numeric"> %</label>
+      <label>Count-in <select id="count-in"><option value="0">Off</option><option value="1">1 bar</option><option value="2">2 bars</option></select></label>
+    </div>
+    <p>Tap the metronome button to turn the click on during playback. BPM counts quarter notes. In 6/8 the click groups 3 + 3; in 7/8 it groups 2 + 2 + 3.</p>
+    <p>Grid changes keep notes at their original times. A shorter bar hides and skips notes beyond its end until you lengthen it again.</p>
+    <form method="dialog" class="dialog-actions"><button class="export" type="submit">Done</button></form>
+  </dialog>
+  <dialog id="resample-dialog" aria-labelledby="resample-title">
+    <div class="dialog-heading"><h2 id="resample-title">Resample to pad</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close" data-icon="close"></button></form></div>
+    <p id="resample-target"></p>
+    <label>Source <select id="resample-source"><option value="pattern">Current pattern</option><option value="song">Song arrangement</option></select></label>
+    <p>Includes the mixer and pad effects. The chosen pad’s old effects are cleared.</p>
+    <label><input id="resample-pre-master" type="checkbox"> Record before Master FX and volume</label>
+    <form method="dialog" class="dialog-actions"><button type="submit" class="secondary">Cancel</button><button type="submit" class="export" value="render">Resample</button></form>
+  </dialog>
+  <dialog id="tutorial" aria-labelledby="tutorial-title">
+    <div class="dialog-heading"><h2 id="tutorial-title">Make a beat in four steps</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close guide" data-icon="close"></button></form></div>
+    <ol class="guide-list">
+      <li><strong>Play the pads.</strong> Choose a kit or switch banks with A–D. Tap a pad to play or select it.</li>
+      <li><strong>Load or record.</strong> Open Sample, then use Import or Mic for the selected pad.</li>
+      <li><strong>Set the tempo.</strong> Tap a number to type it. Hold and drag up or down to change it. Or tap TAP to the beat.</li>
+      <li><strong>Make the loop.</strong> Open Sequence to place steps or notes. Press Play to listen and Export WAV when ready.</li>
+    </ol>
+    <form method="dialog" class="dialog-actions"><button type="submit" class="export">Got it</button></form>
+  </dialog>
+  <dialog id="shortcuts">
+    <div class="dialog-heading"><h2>Keyboard shortcuts</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close" data-icon="close"></button></form></div>
+    <p>Play the pads with these keys, from top left to bottom right:</p>
+    <p class="key-line"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> <kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><kbd>F</kbd> <kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd><kbd>V</kbd></p>
+    <p><kbd>Space</kbd> starts or pauses the sequencer.</p>
+    <p>Select a pad and choose <strong>Import</strong> to load a file from your device, paste a link, or search for a sample. Drag the waveform handles to trim it. Arm record to write your pad hits into the current pattern.</p>
+  </dialog>
+  <dialog id="clear-dialog">
+    <div class="dialog-heading"><h2>Clear pattern <span id="clear-pattern"></span>?</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close" data-icon="close"></button></form></div>
+    <p>This removes steps and notes from the selected pattern across all banks. Your samples stay loaded.</p>
+    <form method="dialog" class="dialog-actions"><button type="submit" class="secondary">Cancel</button><button type="submit" value="clear" class="export">Clear pattern</button></form>
+  </dialog>
+</body>
+</html>

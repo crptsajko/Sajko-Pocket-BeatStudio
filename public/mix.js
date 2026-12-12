@@ -1,0 +1,271 @@
+export const COMPRESSORS = {
+  glue: { name: 'Bus glue', threshold: -18, ratio: 2, attack: .020, release: .180, knee: 16, gain: 1.12 },
+  punch: { name: 'Drum punch', threshold: -23, ratio: 4, attack: .025, release: .100, knee: 8, gain: 1.38 },
+  smooth: { name: 'Smooth level', threshold: -25, ratio: 3, attack: .008, release: .280, knee: 20, gain: 1.28 },
+  tight: { name: 'Peak tame', threshold: -13, ratio: 12, attack: .002, release: .080, knee: 3, gain: 1 },
+};
+export const ROOMS = {
+  room: { name: 'Room', length: .43, decay: 4.1 },
+  plate: { name: 'Plate', length: .92, decay: 3.1 },
+  hall: { name: 'Hall', length: 1.6, decay: 2.5 },
+};
+export const DEFAULT_FX = Object.freeze({
+  compressor: 'off', saturation: 0, satBias: 0, satMix: 100, satShape: 'soft', delayMix: 0, delayTime: 250,
+  delayFeedback: 35, delayTone: 4200, reverb: 'room', reverbMix: 0, reverbPre: 0,
+});
+export const fxReader = (project, pad) => (pad === 'master' ? project.mix?.master : project.mix?.pads?.[pad]) ?? DEFAULT_FX;
+
+export function editFx(project, pad, field, value) {
+  project.mix ??= { master: {}, pads: {} };
+  const fx = pad === 'master' ? project.mix.master : (project.mix.pads[pad] ??= {});
+  fx[field] = value;
+}
+
+export function channelAudible(settings, pad, solo = settings.some((item) => item.solo)) {
+  return !settings[pad]?.mute && (!solo || Boolean(settings[pad]?.solo));
+}
+
+const bounded = (value, min, max, fallback) =>
+  Math.max(min, Math.min(max, Number.isFinite(value) ? value : fallback));
+
+export function compressorControls(fx) {
+  const preset = Object.hasOwn(COMPRESSORS, fx.compressor) ? COMPRESSORS[fx.compressor] : COMPRESSORS.glue;
+  const values = fx.compressor === 'custom' ? fx.comp ?? {} : {};
+  return {
+    threshold: bounded(values.threshold, -60, 0, preset.threshold),
+    ratio: bounded(values.ratio, 1, 20, preset.ratio),
+    knee: bounded(values.knee, 0, 40, preset.knee),
+    attack: bounded(values.attack, 0, 250, preset.attack * 1000),
+    release: bounded(values.release, 1, 1000, preset.release * 1000),
+    makeup: bounded(values.makeup, -12, 18, 20 * Math.log10(preset.gain)),
+  };
+}
+
+export function compressorCurve(input, { threshold, ratio, knee, makeup }) {
+  const delta = input - threshold;
+  const slope = 1 / ratio - 1;
+  if (knee && Math.abs(delta) < knee / 2) return input + slope * (delta + knee / 2) ** 2 / (2 * knee) + makeup;
+  return input + Math.max(0, delta) * slope + makeup;
+}
+
+export function saturationCurve(x, fx) {
+  const shape = fx.satShape;
+  const drive = 1 + bounded(fx.saturation, 0, 100, 0) * .055;
+  const bias = bounded(fx.satBias, -50, 50, 0) / 100;
+  const shapeValue = (value) => shape === 'hard' ? bounded(value, -1, 1, 0)
+    : shape === 'tape' ? value / (1 + Math.abs(value)) : Math.tanh(value);
+  const zero = shapeValue(bias * drive);
+  const output = (shapeValue((x + bias) * drive) - zero) / Math.max(.001,
+    Math.abs(shapeValue((1 + bias) * drive) - zero), Math.abs(shapeValue((-1 + bias) * drive) - zero));
+  const mix = bounded(fx.satMix, 0, 100, 100) / 100;
+  return x * (1 - mix) + output * mix;
+}
+
+export function reverbLength(fx) {
+  const room = Object.hasOwn(ROOMS, fx.reverb) ? ROOMS[fx.reverb] : ROOMS.room;
+  return bounded(fx.reverbTail, 100, 3000, room.length * 1000);
+}
+
+export function activeEffects(fx) {
+  return [
+    ...((fx.compressor === 'custom' || Object.hasOwn(COMPRESSORS, fx.compressor)) ? ['compressor'] : []),
+    ...(fx.saturation > 0 && fx.satMix !== 0 ? ['saturation'] : []),
+    ...(fx.delayMix > 0 ? ['delay'] : []),
+    ...(fx.reverbMix > 0 ? ['reverb'] : []),
+  ];
+}
+
+const impulses = new WeakMap();
+function impulse(context, roomName, duration) {
+  let rooms = impulses.get(context);
+  if (!rooms) impulses.set(context, rooms = new Map());
+  const key = roomName + ':' + duration;
+  if (rooms.has(key)) return rooms.get(key);
+  const room = ROOMS[roomName];
+  const length = Math.round(context.sampleRate * duration / 1000);
+  const buffer = context.createBuffer(2, length, context.sampleRate);
+  let seed = 9301;
+  for (let channel = 0; channel < 2; channel++) {
+    const data = buffer.getChannelData(channel);
+    let color = 0;
+    for (let i = 0; i < length; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      color = .65 * color + .35 * (seed / 2147483648 - 1);
+      data[i] = color * Math.min(1, i / 80) * (1 - i / length) ** room.decay;
+    }
+  }
+  if (rooms.size >= 6) rooms.delete(rooms.keys().next().value);
+  rooms.set(key, buffer);
+  return buffer;
+}
+
+function smooth(context, param, value) {
+  if (context.currentTime === 0) param.value = value;
+  else param.setTargetAtTime(value, context.currentTime, .015);
+}
+
+function makeStage(context, key) {
+  if (key === 'compressor') {
+    const input = context.createDynamicsCompressor();
+    const output = context.createGain();
+    input.connect(output);
+    return { input, output, nodes: [input, output], update(fx) {
+      const comp = compressorControls(fx);
+      for (const name of ['threshold', 'ratio', 'knee']) smooth(context, input[name], comp[name]);
+      for (const name of ['attack', 'release']) smooth(context, input[name], comp[name] / 1000);
+      smooth(context, output.gain, 10 ** (comp.makeup / 20));
+    } };
+  }
+  if (key === 'saturation') {
+    const input = context.createWaveShaper();
+    let last;
+    return { input, output: input, nodes: [input], update(fx) {
+      const next = [fx.saturation, fx.satShape, fx.satBias, fx.satMix].join(':');
+      if (last === next) return;
+      last = next;
+      const curve = new Float32Array(512);
+      for (let i = 0; i < curve.length; i++) curve[i] = saturationCurve(i * 2 / (curve.length - 1) - 1, fx);
+      input.curve = curve;
+    } };
+  }
+  const input = context.createGain();
+  const output = context.createGain();
+  const dry = context.createGain();
+  const wet = context.createGain();
+  input.connect(dry).connect(output);
+  if (key === 'delay') {
+    const delay = context.createDelay(1.5);
+    const feedback = context.createGain();
+    const color = context.createBiquadFilter();
+    color.type = 'lowpass';
+    color.frequency.value = 4200;
+    input.connect(delay).connect(wet).connect(output);
+    delay.connect(color).connect(feedback).connect(delay);
+    return { input, output, nodes: [input, output, dry, wet, delay, feedback, color], update(fx) {
+      const mix = bounded(fx.delayMix, 0, 100, 0) / 100;
+      smooth(context, dry.gain, 1 - mix);
+      smooth(context, wet.gain, mix);
+      smooth(context, delay.delayTime, bounded(fx.delayTime, 40, 900, 250) / 1000);
+      smooth(context, color.frequency, bounded(fx.delayTone, 500, 16000, 4200));
+      smooth(context, feedback.gain, bounded(fx.delayFeedback, 0, 72, 35) / 100);
+    } };
+  }
+  const reverb = context.createConvolver();
+  const pre = context.createDelay(.2);
+  input.connect(pre).connect(reverb).connect(wet).connect(output);
+  let impulseKey;
+  return { input, output, nodes: [input, output, dry, wet, pre, reverb], update(fx) {
+    const mix = bounded(fx.reverbMix, 0, 100, 0) / 100;
+    const next = Object.hasOwn(ROOMS, fx.reverb) ? fx.reverb : 'room';
+    const duration = reverbLength(fx);
+    if (impulseKey !== next + ':' + duration) {
+      impulseKey = next + ':' + duration;
+      reverb.buffer = impulse(context, next, duration);
+    }
+    smooth(context, pre.delayTime, bounded(fx.reverbPre, 0, 150, 0) / 1000);
+    smooth(context, dry.gain, 1 - mix);
+    smooth(context, wet.gain, mix);
+  } };
+}
+
+function makeRack(context) {
+  const input = context.createGain();
+  const output = context.createGain();
+  const stages = new Map();
+  let signature;
+  function update(values) {
+    const fx = { ...DEFAULT_FX, ...values };
+    const keys = activeEffects(fx);
+    const next = keys.join(',');
+    if (signature !== next) {
+      input.disconnect();
+      for (const [key, stage] of stages) {
+        if (stage.output.numberOfOutputs > 0) stage.output.disconnect();
+        if (!keys.includes(key)) {
+          stage.nodes.filter((node) => node !== stage.output).forEach((node) => node.disconnect());
+          stages.delete(key);
+        }
+      }
+      let head = input;
+      for (const key of keys) {
+        if (!stages.has(key)) stages.set(key, makeStage(context, key));
+        const stage = stages.get(key);
+        head.connect(stage.input);
+        head = stage.output;
+      }
+      head.connect(output);
+      signature = next;
+    }
+    for (const stage of stages.values()) stage.update(fx);
+  }
+  return { input, output, update };
+}
+
+export function createMixGraph(context, destination, project, preMaster = false) {
+  const rack = makeRack(context);
+  const master = context.createGain();
+  rack.output.connect(master).connect(destination);
+  const channels = new Map();
+  let analyser;
+  let waveform;
+  let solo = project.settings.some((item) => item.solo);
+
+  function updateMaster() {
+    rack.update(preMaster ? DEFAULT_FX : fxReader(project, 'master'));
+    smooth(context, master.gain, preMaster ? 1 : project.master / 100);
+  }
+
+  function updateChannel(pad, channel, updateFx) {
+    const { volume, pan } = project.settings[pad];
+    smooth(context, channel.trim.gain, volume / 100);
+    smooth(context, channel.pan.pan, pan / 100);
+    smooth(context, channel.cut.gain, channelAudible(project.settings, pad, solo) ? 1 : 0);
+    if (updateFx) channel.rack.update(fxReader(project, pad));
+  }
+
+  updateMaster();
+  return {
+    monitor: master,
+    pad(pad) {
+      if (!channels.has(pad)) {
+        const trim = context.createGain();
+        const pan = context.createStereoPanner();
+        const cut = context.createGain();
+        const effects = makeRack(context);
+        trim.connect(pan).connect(effects.input);
+        effects.output.connect(cut).connect(rack.input);
+        const channel = { trim, pan, rack: effects, cut };
+        channels.set(pad, channel);
+        updateChannel(pad, channel, true);
+      }
+      return channels.get(pad).trim;
+    },
+    update(scope) {
+      if (scope === 'master') updateMaster();
+      else if (scope === 'routing') {
+        solo = project.settings.some((item) => item.solo);
+        for (const [pad, channel] of channels) updateChannel(pad, channel, false);
+      } else if (channels.has(scope)) updateChannel(scope, channels.get(scope), true);
+    },
+    audible: (pad) => channelAudible(project.settings, pad, solo),
+    meter(enabled) {
+      if (enabled && !analyser) {
+        analyser = context.createAnalyser();
+        analyser.fftSize = 512;
+        waveform = new Float32Array(analyser.fftSize);
+        master.connect(analyser);
+      } else if (!enabled && analyser) {
+        master.disconnect(analyser);
+        analyser = undefined;
+        waveform = undefined;
+      }
+    },
+    peak() {
+      if (!analyser) return 0;
+      analyser.getFloatTimeDomainData(waveform);
+      let peak = 0;
+      for (const value of waveform) peak = Math.max(peak, Math.abs(value));
+      return peak;
+    },
+  };
+}
