@@ -106,7 +106,10 @@ export function connectStems({ $, getSample, getPad, getTrim, preview, install, 
     try {
       const input = await stemInput(source.sample, source.trim, $('stem-quality').value === 'mono');
       if (generation !== current) return;
-      worker = new Worker(globalThis.SajoPortable?.stemWorkerUrl ?? new URL('./stem-worker.js', location.href), { type: 'module' });
+      const portableWorker = globalThis.SajoPortable?.stemWorkerUrl;
+      worker = new Worker(portableWorker ?? new URL('./stem-worker.js', location.href), {
+        type: portableWorker ? 'classic' : 'module',
+      });
       worker.onerror = (event) => { event.preventDefault(); if (generation === current) stop('The separation engine could not start on this device.'); };
       worker.onmessage = ({ data }) => {
         if (generation !== current) return;
