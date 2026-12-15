@@ -87,7 +87,7 @@ export function connectChopper({ pad, trim, audition, stopAudition, transfer, ap
   });
   refreshStyle();
 
-  const available = () => !$('pads-page').hidden;
+  const available = () => !$('sample-editor-page').hidden;
 
   function setMode(value) {
     if (value !== 'cut') stopTap();
@@ -96,7 +96,7 @@ export function connectChopper({ pad, trim, audition, stopAudition, transfer, ap
     if (mode === 'assign') onAssignMode();
     actionButtons.forEach((node) => node.setAttribute('aria-pressed', node.dataset.chopMode === mode));
     $('waveform').dataset.chopMode = mode;
-    hint.textContent = markerHint() + (mode === 'assign' && !available() ? ' Open Pads to see destinations.' : '');
+    hint.textContent = markerHint() + (mode === 'assign' && !available() ? ' Open Sample Editor to see destinations.' : '');
     render();
   }
   actionButtons.forEach((node) => node.addEventListener('click', () => setMode(node.dataset.chopMode)));
@@ -362,7 +362,7 @@ export function connectChopper({ pad, trim, audition, stopAudition, transfer, ap
     let frame;
     function highlight() {
       drag.over?.classList.remove('slice-drop');
-      drag.over = document.elementFromPoint(drag.clientX, drag.clientY)?.closest('#pads [data-destination]');
+      drag.over = document.elementFromPoint(drag.clientX, drag.clientY)?.closest('#editor-pads [data-destination]');
       drag.over?.classList.add('slice-drop');
     }
     function scrollNearEdge() {
@@ -412,6 +412,7 @@ export function connectChopper({ pad, trim, audition, stopAudition, transfer, ap
 
   return {
     stopPlayback,
+    open() { if (!open && sample) toggle(true); },
     close() { if (open) toggle(false); else stopPlayback(); },
     assignTo(destination) {
       if (!open || mode !== 'assign' || !picked) return false;

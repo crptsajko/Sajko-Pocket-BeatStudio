@@ -119,7 +119,13 @@ Audio files must be at most 25 MB and 60 seconds. WAV is the recommended format;
 
 <!-- coderabbit-ai-generated-section:v1:ad2949955f6474fc6362c990297ecb9433e2d4e4538158556917216d6854f3dc -->
 
-On **Pads**, open **Sample waveform** above the pads. Use **− / +** for up to 64× waveform zoom, **Fit trim** to frame the selected range, and **Full** to return to the entire sample. Drag the zoomed waveform or use **Scroll** to move across the sample. The IN and OUT fields accept milliseconds. Open **Edit / Chop** below the waveform for editing and marker tools; the waveform and editor can each be collapsed.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:bf8e0c764f0dbff48158fdf62113662e65fbfce60a667688d3c50cfc3eb32904 -->
+
+On **Pads**, open **Sample waveform** above the pads. The **Sample** tab opens the dedicated Sample Editor with the same waveform and the editing and Chop controls. Use **− / +** for up to 64× waveform zoom, **Fit trim** to frame the selected range, and **Full** for the entire sample. Drag the zoomed waveform or use **Scroll** to move across it. The IN and OUT fields accept milliseconds.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 
@@ -141,7 +147,13 @@ On **Pads**, open **Sample waveform** above the pads. Use **− / +** for up to 
 
 <!-- coderabbit-ai-generated-section:v1:dc9febbcfa4f4cc856a970022de3bba68968e0d7f6c1965fef9c37a740f27ffa -->
 
-In **Chop**, use **Mark** to add, move or remove markers, **Listen** to preview by tapping a slice on the waveform or its numbered marker, or **To pad** to drag a slice onto another pad. Turn on **Loop preview** to repeat a slice. Tap the same slice again or press **Stop preview** to stop. To assign without dragging, tap a marker in **To pad**, then tap a destination pad. **Chop style** offers attacks, a beat grid (1/4 through 1/32), bars and loops, equal slices, tap along, and manual markers. The beat and bar options start at trim IN and follow the project tempo. For Tap along, play the trim and drop markers as you listen. **Send to pads** assigns up to 15 slices; larger chops can be assigned individually. Both assignment methods preserve the source, ask before replacing pad sounds, and leave sequencer steps intact.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ab23a44fe0491cf6391e7d125d6339fe9306d21dbb2450fa815435f65fe1c915 -->
+
+In **Sample Editor**, use **Mark** to add, move or remove markers, **Listen** to preview a slice on the waveform or its marker, and **To pad** to drag a marker onto a destination in the editor pad grid. Alternatively, tap a marker and then a destination pad. **Loop preview** repeats a slice until tapped again or stopped. Chop styles include attacks, beat grid (1/4 through 1/32), bars and loops, equal slices, tap along and manual markers. Beat and bar cuts start at trim IN and follow the project tempo. Tap along lets you drop markers while listening. **Send to pads** assigns up to 15 slices; larger chops can be assigned individually. Assignment preserves the source, asks before replacing sounds and leaves sequencer steps intact.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 On **Pads**, open **Pad FX** to adjust Pitch, Level, Pan, Drive, Echo, and Reverb for the selected pad. Drag up/down or use the arrow keys. Drive, Echo and Reverb share the settings on the Effects tab.
 
@@ -167,7 +179,13 @@ If the sample has a regular pulse, the sample editor shows an estimated BPM. Tap
 - **MIDI** plays notes 36–51 on the active pad bank or pitches the selected sample from a keyboard. **MIDI Learn** maps a controller CC to a pad control or Master. Follow incoming clock to update the project BPM. The Android app supports native MIDI devices and includes a Bluetooth LE MIDI scan. On the web, use a browser that exposes Web MIDI and grant access when prompted.
 - **Mic** lists system recording inputs and can check their level before recording. The Android microphone recorder captures mono. **Device audio** is a separate source with its own Android consent.
 - **Sound packs** can preview and load factory packs and keep imported audio packs locally. Imported packs only load into free pad slots. Project export includes installed sounds; it does not back up the device's entire pack library.
-- **Edit / Chop → Separate stems** runs Demucs locally for trims between 0.15 and 30 seconds. The first run downloads about 181 MB plus the runtime. Select mono output or preserve stereo, preview the four stems, save them as WAVs in a ZIP, or load them on free pads. The original sample stays in place. Separation uses Demucs (Meta, MIT), demucs-web 1.0.2 (MIT, with a fix to skip redundant final inference) and ONNX Runtime Web 1.22.0 (MIT); notices are bundled in the repository.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:a523f3076eed20d3a59656e3c5e3b3b90f4e97253ea81cd8aa6f91ae0aebbd50 -->
+
+- **Sample Editor → Separate stems** runs Demucs locally for trims between 0.15 and 30 seconds. The first run downloads about 181 MB plus the runtime. Select mono output or preserve stereo, preview the four stems, save them as WAVs in a ZIP, or load them on free pads. The original sample stays in place. Separation uses Demucs (Meta, MIT), demucs-web 1.0.2 (MIT, with a fix to skip redundant final inference) and ONNX Runtime Web 1.22.0 (MIT); notices are bundled in the repository.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - **Export audio** supports MIDI, AIFF 16/24 bit and WAV 32-bit float as well as the previous WAV and MP3 options. MIDI carries the arrangement, tempo and meter, without audio. For **Separate pad tracks (ZIP)**, select WAV or AIFF: all files share a start and length and include pad processing before Master. The archive is limited to 60 MB for tablet memory use.
 
 
@@ -201,7 +219,13 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:21c5bf09f03fac0a6a41670f61b80a9230b5d68e5576d35c2ba68521d5c38823 -->
 
-- The top tabs switch among **Pads**, **Sequence**, **Mixer**, and **Effects**. Sample editing is in the waveform panel on **Pads**. The selected pad, transport and bank controls stay available.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:9f1d9dad7d54ae305e7ff8c028054196c6fe81e9cea61b9efccb1336e09906b7 -->
+
+- The top tabs switch among **Pads**, **Sample**, **Sequence**, **Mixer**, and **Effects**. Sample editing and Chop are in the **Sample** workspace. The selected pad, transport and bank controls stay available.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 - Bank buttons **A–D** address 16 independent pads each. New projects start with the factory kit in A and empty banks B–D. The kit selector applies to the current bank only; imported pads are preserved when switching kits.
@@ -242,7 +266,13 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:cc5642e065dc57fb7d81ea66acc33b63f66e2290dd03e9234acbb2cbbd492dae -->
 
-- **Pads → Sample waveform → Edit / Chop** offers Pitch from −24 to +24 semitones, Reverse, note looping, four choke groups, and RePitch to 1 or 2 beats or 1 or 2 bars. RePitch changes speed and pitch together.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:f6ff712373fe998f5cc72af050f8b4bf3fa1a7b06efd47f1204a28fe0f140399 -->
+
+- **Sample Editor** offers Pitch from −24 to +24 semitones, Reverse, note looping, four choke groups, and RePitch to 1 or 2 beats or 1 or 2 bars. RePitch changes speed and pitch together.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 <!-- coderabbit-ai-generated:v1 -->
@@ -273,7 +303,13 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:545062f2e1bb1a4c6ee31c20e66bb4a1e3fb148b359df3de5b540bff46bd0f76 -->
 
-- Click the green pad display in any tab to pick a pad from any bank. On **Pads**, spread or pinch two fingers over the waveform to zoom around their midpoint, including in Chop mode.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ac8c25d38f6da4a304bc4e1b7f6bb56bc59a6a0f145b36e335ee9f8d48ec7aa1 -->
+
+- Click the pad display in any tab to pick a pad from any bank. On **Pads** or in **Sample Editor**, spread or pinch two fingers over the waveform to zoom around their midpoint, including in Chop mode.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 

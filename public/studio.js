@@ -16,7 +16,7 @@ import { openStorage, migrateProject, readProject, writeProject } from './storag
 import { createTransport } from './transport.js?v=menu.1';
 import { createTapTempo } from './tap-tempo.js';
 import { connectImporter } from './import-dialog.js?v=0.11.0';
-import { connectChopper } from './chop-editor.js';
+import { connectChopper } from './chop-editor.js?v=editor.1';
 import { connectArranger } from './arranger.js?v=sequence.1';
 import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
 import { createKitLibrary, kits } from './kits.js';
@@ -182,16 +182,21 @@ async function initializeStudio() {
   const pageButtons = [...document.querySelectorAll('[data-page]')];
   function showPage(next) {
     if (page === 'pads' && next !== page) transport.releaseRepeat();
-    if (next !== 'pads') chopper.stopPlayback();
+    if (page === 'sample' && next !== page) chopper.close();
     page = next;
     $('pads-page').hidden = page !== 'pads';
+    $('sample-editor-page').hidden = page !== 'sample';
     $('sequence-page').hidden = page !== 'sequence';
     $('faders-page').hidden = page !== 'mixer';
     $('effects-page').hidden = page !== 'effects';
     pageButtons.forEach((node) => node.setAttribute('aria-pressed', node.dataset.page === page));
-    if (page === 'pads') {
+    $('sample-edit').hidden = page !== 'sample';
+    (page === 'sample' ? $('editor-timeline-slot') : $('sample-panel').querySelector('.sample-panel-body')).append($('sample-timeline'));
+    if (page === 'pads' || page === 'sample') {
       updatePads();
       updateEditor();
+      if (page === 'sample' && hasSound(selected)) chopper.open();
+      requestAnimationFrame(paintTrim);
     }
     if (page === 'sequence') {
       renderGrid();
@@ -201,10 +206,8 @@ async function initializeStudio() {
   }
   pageButtons.forEach((node) => node.addEventListener('click', () => showPage(node.dataset.page)));
   $('edit-pad').addEventListener('click', () => {
-    $('sample-panel').open = true;
-    $('sample-edit').open = true;
-    $('sample-edit').scrollIntoView({ block: 'nearest' });
-    $('sample-edit').querySelector('summary').focus({ preventScroll: true });
+    showPage('sample');
+    document.querySelector('[data-page="sample"]').focus({ preventScroll: true });
   });
 
   const padPitch = $('pad-pitch');
@@ -312,6 +315,18 @@ async function initializeStudio() {
     $('pads').append(node);
     return node;
   });
+  const editorPadButtons = padSlots(0).map((slot) => {
+    const node = document.createElement('button');
+    node.className = 'editor-pad';
+    node.type = 'button';
+    node.innerHTML = '<strong></strong><span></span>';
+    node.addEventListener('click', () => {
+      const destination = bank * BANK_SIZE + slot;
+      if (!chopper.assignTo(destination)) selectPad(destination);
+    });
+    $('editor-pads').append(node);
+    return node;
+  });
   function updatePads() {
     $('kit-select').value = project.kits[bank];
     $('pad-display-id').textContent = padLabel(selected);
@@ -335,6 +350,16 @@ async function initializeStudio() {
       node.title = levels === 'off' ? name + ' · ' + KEYS[slot].toUpperCase() : getName(selected) + ' · ' + levelLabel;
       node.setAttribute('aria-label', levels === 'off' ? padLabel(pad) + ' · ' + name : getName(selected) + ' · ' + levelLabel);
       node.setAttribute('aria-pressed', levels === 'off' && pad === selected);
+    });
+    $('editor-pads-title').textContent = 'Bank ' + BANKS[bank] + ' / pads';
+    editorPadButtons.forEach((node, slot) => {
+      const pad = bank * BANK_SIZE + slot;
+      const name = hasSound(pad) ? getName(pad) : 'Empty';
+      node.dataset.destination = pad;
+      node.firstElementChild.textContent = padLabel(pad);
+      node.lastElementChild.textContent = name;
+      node.setAttribute('aria-label', padLabel(pad) + ' · ' + name);
+      node.setAttribute('aria-pressed', String(pad === selected));
     });
     renderPadPerformance();
   }
@@ -360,7 +385,7 @@ async function initializeStudio() {
     selected = pad;
     selectedSlots[bank] = pad % BANK_SIZE;
     updatePads();
-    if (page === 'pads') updateEditor();
+    if (page === 'pads' || page === 'sample') updateEditor();
     if (page === 'sequence') { renderGrid(); arranger.render(); }
     if (page === 'mixer') mixer.renderFaders();
     if (page === 'effects') mixer.renderEffects();
@@ -504,6 +529,7 @@ async function initializeStudio() {
   function updateEditor() {
     const sample = getSample(selected) ?? empty;
     $('sample-panel').style.setProperty('--pad-color', 'var(' + padInk(selected) + ')');
+    $('sample-timeline').style.setProperty('--pad-color', 'var(' + padInk(selected) + ')');
     $('sample-panel-name').textContent = padLabel(selected) + ' · ' + sample.name;
     $('sample-pad').textContent = 'PAD ' + padLabel(selected);
     $('sample-name').textContent = sample.name;
@@ -537,6 +563,7 @@ async function initializeStudio() {
       waveformPad = selected;
       waveView.reset();
       chopper.change(sample);
+      if (page === 'sample' && sample !== empty) chopper.open();
     }
     syncWaveTools(sample);
     paintTrim();
@@ -1329,7 +1356,7 @@ async function initializeStudio() {
     project.kits[bank] = $('kit-select').value;
     if (lastEdit && bankOf(lastEdit.pad) === bank && !lastEdit.stored) lastEdit = undefined;
     updatePads();
-    if (page === 'pads') updateEditor();
+    if (page === 'pads' || page === 'sample') updateEditor();
     renderGrid(true);
     arranger.render();
     queueSave();
@@ -1380,12 +1407,11 @@ async function initializeStudio() {
     },
   });
 
-  for (const panel of [$('sample-panel'), $('sample-edit')]) {
-    panel.addEventListener('toggle', () => {
-      if (!panel.open) chopper.close();
-      else requestAnimationFrame(paintTrim);
-    });
-  }
+  $('sample-panel').addEventListener('toggle', () => {
+    if (page !== 'pads') return;
+    if (!$('sample-panel').open) chopper.close();
+    else requestAnimationFrame(paintTrim);
+  });
 
   function installSamples(entries) {
     for (const { pad, sample } of entries) {
@@ -1398,7 +1424,7 @@ async function initializeStudio() {
     }
     queueSave();
     updatePads();
-    if (page === 'pads') updateEditor();
+    if (page === 'pads' || page === 'sample') updateEditor();
     renderGrid(true);
     arranger.render();
     if (page === 'mixer') mixer.renderFaders();

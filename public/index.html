@@ -7,8 +7,8 @@
   <meta name="description" content="SAJO Pocket Studio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJO — Pocket Studio</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.13.3-guide.1">
-  <script type="module" src="studio.js?v=0.13.3-guide.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.13.4-editor.1">
+  <script type="module" src="studio.js?v=0.13.4-editor.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -65,6 +65,7 @@
     <div class="studio-nav">
       <nav class="page-tabs" aria-label="Studio pages">
         <button type="button" data-page="pads" aria-pressed="true" aria-controls="pads-page"><span data-icon="grid"></span> Pads</button>
+        <button type="button" data-page="sample" aria-label="Sample Editor" aria-pressed="false" aria-controls="sample-editor-page"><span data-icon="chop"></span> Sample</button>
         <button type="button" data-page="sequence" aria-pressed="false" aria-controls="sequence-page"><span data-icon="steps"></span> Sequence</button>
         <button type="button" data-page="mixer" aria-pressed="false" aria-controls="faders-page"><span data-icon="volume"></span> Mixer</button>
         <button type="button" data-page="effects" aria-pressed="false" aria-controls="effects-page"><span data-icon="wave"></span> Effects</button>
@@ -165,8 +166,8 @@
                 <button type="button" class="trim-handle trim-end" id="trim-end" role="slider" aria-label="Sample end" title="Drag to trim sample end"></button>
               </div>
               <div class="wave-times"><label>IN <input id="start-time" type="number" inputmode="decimal" min="0" max="0" step=".001" aria-label="Trim start in seconds"> s</label><output id="wave-window" aria-label="Visible waveform range"></output><label>OUT <input id="end-time" type="number" inputmode="decimal" min="0" max="0" step=".001" aria-label="Trim end in seconds"> s</label></div>
-              <details id="sample-edit" class="sample-edit">
-                <summary>Edit / Chop</summary>
+              <div id="sample-edit" class="sample-edit" hidden>
+                <div class="sample-module-title"><span>01 / SLICE TOOLS</span><strong>Edit &amp; Chop</strong></div>
                 <div class="panel-foot editor-foot"><span class="trim-tip"><span data-icon="pointer"></span> Drag the handles to trim.</span><button type="button" id="chop-toggle" class="secondary" aria-expanded="false" aria-controls="chop-tools"><span data-icon="chop"></span> Chop</button></div>
                 <div id="chop-tools" class="chop-tools" hidden>
                   <div class="chop-actions" role="group" aria-label="Marker tool">
@@ -215,7 +216,7 @@
                   <label>RePitch fit <select id="sample-fit"><option value="0">Off</option><option value="1">1 beat</option><option value="2">2 beats</option><option value="4">1 bar</option><option value="8">2 bars</option></select></label>
                   <label>Choke group <select id="sample-choke"><option value="">Off</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
                 </div>
-              </details>
+              </div>
             </div>
           </div>
         </details>
@@ -234,10 +235,25 @@
           </div>
           <p id="pad-mode-hint"></p>
         </div>
-        <div class="panel-foot pad-footer"><span><span data-icon="keyboard"></span> Tap a pad or use your keyboard.</span><button class="text-button" id="edit-pad" type="button"><span data-icon="wave"></span> Edit selected pad</button></div>
+        <div class="panel-foot pad-footer"><span><span data-icon="keyboard"></span> Tap a pad or use your keyboard.</span><button class="text-button" id="edit-pad" type="button"><span data-icon="wave"></span> Open Sample Editor</button></div>
       </section>
 
     </div>
+
+    <section class="sample-editor panel" id="sample-editor-page" aria-labelledby="sample-editor-title" hidden>
+      <header class="sample-editor-header">
+        <div><span class="sample-editor-kicker">SAJO / SAMPLE WORKSTATION</span><h2 id="sample-editor-title">Sample Editor</h2><p>Trim, chop and assign slices to pads.</p></div>
+        <span class="sample-editor-badge">WAVEFORM / EDIT</span>
+      </header>
+      <div class="sample-editor-layout">
+        <div class="sample-editor-main"><div id="editor-timeline-slot"></div></div>
+        <aside class="sample-editor-pads" aria-labelledby="editor-pads-title">
+          <div class="sample-module-title"><span>02 / DESTINATIONS</span><strong id="editor-pads-title">Pad bank</strong></div>
+          <p>Choose a source pad, or select a slice in To pad mode and tap or drag it to a destination.</p>
+          <div id="editor-pads" role="group" aria-label="Sample editor pads"></div>
+        </aside>
+      </div>
+    </section>
 
     <section class="panel sequence-panel" id="sequence-page" aria-labelledby="sequence-title" hidden>
       <header class="seq-header">
@@ -542,15 +558,15 @@
         </details>
         <details><summary>04 · Samples: import, recording and editing</summary>
           <p>Select a pad, open <strong>Sample waveform</strong> and use Import or <strong>Mic</strong>. Import accepts device files, direct audio links, and Commons and Openverse results. Find Sample also offers YouTube search and shared-tab recording; availability depends on the platform and permissions.</p>
-          <p>Drag the <strong>IN/OUT</strong> handles to set the trim. Use the tools above the waveform to zoom and scroll. <strong>Edit / Chop</strong> includes Crop, Normalize, Fade in/out and Undo edit; Reverse, Note loop, RePitch fit and Choke group change how the sample plays.</p>
+          <p>Drag the <strong>IN/OUT</strong> handles to set the trim. Use the tools above the waveform to zoom and scroll. Open <strong>Sample Editor</strong> for Crop, Normalize, Fade in/out and Undo edit. Reverse, Note loop, RePitch fit and Choke group change how the sample plays.</p>
           <p><strong>Separate stems</strong> splits the selected trim into drums, bass, vocals and other. The first run downloads a model; you can prepare WAV files or send the stems to four empty pads.</p>
         </details>
         <details><summary>05 · Tutorial: chop a sample and send a slice</summary>
           <ol>
-            <li>Select a pad with a sample, set IN/OUT, then open <strong>Edit / Chop → Chop</strong>.</li>
+            <li>Select a pad with a sample, open <strong>Sample Editor</strong>, then set IN/OUT. The Chop tools open for a loaded sample.</li>
             <li>Choose a Chop style: <strong>By attacks</strong>, <strong>Beat grid</strong> (1/4–1/32), <strong>Bars &amp; loops</strong>, <strong>Equal slices</strong>, <strong>Tap along</strong> or <strong>Manual</strong>. Auto Chop creates markers according to the selected style.</li>
             <li><strong>Mark</strong> edits markers, <strong>Listen</strong> auditions slices, and <strong>To pad</strong> assigns a selected slice. In Listen, click the waveform between markers; Loop preview repeats the slice.</li>
-            <li>Use <strong>To pad</strong> to choose a slice and destination pad, or <strong>Send to pads</strong> for the full set. Replacing existing sounds requires confirmation.</li>
+            <li>Use <strong>To pad</strong> to choose a slice and a destination in the editor pad grid, or <strong>Send to pads</strong> for the full set. Replacing existing sounds requires confirmation.</li>
           </ol>
         </details>
         <details><summary>06 · Steps, Piano Roll and Song</summary>
@@ -559,7 +575,7 @@
           <p>In <strong>Song</strong>, arrange patterns as blocks across up to 32 bars. Move shifts a block by dragging or two taps; Erase bar removes one bar. Follow playback scrolls the view with playback.</p>
         </details>
         <details><summary>07 · Tutorial: make a melody from a sample</summary>
-          <ol><li>Load a sound onto a pad and select it in <strong>Sequence → Piano Roll → Sound</strong>.</li><li>Choose an octave, length and Velocity, then use <strong>Draw</strong> to place notes on the grid.</li><li>Listen, choose a note with <strong>Select</strong>, change its length or Velocity and press Apply to note. Erase removes notes.</li><li>To loop a longer sample for the note, enable <strong>Note loop</strong> in Sample waveform. Add the pattern to Song or export it as audio.</li></ol>
+          <ol><li>Load a sound onto a pad and select it in <strong>Sequence → Piano Roll → Sound</strong>.</li><li>Choose an octave, length and Velocity, then use <strong>Draw</strong> to place notes on the grid.</li><li>Listen, choose a note with <strong>Select</strong>, change its length or Velocity and press Apply to note. Erase removes notes.</li><li>To loop a longer sample for the note, enable <strong>Note loop</strong> in Sample Editor. Add the pattern to Song or export it as audio.</li></ol>
         </details>
         <details><summary>08 · Mixer and Effects</summary>
           <p>Mixer shows the current bank's channels and a fixed Master. Use the arrows and slider above the channels to scroll. Each channel has level, pan, Pitch, Mute, Solo and FX. L/R meters show the signal while playing; you can turn them off in Settings.</p>
@@ -605,15 +621,15 @@
       </details>
       <details><summary>04 · Sample: import, nagranie i edycja</summary>
         <p>Wybierz pad, otwórz <strong>Sample waveform</strong> i użyj importu albo <strong>Mic</strong>. Import przyjmuje pliki z urządzenia, bezpośrednie linki audio oraz wyniki Commons i Openverse. Find Sample udostępnia też wyszukiwanie YouTube i nagrywanie udostępnionej karty; dostępność zależy od systemu i uprawnień.</p>
-        <p>Przeciągnij uchwyty <strong>IN/OUT</strong>, aby ustalić fragment. Powiększaj i przesuwaj falę narzędziami nad nią. W <strong>Edit / Chop</strong> są Crop, Normalize, Fade in/out i Undo edit; Reverse, Note loop, RePitch fit oraz Choke group zmieniają sposób grania sampla.</p>
+        <p>Przeciągnij uchwyty <strong>IN/OUT</strong>, aby ustalić fragment. Powiększaj i przesuwaj falę narzędziami nad nią. W <strong>Sample Editor</strong> są Crop, Normalize, Fade in/out i Undo edit; Reverse, Note loop, RePitch fit oraz Choke group zmieniają sposób grania sampla.</p>
         <p><strong>Separate stems</strong> dzieli zaznaczony fragment na drums, bass, vocals i other. Pierwsze uruchomienie pobiera model; można przygotować WAV-y lub wysłać stemsy na cztery wolne pady.</p>
       </details>
       <details><summary>05 · Tutorial: potnij sampel i wyślij fragment</summary>
         <ol>
-          <li>Wybierz pad z samplem, ustaw IN/OUT, otwórz <strong>Edit / Chop → Chop</strong>.</li>
+          <li>Wybierz pad z samplem, otwórz <strong>Sample Editor</strong> i ustaw IN/OUT. Narzędzia Chop otworzą się dla załadowanego sampla.</li>
           <li>Wybierz Chop style: <strong>By attacks</strong>, <strong>Beat grid</strong> (1/4–1/32), <strong>Bars &amp; loops</strong>, <strong>Equal slices</strong>, <strong>Tap along</strong> albo <strong>Manual</strong>. Auto Chop tworzy markery według wybranego trybu.</li>
           <li><strong>Mark</strong> służy do edycji markerów, <strong>Listen</strong> do odsłuchu fragmentów, a <strong>To pad</strong> do przypisania wybranego fragmentu. W Listen kliknij falę między markerami; Loop preview zapętla odsłuch.</li>
-          <li>Użyj <strong>To pad</strong>, aby wybrać fragment i pad docelowy, albo <strong>Send to pads</strong> dla całej serii. Przed zastąpieniem istniejących dźwięków pojawi się potwierdzenie.</li>
+          <li>Użyj <strong>To pad</strong>, aby wybrać fragment i pad docelowy w siatce edytora, albo <strong>Send to pads</strong> dla całej serii. Przed zastąpieniem istniejących dźwięków pojawi się potwierdzenie.</li>
         </ol>
       </details>
       <details><summary>06 · Steps, Piano Roll i Song</summary>
@@ -622,7 +638,7 @@
         <p>W <strong>Song</strong> układaj patterny jako bloki na osi do 32 taktów. Move przesuwa blok przeciągnięciem lub dwoma stuknięciami; Erase bar usuwa jeden takt. Follow playback przewija widok wraz z odtwarzaniem.</p>
       </details>
       <details><summary>07 · Tutorial: melodia z sampla</summary>
-        <ol><li>Wczytaj dźwięk na pad i wybierz go w <strong>Sequence → Piano Roll → Sound</strong>.</li><li>Wybierz oktawę, długość i Velocity, a w trybie <strong>Draw</strong> wstaw kilka nut na siatce.</li><li>Odsłuchaj, wybierz nutę w <strong>Select</strong>, zmień długość lub Velocity i naciśnij Apply to note. Erase usuwa nuty.</li><li>Jeśli nuta ma zapętlać długi sampel, w Sample waveform włącz <strong>Note loop</strong>. Dodaj pattern do Song albo wyeksportuj go jako audio.</li></ol>
+        <ol><li>Wczytaj dźwięk na pad i wybierz go w <strong>Sequence → Piano Roll → Sound</strong>.</li><li>Wybierz oktawę, długość i Velocity, a w trybie <strong>Draw</strong> wstaw kilka nut na siatce.</li><li>Odsłuchaj, wybierz nutę w <strong>Select</strong>, zmień długość lub Velocity i naciśnij Apply to note. Erase usuwa nuty.</li><li>Jeśli nuta ma zapętlać długi sampel, w Sample Editor włącz <strong>Note loop</strong>. Dodaj pattern do Song albo wyeksportuj go jako audio.</li></ol>
       </details>
       <details><summary>08 · Mixer i Effects</summary>
         <p>Mixer pokazuje kanały bieżącego banku oraz stały Master. Strzałki i suwak nad kanałami przewijają konsoletę. Kanał ma poziom, panoramę, Pitch, Mute, Solo i FX. Mierniki L/R pokazują sygnał podczas grania; w Settings można je wyłączyć.</p>
