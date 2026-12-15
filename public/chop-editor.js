@@ -1,9 +1,9 @@
-import { BANK_SIZE, bankOf, padLabel } from './banks.js';
+import { BANKS, BANK_SIZE, bankOf, padLabel, padSlots } from './banks.js';
 import { duration } from './audio.js?v=0.11.0';
 import { analyzeSample, automaticCuts, barCuts, equalCuts, extractSlice, gridCuts, MAX_GRID_CUTS, MIN_SLICE_SECONDS, sliceRegions } from './sample-analysis.js';
 import { icon } from './icons.js';
 
-export function connectChopper({ pad, trim, audition, stopAudition, transfer, applyTempo, inset, toView, waveformFraction, tempo, beatsPerBar, onAssignMode, playTrim, onAudioError }) {
+export function connectChopper({ pad, padName, padHasSound, trim, audition, stopAudition, transfer, applyTempo, inset, toView, waveformFraction, tempo, beatsPerBar, onAssignMode, playTrim, onAudioError }) {
   const $ = (id) => document.getElementById(id);
   const cache = new WeakMap();
   let sample;
@@ -19,7 +19,7 @@ export function connectChopper({ pad, trim, audition, stopAudition, transfer, ap
   const descriptions = {
     cut: 'Tap the waveform to add a marker. Drag a marker to move it or tap to remove it.',
     listen: 'Tap the waveform between markers or a numbered marker to hear its slice.',
-    assign: 'Drag a numbered marker onto a pad, or tap a marker and then a pad.',
+    assign: 'Tap a numbered marker, then choose Send to… or tap a destination pad. You can also drag a marker onto a pad.',
     trim: 'Drag the IN / OUT handles to trim, or drag a zoomed waveform to pan.',
   };
   const markerHint = () => mode === 'cut' && style.value === 'tap' ?
@@ -121,10 +121,70 @@ export function connectChopper({ pad, trim, audition, stopAudition, transfer, ap
       $('chop-status').textContent = 'Choose another pad to keep the original sample.';
       return;
     }
-    picked = null;
-    render();
     confirm([region], [destination], [index]);
   }
+
+  let destinationBank = 0;
+  let destinationPad = null;
+  let pendingSlice;
+  const destinationDialog = $('slice-destination');
+  function renderDestinations() {
+    const banks = $('slice-destination-banks');
+    const pads = $('slice-destination-pads');
+    banks.replaceChildren();
+    pads.replaceChildren();
+    BANKS.forEach((letter, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'bank-button';
+      button.textContent = letter;
+      button.setAttribute('aria-label', 'Destination bank ' + letter);
+      button.setAttribute('aria-pressed', String(index === destinationBank));
+      button.addEventListener('click', () => { destinationBank = index; destinationPad = null; renderDestinations(); banks.children[index].focus(); });
+      banks.append(button);
+    });
+    padSlots(destinationBank).forEach((slot) => {
+      const button = document.createElement('button');
+      const name = padName(slot);
+      button.type = 'button';
+      button.className = 'editor-pad';
+      button.disabled = slot === pendingSlice.sourcePad;
+      button.setAttribute('aria-pressed', String(destinationPad === slot));
+      button.setAttribute('aria-label', padLabel(slot) + ' · ' + name + (button.disabled ? ' · source pad' : ''));
+      const label = document.createElement('strong');
+      const sound = document.createElement('span');
+      label.textContent = padLabel(slot);
+      sound.textContent = button.disabled ? 'Source' : name;
+      button.append(label, sound);
+      button.addEventListener('click', () => { destinationPad = slot; renderDestinations(); pads.children[slot % BANK_SIZE].focus(); });
+      pads.append(button);
+    });
+    const send = $('slice-destination-send');
+    send.disabled = destinationPad === null;
+    send.textContent = destinationPad === null ? 'Send' : (padHasSound(destinationPad) ? 'Replace ' : 'Send to ') + padLabel(destinationPad);
+    $('slice-destination-status').textContent = destinationPad === null ? 'Choose a pad.' :
+      (padHasSound(destinationPad) ? 'This will replace ' + padName(destinationPad) + ' on ' + padLabel(destinationPad) + '.' : 'Send to empty pad ' + padLabel(destinationPad) + '.') + ' The source sample and sequencer steps stay unchanged.';
+  }
+  $('chop-send').addEventListener('click', () => {
+    if (!picked || !open || mode !== 'assign') return;
+    pendingSlice = { sample, part: picked, sourcePad: pad(), settings: { ...trim(), start: 0, end: 1 } };
+    destinationBank = bankOf(pendingSlice.sourcePad);
+    destinationPad = null;
+    $('slice-destination-info').textContent = 'Slice ' + (picked.index + 1) + ' · choose a bank and a pad.';
+    renderDestinations();
+    destinationDialog.returnValue = '';
+    destinationDialog.showModal();
+  });
+  destinationDialog.addEventListener('close', () => {
+    if (destinationDialog.returnValue === 'assign' && pendingSlice && destinationPad !== null &&
+        sample === pendingSlice.sample && pad() === pendingSlice.sourcePad && destinationPad !== pendingSlice.sourcePad) {
+      const { part, settings, sample: original } = pendingSlice;
+      transfer([{ pad: destinationPad, sample: extractSlice(original, part.region, part.index), settings }]);
+      $('chop-status').textContent = 'Slice ' + (part.index + 1) + ' sent to ' + padLabel(destinationPad) + '.';
+    }
+    pendingSlice = undefined;
+    destinationPad = null;
+  });
 
   function paintPreview() {
     const highlight = $('chop-highlight');
@@ -201,7 +261,7 @@ export function connectChopper({ pad, trim, audition, stopAudition, transfer, ap
     const markerLayer = $('chop-markers');
     markerLayer.replaceChildren();
     $('chop-pieces').replaceChildren();
-    $('chop-assign').disabled = parts.length < 2 || parts.length >= BANK_SIZE;
+    $('chop-send').disabled = mode !== 'assign' || !picked || !open;
     $('chop-reset').disabled = !cuts.length;
     $('chop-time').min = (start * length).toFixed(3);
     $('chop-time').max = (end * length).toFixed(3);
@@ -221,6 +281,7 @@ export function connectChopper({ pad, trim, audition, stopAudition, transfer, ap
       marker.textContent = String(partIndex + 1).padStart(2, '0');
       const part = { region, index: partIndex };
       marker.classList.toggle('picked', picked?.index === partIndex);
+      if (mode === 'assign') marker.setAttribute('aria-pressed', String(picked?.index === partIndex));
       marker.setAttribute('aria-label', mode === 'cut' ? 'Move or remove cut at ' + original.toFixed(3) + ' seconds' :
         (mode === 'listen' ? 'Listen to slice ' : 'Assign slice ') + (partIndex + 1));
       if (mode !== 'cut') {
@@ -228,7 +289,7 @@ export function connectChopper({ pad, trim, audition, stopAudition, transfer, ap
           if (mode === 'listen') void previewRegion(region, partIndex);
           else {
             picked = part;
-            $('chop-status').textContent = 'Slice ' + (partIndex + 1) + ' selected. Tap a destination pad.';
+            $('chop-status').textContent = 'Slice ' + (partIndex + 1) + ' selected. Choose Send to… or tap a destination pad.';
             render();
           }
         });
@@ -338,17 +399,9 @@ export function connectChopper({ pad, trim, audition, stopAudition, transfer, ap
     else if (name === 'bars') cuts = barCuts(start, end, tempo(), beatsPerBar(), Number($('chop-bars').value));
     else if (name === 'equal') cuts = equalCuts(start, end, Number($('chop-count').value));
     else return;
-    $('chop-status').textContent = cuts.length ? (cuts.length + 1) + ' slices.' + (cuts.length + 1 >= BANK_SIZE ? ' Use To pad to assign individual slices.' : '') :
+    $('chop-status').textContent = cuts.length ? (cuts.length + 1) + ' slices. Use Select to choose a slice.' :
       (name === 'attacks' ? 'No clear attacks found.' : 'The trim is too short for this setting.');
     render();
-  });
-  $('chop-assign').addEventListener('click', () => {
-    const parts = regions();
-    if (parts.length < 2) return;
-    const origin = pad();
-    const destinations = parts.map((_, index) => bankOf(origin) * BANK_SIZE + (origin + index + 1) % BANK_SIZE);
-    if (parts.length >= BANK_SIZE) return;
-    confirm(parts, destinations);
   });
   $('chop-confirm').addEventListener('close', () => {
     if (target && $('chop-confirm').returnValue === 'assign') {

@@ -1161,6 +1161,11 @@ footer strong { color: var(--text); }
 .editor-pad span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 10px; color: var(--muted); }
 .editor-pad[aria-pressed="true"] { border-color: var(--accent-edge); background: var(--selected); }
 .editor-pad.slice-drop { outline: 2px solid var(--accent-edge); outline-offset: -2px; }
+#slice-destination { width: min(460px, calc(100% - 28px)); max-height: 90vh; overflow-y: auto; }
+#slice-destination-banks { display: flex; gap: 5px; margin-bottom: 10px; }
+#slice-destination-pads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+#slice-destination-pads .editor-pad:disabled { opacity: .45; }
+#slice-destination-status { min-height: 2.5em; }
 @media (max-width: 1100px) {
   .sample-editor-main .sample-edit { grid-template-columns: minmax(0, 1fr); }
 }

@@ -7,8 +7,8 @@
   <meta name="description" content="SAJO Pocket Studio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJO — Pocket Studio</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.13.5-panels.1">
-  <script type="module" src="studio.js?v=0.13.5-panels.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.13.6-slices.1">
+  <script type="module" src="studio.js?v=0.13.6-slices.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -194,7 +194,8 @@
                   <div class="chop-actions" role="group" aria-label="Marker tool">
                     <button type="button" class="secondary" data-chop-mode="cut" aria-pressed="true"><span data-icon="chop"></span> Mark</button>
                     <button type="button" class="secondary" data-chop-mode="listen" aria-pressed="false"><span data-icon="play"></span> Listen</button>
-                    <button type="button" class="secondary" data-chop-mode="assign" aria-pressed="false"><span data-icon="grid"></span> To pad</button>
+                    <button type="button" class="secondary" data-chop-mode="assign" aria-pressed="false"><span data-icon="pointer"></span> Select</button>
+                    <button type="button" id="chop-send" class="export" disabled>Send to…</button>
                   </div>
                   <p id="chop-hint"></p>
                   <div class="chop-actions">
@@ -210,7 +211,6 @@
                     <button type="button" id="chop-tap-play" class="secondary" hidden>Play trim</button>
                     <button type="button" id="chop-tap-mark" class="secondary" hidden disabled>Drop marker</button>
                     <button type="button" id="chop-reset" class="secondary">Reset</button>
-                    <button type="button" id="chop-assign" class="export">Send to pads</button>
                   </div>
                   <p id="chop-style-hint"></p>
                   <form id="chop-add" class="chop-add"><label for="chop-time">Cut at (seconds)</label><input type="number" id="chop-time" min="0" step="any" inputmode="decimal" required><button type="submit" class="secondary">Add cut</button></form>
@@ -255,7 +255,7 @@
         <div class="sample-editor-main"><div id="editor-timeline-slot"></div></div>
         <aside class="sample-editor-pads" aria-labelledby="editor-pads-title">
           <div class="sample-module-title"><span>03 / DESTINATIONS</span><strong id="editor-pads-title">Pad bank</strong></div>
-          <p>Choose a source pad, or select a slice in To pad mode and tap or drag it to a destination.</p>
+          <p>Choose a source pad. In Select mode, drag a slice onto a pad here or use Send to… for any bank.</p>
           <div id="editor-pads" role="group" aria-label="Sample editor pads"></div>
         </aside>
       </div>
@@ -388,6 +388,14 @@
   <dialog id="pad-picker" aria-labelledby="pad-picker-title">
     <div class="dialog-heading"><h2 id="pad-picker-title">Select pad</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close pad picker" data-icon="close"></button></form></div>
     <div id="picker-banks" aria-label="Pad banks"></div><div id="picker-pads"></div>
+  </dialog>
+  <dialog id="slice-destination" aria-labelledby="slice-destination-title">
+    <div class="dialog-heading"><h2 id="slice-destination-title">Send slice</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close" data-icon="close"></button></form></div>
+    <p id="slice-destination-info"></p>
+    <div id="slice-destination-banks" role="group" aria-label="Destination bank"></div>
+    <div id="slice-destination-pads" role="group" aria-label="Destination pad"></div>
+    <p id="slice-destination-status" role="status">Choose a pad.</p>
+    <form method="dialog" class="dialog-actions"><button type="submit" class="secondary">Cancel</button><button id="slice-destination-send" type="submit" value="assign" class="export" disabled>Send</button></form>
   </dialog>
   <dialog id="chop-confirm" aria-labelledby="chop-confirm-title">
     <div class="dialog-heading"><h2 id="chop-confirm-title">Send slices to pads?</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close" data-icon="close"></button></form></div>
@@ -571,8 +579,8 @@
           <ol>
             <li>Select a pad with a sample and open <strong>Sample Editor</strong>. The Edit and Chop panels share the waveform. Use <strong>Trim / Pan</strong> to drag a zoomed waveform, or choose a Chop tool to work with markers.</li>
             <li>Choose a Chop style: <strong>By attacks</strong>, <strong>Beat grid</strong> (1/4–1/32), <strong>Bars &amp; loops</strong>, <strong>Equal slices</strong>, <strong>Tap along</strong> or <strong>Manual</strong>. Auto Chop creates markers according to the selected style.</li>
-            <li><strong>Mark</strong> edits markers, <strong>Listen</strong> auditions slices, and <strong>To pad</strong> assigns a selected slice. In Listen, click the waveform between markers; Loop preview repeats the slice.</li>
-            <li>Use <strong>To pad</strong> to choose a slice and a destination in the editor pad grid, or <strong>Send to pads</strong> for the full set. Replacing existing sounds requires confirmation.</li>
+            <li><strong>Mark</strong> edits markers, <strong>Listen</strong> auditions slices, and <strong>Select</strong> selects a slice. In Listen, click the waveform between markers; Loop preview repeats the slice.</li>
+            <li>Choose <strong>Select</strong> and tap a numbered marker, then choose <strong>Send to…</strong> and pick a bank and pad. The destination is shown before you send; occupied pads are marked for replacement. You can also drag a marker or tap a destination in the editor pad grid.</li>
           </ol>
         </details>
         <details><summary>06 · Steps, Piano Roll and Song</summary>
@@ -634,8 +642,8 @@
         <ol>
           <li>Wybierz pad z samplem i otwórz <strong>Sample Editor</strong>. Panele Edit i Chop korzystają ze wspólnej fali. Wybierz <strong>Trim / Pan</strong>, aby przesuwać powiększoną falę, lub narzędzie Chop do pracy z markerami.</li>
           <li>Wybierz Chop style: <strong>By attacks</strong>, <strong>Beat grid</strong> (1/4–1/32), <strong>Bars &amp; loops</strong>, <strong>Equal slices</strong>, <strong>Tap along</strong> albo <strong>Manual</strong>. Auto Chop tworzy markery według wybranego trybu.</li>
-          <li><strong>Mark</strong> służy do edycji markerów, <strong>Listen</strong> do odsłuchu fragmentów, a <strong>To pad</strong> do przypisania wybranego fragmentu. W Listen kliknij falę między markerami; Loop preview zapętla odsłuch.</li>
-          <li>Użyj <strong>To pad</strong>, aby wybrać fragment i pad docelowy w siatce edytora, albo <strong>Send to pads</strong> dla całej serii. Przed zastąpieniem istniejących dźwięków pojawi się potwierdzenie.</li>
+          <li><strong>Mark</strong> służy do edycji markerów, <strong>Listen</strong> do odsłuchu fragmentów, a <strong>Select</strong> do wybrania fragmentu. W Listen kliknij falę między markerami; Loop preview zapętla odsłuch.</li>
+          <li>Wybierz <strong>Select</strong> i naciśnij numer markera, a następnie <strong>Send to…</strong> i wskaż bank oraz pad. Zajęty pad jest oznaczony przed wysłaniem. Możesz też przeciągnąć marker lub nacisnąć pad w siatce edytora.</li>
         </ol>
       </details>
       <details><summary>06 · Steps, Piano Roll i Song</summary>

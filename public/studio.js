@@ -16,7 +16,7 @@ import { openStorage, migrateProject, readProject, writeProject } from './storag
 import { createTransport } from './transport.js?v=menu.1';
 import { createTapTempo } from './tap-tempo.js';
 import { connectImporter } from './import-dialog.js?v=0.11.0';
-import { connectChopper } from './chop-editor.js?v=panels.1';
+import { connectChopper } from './chop-editor.js?v=slices.1';
 import { connectArranger } from './arranger.js?v=sequence.1';
 import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
 import { createKitLibrary, kits } from './kits.js';
@@ -1368,6 +1368,8 @@ async function initializeStudio() {
 
   const chopper = connectChopper({
     pad: () => selected,
+    padName: getName,
+    padHasSound: hasSound,
     trim: settings,
     inset: WAVE_INSET,
     toView: waveView.toView,

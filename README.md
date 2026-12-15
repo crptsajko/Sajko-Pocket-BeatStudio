@@ -151,7 +151,13 @@ On **Pads**, open **Sample waveform** above the pads. The **Sample** tab opens t
 
 <!-- coderabbit-ai-generated-section:v1:ab23a44fe0491cf6391e7d125d6339fe9306d21dbb2450fa815435f65fe1c915 -->
 
-In **Sample Editor**, use **Mark** to add, move or remove markers, **Listen** to preview a slice on the waveform or its marker, and **To pad** to drag a marker onto a destination in the editor pad grid. Alternatively, tap a marker and then a destination pad. **Loop preview** repeats a slice until tapped again or stopped. Chop styles include attacks, beat grid (1/4 through 1/32), bars and loops, equal slices, tap along and manual markers. Beat and bar cuts start at trim IN and follow the project tempo. Tap along lets you drop markers while listening. **Send to pads** assigns up to 15 slices; larger chops can be assigned individually. Assignment preserves the source, asks before replacing sounds and leaves sequencer steps intact.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:0cdc7e0496811015fc549b063d3cc9199dd31aca4ddf1c35f8511c0e7243f087 -->
+
+In **Sample Editor**, use **Mark** to add, move or remove markers and **Listen** to preview slices. Choose **Select**, tap a numbered marker and use **Send to…** to choose a bank and pad. Occupied destinations are identified before replacement; the source and sequencer steps stay intact. You can also tap a destination in the editor pad grid or drag a marker onto it. **Loop preview** repeats a slice until stopped. Chop styles include attacks, beat grid (1/4 through 1/32), bars and loops, equal slices, tap along and manual markers. Beat and bar cuts start at trim IN and follow the project tempo; tap along adds markers during playback.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 
