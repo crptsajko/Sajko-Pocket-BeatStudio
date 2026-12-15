@@ -7,8 +7,8 @@
   <meta name="description" content="SAJO Pocket Studio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJO — Pocket Studio</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.0">
-  <script type="module" src="studio.js?v=0.14.0"></script>
+  <link rel="stylesheet" href="studio.css?v=0.13.0-unified.1">
+  <script type="module" src="studio.js?v=0.13.0-unified.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -66,8 +66,6 @@
         <button type="button" data-page="sequence" aria-pressed="false" aria-controls="sequence-page"><span data-icon="steps"></span> Sequence</button>
         <button type="button" data-page="mixer" aria-pressed="false" aria-controls="faders-page"><span data-icon="volume"></span> Mixer</button>
         <button type="button" data-page="effects" aria-pressed="false" aria-controls="effects-page"><span data-icon="wave"></span> Effects</button>
-        <button type="button" data-page="sound" aria-pressed="false" aria-controls="sound-page"><span data-icon="keyboard"></span> Sound Studio</button>
-        <button type="button" data-page="dj" aria-pressed="false" aria-controls="dj-page"><span data-icon="record"></span> Scratch Desk</button>
       </nav>
       <div class="project">
         <span data-icon="folder"></span>
@@ -281,13 +279,6 @@
     </section>
     <section class="panel mixer-page" id="faders-page" aria-labelledby="faders-title" hidden>
       <header class="panel-heading"><div class="panel-title"><span class="section-icon" data-icon="volume"></span><div><h2 id="faders-title">Mixer</h2><p id="fader-bank"></p></div></div><button class="secondary" id="fader-master-effects" type="button">Master FX</button></header>
-      <details id="mix-analysis" class="mix-analysis">
-        <summary>Master spectrum &amp; stereo</summary>
-        <canvas id="spectrum" width="768" height="128" role="img" aria-label="Master spectrum, logarithmic frequency scale from 30 hertz to 20 kilohertz"></canvas>
-        <div class="spectrum-scale" aria-hidden="true"><span>30 Hz</span><span>20 kHz</span></div>
-        <div class="analysis-outputs"><label>L <output id="spectrum-left">−∞ dBFS</output></label><label>R <output id="spectrum-right">−∞ dBFS</output></label><label title="−1 opposite phase, +1 in phase">Correlation <output id="spectrum-phase">—</output></label></div>
-        <p class="panel-foot">Close this panel to turn off analysis.</p>
-      </details>
       <div class="fader-navigation">
         <button type="button" class="secondary" id="fader-left" aria-label="Scroll channels left">←</button>
         <input type="range" id="fader-scroll" min="0" max="0" value="0" aria-label="Scroll mixer channels">
@@ -295,84 +286,6 @@
         <output id="fader-position"></output>
       </div>
       <div class="fader-console"><div id="fader-master" class="fader-strip"></div><div id="fader-channels" class="fader-channels" role="region" aria-label="Pad channel strips" tabindex="0"></div></div>
-    </section>
-    <section class="panel performance-page" id="sound-page" aria-labelledby="sound-title" hidden>
-      <header class="panel-heading"><div class="panel-title"><span class="section-icon" data-icon="keyboard"></span><div><h2 id="sound-title">Sound Studio</h2><p>Shape a bass or keys sound and write it into Piano Roll.</p></div></div></header>
-      <div class="performance-controls">
-        <label>Waveform <select id="synth-shape"><option value="sine">Sine · sub bass</option><option value="triangle" selected>Triangle · soft keys</option><option value="saw">Saw · bright keys</option><option value="square">Square · pulse bass</option></select></label>
-        <label>Cutoff <output id="synth-cutoff-value"></output><input type="range" id="synth-cutoff" min="120" max="8000" value="1800"></label>
-        <label>Attack <output id="synth-attack-value"></output><input type="range" id="synth-attack" min="5" max="250" value="12"></label>
-        <label>Decay <output id="synth-decay-value"></output><input type="range" id="synth-decay" min="30" max="1500" value="280"></label>
-        <label>Sustain <output id="synth-sustain-value"></output><input type="range" id="synth-sustain" min="0" max="100" value="45"></label>
-      </div>
-      <h3>Key &amp; chords</h3>
-      <div class="performance-controls">
-        <label>Key <select id="synth-key"></select></label>
-        <label>Scale <select id="synth-scale"><option value="major">Major</option><option value="minor">Natural minor</option></select></label>
-        <label>Octave <select id="synth-octave"><option value="2">2 · bass</option><option value="3">3</option><option value="4" selected>4</option></select></label>
-        <label>Progression <select id="synth-progression"></select></label>
-      </div>
-      <div id="synth-keys" class="synth-keys" aria-label="Notes in the selected key"></div>
-      <output id="synth-chords" class="synth-chords" aria-label="Chord notes"></output>
-      <div class="performance-actions">
-        <button type="button" class="secondary" id="synth-preview">Preview progression</button>
-        <button type="button" class="secondary" id="synth-stop" disabled>Stop preview</button>
-        <button type="button" class="secondary" id="synth-load">Load sound onto pad</button>
-        <button type="button" class="export" id="synth-write">Load &amp; write 4 bars</button>
-      </div>
-      <p class="panel-foot">Destination: <strong id="synth-target"></strong>. Writing a progression extends the active pattern to four bars and keeps existing notes and steps.</p>
-    </section>
-    <section class="panel performance-page" id="dj-page" aria-labelledby="dj-title" hidden>
-      <header class="panel-heading"><div class="panel-title"><span class="section-icon" data-icon="record"></span><div><h2 id="dj-title">Scratch Desk</h2><p>Mix two live decks into the Master output.</p></div></div></header>
-      <div class="dj-mix performance-actions">
-        <label for="dj-crossfade">A</label><input type="range" id="dj-crossfade" min="-100" max="100" value="0" aria-label="Deck crossfader"><span>B</span>
-        <button type="button" class="export" id="dj-play-both">Play both from cue</button>
-      </div>
-      <div class="dj-decks">
-        <article class="dj-deck" data-deck="A" aria-labelledby="dj-a-title">
-          <h3 id="dj-a-title">Deck A <span data-control="title"></span></h3>
-          <div class="dj-disc" aria-hidden="true" data-control="disc"><span>A</span></div>
-          <div class="performance-actions"><button type="button" class="secondary" data-control="pad">Use selected pad</button>
-            <label class="dj-file">Load audio <input type="file" accept="audio/*,.wav,.mp3,.flac,.aiff" data-control="file"></label></div>
-          <div class="performance-actions">
-            <button type="button" class="secondary" data-control="play" aria-pressed="false">Play</button>
-            <button type="button" class="secondary" data-control="stop">Stop</button>
-            <button type="button" class="secondary" data-control="mark">Set cue</button>
-            <button type="button" class="secondary" data-control="cue">Go to cue</button>
-            <output data-control="cueLabel"></output>
-          </div>
-          <label class="dj-position">Position <output data-control="clock"></output><input type="range" data-control="position" min="0" max="0" step=".01" value="0"></label>
-          <div class="performance-controls">
-            <label>Source BPM <input type="number" data-control="tempo" min="40" max="240" step=".1" inputmode="decimal"></label>
-            <label><input type="checkbox" data-control="sync"> Sync to project</label>
-            <label><input type="checkbox" data-control="loop"> Loop</label>
-            <label>Low-pass <input type="range" data-control="filter" min="150" max="20000" value="20000"></label>
-            <label>Echo <input type="range" data-control="echo" min="0" max="100" value="0"></label>
-          </div>
-        </article>
-        <article class="dj-deck" data-deck="B" aria-labelledby="dj-b-title">
-          <h3 id="dj-b-title">Deck B <span data-control="title"></span></h3>
-          <div class="dj-disc" aria-hidden="true" data-control="disc"><span>B</span></div>
-          <div class="performance-actions"><button type="button" class="secondary" data-control="pad">Use selected pad</button>
-            <label class="dj-file">Load audio <input type="file" accept="audio/*,.wav,.mp3,.flac,.aiff" data-control="file"></label></div>
-          <div class="performance-actions">
-            <button type="button" class="secondary" data-control="play" aria-pressed="false">Play</button>
-            <button type="button" class="secondary" data-control="stop">Stop</button>
-            <button type="button" class="secondary" data-control="mark">Set cue</button>
-            <button type="button" class="secondary" data-control="cue">Go to cue</button>
-            <output data-control="cueLabel"></output>
-          </div>
-          <label class="dj-position">Position <output data-control="clock"></output><input type="range" data-control="position" min="0" max="0" step=".01" value="0"></label>
-          <div class="performance-controls">
-            <label>Source BPM <input type="number" data-control="tempo" min="40" max="240" step=".1" inputmode="decimal"></label>
-            <label><input type="checkbox" data-control="sync"> Sync to project</label>
-            <label><input type="checkbox" data-control="loop"> Loop</label>
-            <label>Low-pass <input type="range" data-control="filter" min="150" max="20000" value="20000"></label>
-            <label>Echo <input type="range" data-control="echo" min="0" max="100" value="0"></label>
-          </div>
-        </article>
-      </div>
-      <p class="panel-foot">For beat sync, set each cue on the first beat and enter the source BPM. Tempo sync changes playback speed and pitch. Decks and effects are live only; they are not saved or included in song export.</p>
     </section>
     <section class="panel mixer-page" id="effects-page" aria-labelledby="effects-title" hidden>
       <header class="panel-heading"><div class="panel-title"><span class="section-icon" data-icon="wave"></span><div><h2 id="effects-title">Effects</h2><p>Per pad or on the whole mix</p></div></div><button class="secondary" id="resample" type="button">Resample to pad</button></header>
@@ -423,10 +336,6 @@
   <dialog id="pad-picker" aria-labelledby="pad-picker-title">
     <div class="dialog-heading"><h2 id="pad-picker-title">Select pad</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close pad picker" data-icon="close"></button></form></div>
     <div id="picker-banks" aria-label="Pad banks"></div><div id="picker-pads"></div>
-  </dialog>
-  <dialog id="synth-confirm" aria-labelledby="synth-confirm-title">
-    <h2 id="synth-confirm-title">Replace pad sound?</h2><p id="synth-confirm-text"></p>
-    <form method="dialog" class="performance-actions"><button type="submit" value="cancel" class="secondary">Cancel</button><button type="submit" value="load" class="export">Replace sound</button></form>
   </dialog>
   <dialog id="chop-confirm" aria-labelledby="chop-confirm-title">
     <div class="dialog-heading"><h2 id="chop-confirm-title">Send slices to pads?</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close" data-icon="close"></button></form></div>

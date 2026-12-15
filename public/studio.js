@@ -1,6 +1,3 @@
-import { connectSoundStudio } from './sound-studio.js';
-import { connectMixAnalyzer } from './mix-analyzer.js';
-import { connectScratchDesk } from './scratch-desk.js';
 import { connectAppearance, padInk, themeColors } from './appearance.js';
 import { connectMidi } from './midi.js';
 import { connectSoundPacks } from './sound-packs.js';
@@ -15,11 +12,11 @@ import { icon } from './icons.js';
 import { bindScrub } from './scrub.js';
 import { makeProject, projectAddress, showProjectMenu } from './project-menu.js?v=0.11.0';
 import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=0.11.0';
-import { createTransport } from './transport.js?v=0.14.0';
+import { createTransport } from './transport.js?v=0.12.0';
 import { createTapTempo } from './tap-tempo.js';
 import { connectImporter } from './import-dialog.js?v=0.11.0';
 import { connectChopper } from './chop-editor.js';
-import { connectArranger } from './arranger.js?v=0.14.0';
+import { connectArranger } from './arranger.js';
 import { createKitLibrary, kits } from './kits.js';
 import { blankNotes, copyPattern, emptyBar, hasEvents, hasHit, notesAt, patternHasData, patternLength, upgradeProject, writeHit } from './song.js';
 import { MAX_TRIPLET_STEPS, TICKS_PER_QUARTER, rhythmFor } from './rhythm.js';
@@ -170,17 +167,11 @@ async function initializeStudio() {
   function showPage(next) {
     if (page === 'pads' && next !== page) transport.releaseRepeat();
     if (next !== 'pads') chopper.stopPlayback();
-    if (next !== 'sound') soundStudio.stop();
     page = next;
     $('pads-page').hidden = page !== 'pads';
     $('sequence-page').hidden = page !== 'sequence';
     $('faders-page').hidden = page !== 'mixer';
     $('effects-page').hidden = page !== 'effects';
-    $('sound-page').hidden = page !== 'sound';
-    $('dj-page').hidden = page !== 'dj';
-    if (page === 'sound') soundStudio.refresh();
-    showAnalyzer(page === 'mixer');
-    scratchDesk.show(page === 'dj');
     pageButtons.forEach((node) => node.setAttribute('aria-pressed', node.dataset.page === page));
     if (page === 'pads') {
       updatePads();
@@ -351,7 +342,6 @@ async function initializeStudio() {
     }
     if (selected === pad) return;
     selected = pad;
-    if (page === 'sound') soundStudio.refresh();
     selectedSlots[bank] = pad % BANK_SIZE;
     updatePads();
     if (page === 'pads') updateEditor();
@@ -1095,8 +1085,6 @@ async function initializeStudio() {
     transportRequest++;
     starting = false;
     chopper.stopPlayback();
-    soundStudio.stop();
-    scratchDesk.stop();
     transport.halt(reset);
     running = false;
     updatePlay();
@@ -1171,7 +1159,6 @@ async function initializeStudio() {
   const tapTempo = createTapTempo(Number(bpmInput.min), Number(bpmInput.max));
   function applyProjectTempo(bpm) {
     project.bpm = bpm;
-    scratchDesk.tempoChanged();
     bpmInput.value = bpm;
     queueSave();
     announce('Project tempo set to ' + bpm + ' BPM.');
@@ -1193,13 +1180,11 @@ async function initializeStudio() {
       if (key === 'bpm') tapTempo.reset();
       if (!node.validity.valid || !node.value) return;
       project[key] = Number(node.value);
-      if (key === 'bpm') scratchDesk.tempoChanged();
       queueSave();
     });
     node.addEventListener('change', () => {
       project[key] = node.value ? clamp(Math.round(Number(node.value)), min, max) : project[key];
       node.value = project[key];
-      if (key === 'bpm') scratchDesk.tempoChanged();
       queueSave();
     });
   }
@@ -1384,63 +1369,6 @@ async function initializeStudio() {
     source.start();
     return { release() { source.stop(); } };
   }
-
-  const showAnalyzer = connectMixAnalyzer({ $, transport });
-  const scratchDesk = connectScratchDesk({ $, transport, selectedSample: () => getSample(selected),
-    bpm: () => project.bpm, onError: audioError,
-  });
-  const soundStudio = connectSoundStudio({
-    $,
-    target: () => ({ pad: selected, pattern: project.active, occupied: hasSound(selected),
-      label: padLabel(selected) + ' · Pattern ' + PATTERNS[project.active] }),
-    onError: audioError,
-    async preview(groups, onEnd) {
-      const context = await transport.ready();
-      const output = transport.monitorOutput().node;
-      const sources = new Set();
-      const at = context.currentTime + .02;
-      groups.forEach((group, index) => group.forEach((sample) => {
-        const buffer = context.createBuffer(1, sample.channels[0].length, sample.rate);
-        buffer.copyToChannel(sample.channels[0], 0);
-        const voice = context.createBufferSource();
-        const gain = context.createGain();
-        gain.gain.value = .75 / group.length;
-        voice.buffer = buffer;
-        voice.connect(gain).connect(output);
-        sources.add(voice);
-        voice.onended = () => {
-          sources.delete(voice);
-          voice.disconnect();
-          gain.disconnect();
-          if (sources.size === 0) onEnd();
-        };
-        voice.start(at + index * .75);
-      }));
-      return () => sources.forEach((voice) => voice.stop());
-    },
-    install({ pad, pattern }, sample, chords) {
-      if (chords && patternLength(project, pattern) < 4 && project.song.some((lane) => lane.includes(pattern))) {
-        announce('Choose a pattern not yet placed in Song, or extend this pattern to four bars in Sequence first.');
-        return;
-      }
-      if (chords) {
-        if (running || starting) halt(true);
-        project.patternLengths[pattern] = 4;
-        const ticks = rhythmFor(project).ticks;
-        chords.forEach((chord, bar) => {
-          const row = notesAt(project, pattern, 0, bar);
-          for (const key of chord) {
-            if (!row.some((note) => note.pad === pad && note.key === key)) row.push({ pad, key, velocity: 70, ticks });
-          }
-        });
-        renderBarControls();
-      }
-      installSamples([{ pad, sample }]);
-      announce(chords ? 'Added a four-bar progression to pattern ' + PATTERNS[pattern] + ' on pad ' + padLabel(pad) + '.' :
-        'Loaded ' + sample.name + ' onto pad ' + padLabel(pad) + '.');
-      soundStudio.refresh();
-    },
-  });
 
   connectStems({ $, getSample, getPad: () => selected, getTrim: settings, preview: previewSample,
     emptyPads: (source) => [bankOf(source), ...BANKS.map((_, i) => i).filter((i) => i !== bankOf(source))]
