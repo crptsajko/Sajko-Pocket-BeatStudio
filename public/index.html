@@ -7,8 +7,8 @@
   <meta name="description" content="SAJO Pocket Studio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJO — Pocket Studio</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.13.0-unified.1">
-  <script type="module" src="studio.js?v=0.13.0-unified.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.13.0-sequence.1">
+  <script type="module" src="studio.js?v=0.13.0-sequence.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -238,43 +238,60 @@
     </div>
 
     <section class="panel sequence-panel" id="sequence-page" aria-labelledby="sequence-title" hidden>
-      <header class="panel-heading">
-        <div class="panel-title"><span class="section-icon" data-icon="steps"></span><div><h2 id="sequence-title">Sequencer</h2><p id="sequence-caption">16 steps · 1 bar</p></div></div>
-        <div class="sequence-actions">
-          <div class="patterns" id="patterns" aria-label="Active pattern"></div>
-          <button type="button" id="copy-pattern" class="secondary" aria-haspopup="dialog">Copy pattern</button>
-          <button type="button" id="clear" class="secondary"><span data-icon="trash"></span> Clear</button>
-        </div>
+      <header class="seq-header">
+        <div class="panel-title"><span class="section-icon" data-icon="steps"></span><div><h2 id="sequence-title">Sequencer</h2><p id="sequence-caption"></p></div></div>
+        <label class="seq-follow"><input type="checkbox" id="seq-follow"> Follow playback</label>
       </header>
-      <div class="workspace-modes" aria-label="Sequencer view">
-        <button type="button" class="secondary" data-mode="steps" aria-pressed="true">Steps</button>
-        <button type="button" class="secondary" data-mode="piano" aria-pressed="false">Piano Roll</button>
-        <button type="button" class="secondary" data-mode="song" aria-pressed="false">Song</button>
+      <nav class="seq-views" aria-label="Sequencer view">
+        <button type="button" class="secondary" data-mode="steps" aria-pressed="true" aria-controls="steps-view"><span data-icon="steps"></span><span>Steps<small>Build a beat</small></span></button>
+        <button type="button" class="secondary" data-mode="piano" aria-pressed="false" aria-controls="piano-view"><span data-icon="keyboard"></span><span>Piano Roll<small>Write notes</small></span></button>
+        <button type="button" class="secondary" data-mode="song" aria-pressed="false" aria-controls="song-view"><span data-icon="layers"></span><span>Song<small>Arrange patterns</small></span></button>
+      </nav>
+      <div class="seq-pattern-deck" id="seq-pattern-deck">
+        <div><span class="seq-label">Pattern</span><div class="patterns" id="patterns" role="group" aria-label="Active pattern"></div></div>
+        <label class="seq-label">Length <select id="pattern-length" aria-label="Pattern length"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option></select></label>
+        <div><span class="seq-label">Edit bar</span><div id="pattern-bars" role="group" aria-label="Pattern bar to edit"></div></div>
+        <div class="seq-pattern-actions">
+          <button type="button" id="copy-pattern" class="secondary" aria-haspopup="dialog">Copy pattern</button>
+          <button type="button" id="clear" class="secondary"><span data-icon="trash"></span> Clear pattern</button>
+        </div>
       </div>
-      <div id="pattern-bar-controls" class="pattern-bar-controls">
-        <label>Pattern length <select id="pattern-length" aria-label="Pattern length"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option></select></label>
-        <div id="pattern-bars" role="group" aria-label="Pattern bar to edit"></div>
-        <span>Shortened bars are kept.</span>
+      <div id="steps-view" class="seq-view">
+        <div class="seq-tools">
+          <div class="seq-tool-group" role="group" aria-label="Step editing tool">
+            <button type="button" class="secondary" id="step-tap" aria-pressed="true"><span data-icon="pointer"></span> Tap</button>
+            <button type="button" class="secondary" id="step-paint" aria-pressed="false"><span data-icon="edit"></span> Paint</button>
+          </div>
+          <button type="button" id="show-tracks" class="secondary" aria-pressed="false">Show all 16 pads</button>
+          <span class="seq-hint" id="step-hint">Tap a cell to toggle a hit. Swipe to scroll.</span>
+        </div>
+        <div class="step-scroll seq-scroll" id="step-scroll" tabindex="0" role="region" aria-label="Sequencer grid"><div class="step-grid seq-grid" id="step-grid"></div></div>
       </div>
-      <div id="steps-view">
-      <div class="step-scroll" id="step-scroll" tabindex="0" role="region" aria-label="Sequencer grid"><div class="step-grid" id="step-grid"></div></div>
-      <div class="panel-foot sequencer-foot"><span><span data-icon="pointer"></span> Tap a step to add or remove a hit.</span><button type="button" class="text-button" id="show-tracks" aria-pressed="false">Show all bank tracks <span data-icon="chevron"></span></button></div>
-      </div>
-      <div id="piano-view" hidden>
-        <div class="piano-controls">
+      <div id="piano-view" class="seq-view" hidden>
+        <div class="seq-tools piano-controls">
           <label>Sound <select id="piano-pad"></select></label>
-          <label>Octave <select id="piano-octave"><option value="48">3</option><option value="60" selected>4</option><option value="72">5</option></select></label>
+          <label>Octave <select id="piano-octave"><option value="36">2</option><option value="48">3</option><option value="60" selected>4</option><option value="72">5</option><option value="84">6</option></select></label>
+          <div class="seq-tool-group" role="group" aria-label="Piano editing tool">
+            <button type="button" class="secondary" id="piano-draw" data-piano-tool="draw" aria-pressed="true"><span data-icon="edit"></span> Draw</button>
+            <button type="button" class="secondary" id="piano-select" data-piano-tool="select" aria-pressed="false"><span data-icon="pointer"></span> Select</button>
+            <button type="button" class="secondary" id="piano-erase" data-piano-tool="erase" aria-pressed="false"><span data-icon="trash"></span> Erase</button>
+          </div>
+        </div>
+        <div class="seq-note-tools piano-controls">
           <label>Length <select id="piano-length"><option value="1">1 step</option><option value="2">2 steps</option><option value="4" selected>4 steps</option><option value="8">8 steps</option><option value="bar">To bar end</option></select></label>
           <label>Velocity <input id="piano-velocity" type="number" min="1" max="100" value="85"></label>
-          <button type="button" class="secondary" id="piano-erase" aria-pressed="false">Erase</button>
+          <button type="button" id="piano-apply" class="secondary" disabled>Apply to note</button>
+          <output id="piano-selection" class="seq-hint">Draw a note or select one to edit it.</output>
         </div>
-        <div class="step-scroll piano-scroll" tabindex="0" role="region" aria-label="Piano roll"><div id="piano-grid" class="step-grid"></div></div>
-        <p class="panel-foot">Set length and velocity, then tap a note to add or edit it. Turn on Erase to remove notes.</p>
+        <div class="step-scroll seq-scroll piano-scroll" id="piano-scroll" tabindex="0" role="region" aria-label="Piano roll"><div id="piano-grid" class="step-grid seq-grid"></div></div>
       </div>
-      <div id="song-view" hidden>
-        <div class="song-palette" id="song-palette" role="group" aria-label="Choose pattern to place"></div>
-        <div class="step-scroll" tabindex="0" role="region" aria-label="Song timeline"><div id="song-grid"></div></div>
-        <p class="panel-foot">Choose a pattern, then tap an empty bar. Move uses two taps; Erase removes one bar. Swipe sideways for more bars. Play and Export use Song while this view is open.</p>
+      <div id="song-view" class="seq-view" hidden>
+        <div class="seq-tools">
+          <div class="song-palette" id="song-palette" role="group" aria-label="Arrange patterns"></div>
+          <label class="seq-label seq-jump">Go to bar <select id="song-jump" aria-label="Go to song bar"><option>1</option><option>9</option><option>17</option><option>25</option></select></label>
+          <span class="seq-hint" id="song-hint">Tap an empty bar to place the pattern. Play and export use the song arrangement.</span>
+        </div>
+        <div class="step-scroll seq-scroll" id="song-scroll" tabindex="0" role="region" aria-label="Song timeline"><div id="song-grid" class="seq-grid"></div></div>
       </div>
     </section>
     <section class="panel mixer-page" id="faders-page" aria-labelledby="faders-title" hidden>

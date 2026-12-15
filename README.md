@@ -203,10 +203,14 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:115aa86abd32d7d8f57dd1208df0ff51ead8c41189a2212e3754e21d73c3fe6f -->
+<!-- coderabbit-ai-generated-section:v1:854e625a64756ad84d44a30c7ab985ab2f84bce8810102e0e2f2c487d3da138e -->
 
-- **Steps** shows the current bank. Choose a pattern length of 1, 2, or 4 bars and use **Bar 1–4** to edit each bar in Steps or Piano Roll. Shortening a pattern hides later bars without erasing them; extending it restores them. Playback, recording, Note Repeat, copy, resampling, and export use the full pattern.
-- **Song** has 32 bars and four tracks per bank. Select A–D and tap an empty bar to place the full pattern. Choose **Move** and tap a block and destination; **Erase** removes a single bar. Adjacent bars using the same pattern play through its bars in order. Swipe sideways to reach later bars. Song playback and export include every bank.
+- **Steps** shows the current bank. Tap a cell to toggle a hit. Choose **Paint** and drag along a row to fill it; start on an existing hit to erase. In **Tap** mode, swipe to scroll the grid. The ruler groups the beat and the left column stays visible.
+- Choose a pattern length of 1, 2, or 4 bars and use **Edit bar** in Steps or Piano Roll. Shortening a pattern hides later bars without erasing them. Playback, recording, Note Repeat, copy, resampling, and export still use the full pattern. Turn on **Follow playback** to follow the current bar without switching by hand.
+- **Piano Roll:** **Draw** adds a note; **Select** lets you tap any visible part of a note, then adjust length or velocity with **Apply to note**. **Erase** removes that note. Use the keys on the left to audition pitches.
+- **Song** has 32 bars and four tracks per bank. Select A–D and tap an empty bar to place the full pattern as a block. Choose **Move** and drag the block or tap it and its destination. **Erase bar** removes a single bar. Use **Go to bar** or swipe to reach later measures. Song playback and export include every bank.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - **16 Levels** on Pads plays the selected pad across all 16 pads. Choose **Velocity** for 10–100% or **Pitch** for −8 to +7 semitones; arm Record to capture these one-shot variations in Piano Roll. Choose the source using the green pad display. Note Repeat and 16 Levels are separate performance modes.
 <!-- coderabbit-ai-generated:v1 -->
 

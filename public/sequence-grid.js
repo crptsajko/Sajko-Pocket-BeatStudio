@@ -1,0 +1,94 @@
+// Group by rhythm group, rather than assuming four steps between every pair of beats.
+export function beatBands({ steps }) {
+  const groups = [];
+  for (const [index, { group }] of steps.entries()) {
+    if (groups.at(-1)?.group === group) groups.at(-1).length++;
+    else groups.push({ group, start: index, length: 1 });
+  }
+  return groups;
+}
+
+export function songBlocks(row, lengthOf) {
+  const blocks = [];
+  for (let start = 0; start < row.length;) {
+    const pattern = row[start];
+    if (pattern < 0) { start++; continue; }
+    const limit = lengthOf(pattern);
+    let length = 1;
+    while (length < limit && row[start + length] === pattern) length++;
+    blocks.push({ start, length, pattern });
+    start += length;
+  }
+  return blocks;
+}
+
+// Mutate only after checking the entire destination. A move may overlap its own source.
+export function moveSongBlock(song, source, lane, at) {
+  const destination = song[lane];
+  if (!destination || at < 0 || at + source.length > destination.length) return false;
+  const end = source.start + source.length;
+  for (let i = at; i < at + source.length; i++) {
+    if (destination[i] !== -1 && !(source.lane === lane && i >= source.start && i < end)) return false;
+  }
+  song[source.lane].fill(-1, source.start, end);
+  destination.fill(source.pattern, at, at + source.length);
+  return true;
+}
+
+export function appendBeatRuler(fragment, rhythm, caption, stepData) {
+  const corner = document.createElement('span');
+  corner.className = 'seq-corner seq-header-cell';
+  corner.textContent = caption;
+  fragment.append(corner);
+  for (const { group, start, length } of beatBands(rhythm)) {
+    const band = document.createElement('span');
+    band.className = 'seq-beat seq-header-cell';
+    band.style.gridColumn = (start + 2) + ' / span ' + length;
+    band.textContent = 'Beat ' + (group + 1);
+    fragment.append(band);
+  }
+  const spacer = document.createElement('span');
+  spacer.className = 'seq-corner seq-step-corner seq-step-ruler';
+  spacer.textContent = 'STEP';
+  fragment.append(spacer);
+  for (let step = 0; step < rhythm.steps.length; step++) {
+    const number = document.createElement('span');
+    number.className = 'step-index seq-step-ruler' + (rhythm.steps[step].group % 2 ? ' alt' : '');
+    number.dataset[stepData] = step;
+    number.textContent = String(step + 1).padStart(2, '0');
+    fragment.append(number);
+  }
+}
+
+export function revealCell(scroller, cell) {
+  if (!cell) return;
+  const gutter = scroller.querySelector('.seq-corner')?.offsetWidth ?? 0;
+  const viewport = scroller.getBoundingClientRect();
+  const rect = cell.getBoundingClientRect();
+  if (rect.left < viewport.left + gutter) scroller.scrollLeft -= viewport.left + gutter - rect.left;
+  else if (rect.right > viewport.right) scroller.scrollLeft += rect.right - viewport.right;
+}
+
+export function bindGridArrows(grid, rowKey, colKey) {
+  grid.addEventListener('keydown', (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key) ||
+        event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+    const selector = 'button[data-' + rowKey + '][data-' + colKey + ']';
+    const cell = event.target.closest(selector);
+    if (!cell) return;
+    const cells = [...grid.querySelectorAll(selector)];
+    const row = cell.getAttribute('data-' + rowKey);
+    const col = cell.getAttribute('data-' + colKey);
+    const horizontal = ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key);
+    const line = cells.filter((button) => horizontal ? button.getAttribute('data-' + rowKey) === row :
+      button.getAttribute('data-' + colKey) === col);
+    const offset = ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 1;
+    const index = event.key === 'Home' ? 0 : event.key === 'End' ? line.length - 1 : line.indexOf(cell) + offset;
+    event.preventDefault();
+    const next = line[index];
+    if (next) {
+      next.focus();
+      revealCell(grid.parentElement, next);
+    }
+  });
+}

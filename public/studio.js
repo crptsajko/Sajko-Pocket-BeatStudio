@@ -16,7 +16,8 @@ import { createTransport } from './transport.js?v=0.12.0';
 import { createTapTempo } from './tap-tempo.js';
 import { connectImporter } from './import-dialog.js?v=0.11.0';
 import { connectChopper } from './chop-editor.js';
-import { connectArranger } from './arranger.js';
+import { connectArranger } from './arranger.js?v=sequence.1';
+import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
 import { createKitLibrary, kits } from './kits.js';
 import { blankNotes, copyPattern, emptyBar, hasEvents, hasHit, notesAt, patternHasData, patternLength, upgradeProject, writeHit } from './song.js';
 import { MAX_TRIPLET_STEPS, TICKS_PER_QUARTER, rhythmFor } from './rhythm.js';
@@ -98,6 +99,13 @@ async function initializeStudio() {
     playhead = step;
     playingBar = patternBar;
     $('count-status').textContent = count ? 'Count-in · ' + count : '';
+    if (page === 'sequence' && bar < 0 && step >= 0 && $('seq-follow').checked && !arranger.isSong() &&
+        editBar !== patternBar && patternBar < patternLength(project, project.active)) {
+      editBar = patternBar;
+      renderBarControls();
+      renderGrid();
+      arranger.render();
+    }
     markPlayhead();
     paintPadPlayhead();
     arranger.mark(bar, step, patternBar);
@@ -870,7 +878,55 @@ async function initializeStudio() {
   new ResizeObserver(paintTrim).observe($('waveform'));
 
   const grid = $('step-grid');
+  bindGridArrows(grid, 'pad', 'step');
   let renderedTracks = [];
+  let paintSteps = false;
+  let stroke;
+  let ignoreStepClick = false;
+
+  function editCell(pad, step, on) {
+    const tick = rhythmFor(project).steps[step]?.tick;
+    if (tick === undefined || hasHit(project, project.active, pad, tick, editBar) === on) return;
+    setHitAt(project.active, pad, tick, on, editBar);
+    if (on && preferences.previewSteps && !running && !starting && hasSound(pad)) void transport.audition(pad).catch(audioError);
+  }
+
+  function selectStepTool(paint) {
+    paintSteps = paint;
+    stroke = undefined;
+    grid.classList.toggle('seq-painting', paint);
+    $('step-tap').setAttribute('aria-pressed', !paint);
+    $('step-paint').setAttribute('aria-pressed', paint);
+    $('step-hint').textContent = paint ? 'Drag along a row. Start on a filled cell to erase.' : 'Tap a cell to toggle a hit. Swipe to scroll.';
+  }
+  $('step-tap').addEventListener('click', () => selectStepTool(false));
+  $('step-paint').addEventListener('click', () => selectStepTool(true));
+  grid.addEventListener('pointerdown', (event) => {
+    ignoreStepClick = false;
+    const cell = event.target.closest('button[data-pad][data-step]');
+    if (!paintSteps || stroke || event.button !== 0 || !cell) return;
+    const pad = Number(cell.dataset.pad);
+    const step = Number(cell.dataset.step);
+    stroke = { id: event.pointerId, pad, step, pattern: project.active, bar: editBar, on: cell.getAttribute('aria-pressed') !== 'true' };
+    ignoreStepClick = true;
+    grid.setPointerCapture(event.pointerId);
+    cell.focus({ preventScroll: true });
+    editCell(pad, step, stroke.on);
+  });
+  grid.addEventListener('pointermove', (event) => {
+    if (stroke?.id !== event.pointerId || stroke.pattern !== project.active || stroke.bar !== editBar) return;
+    const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest('#step-grid button[data-pad][data-step]');
+    if (!cell || Number(cell.dataset.pad) !== stroke.pad) return;
+    const step = Number(cell.dataset.step);
+    if (step === stroke.step) return;
+    const from = Math.min(stroke.step, step);
+    const to = Math.max(stroke.step, step);
+    for (let i = from; i <= to; i++) editCell(stroke.pad, i, stroke.on);
+    stroke.step = step;
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) grid.addEventListener(type, (event) => {
+    if (stroke?.id === event.pointerId) stroke = undefined;
+  });
   function visibleTracks() {
     const pads = padSlots(bank);
     return showTracks ? pads : pads.filter((pad) =>
@@ -880,12 +936,11 @@ async function initializeStudio() {
   function markPlayhead() {
     if ($('sequence-page').hidden || $('steps-view').hidden) return;
     grid.querySelectorAll('.current').forEach((cell) => cell.classList.remove('current'));
-    if (playhead >= 0 && playingBar === editBar) grid.querySelectorAll('[data-step="' + playhead + '"]').forEach((cell) => cell.classList.add('current'));
-  }
-  function setHit(pad, step, on, bar = editBar) {
-    const tick = rhythmFor(project).steps[step]?.tick;
-    if (tick === undefined) return;
-    setHitAt(project.active, pad, tick, on, bar);
+    if (playhead >= 0 && playingBar === editBar) {
+      const cells = grid.querySelectorAll('[data-step="' + playhead + '"]');
+      cells.forEach((cell) => cell.classList.add('current'));
+      if ($('seq-follow').checked) revealCell($('step-scroll'), cells[0]);
+    }
   }
   function setHitAt(pattern, pad, tick, on, bar = editBar) {
     if (hasHit(project, pattern, pad, tick, bar) === on) return;
@@ -901,39 +956,31 @@ async function initializeStudio() {
     const tracks = visibleTracks();
     const rhythm = rhythmFor(project);
     grid.style.setProperty('--step-count', rhythm.steps.length);
-    grid.style.minWidth = Math.max(510, 118 + rhythm.steps.length * 28) + 'px';
     if (!force && String(tracks) === String(renderedTracks)) {
       grid.querySelectorAll('.step').forEach((cell) => {
         cell.setAttribute('aria-pressed', hasHit(project, project.active, Number(cell.dataset.pad), rhythm.steps[Number(cell.dataset.step)].tick, editBar));
       });
+      grid.querySelectorAll('[data-track]').forEach((node) => node.setAttribute('aria-pressed', Number(node.dataset.track) === selected));
+      markPlayhead();
       return;
     }
     const focusedTrack = document.activeElement?.dataset.track;
     renderedTracks = tracks;
     const content = document.createDocumentFragment();
-    const lead = document.createElement('span');
-    lead.className = 'step-index track-label';
-    lead.textContent = 'TRACK';
-    content.append(lead);
-    for (let step = 0; step < rhythm.steps.length; step++) {
-      const number = document.createElement('span');
-      number.className = 'step-index' + (rhythm.steps[step].beat ? ' beat' : '');
-      number.dataset.step = step;
-      number.textContent = String(step + 1).padStart(2, '0');
-      content.append(number);
-    }
+    appendBeatRuler(content, rhythm, 'Pad / beat', 'step');
     for (const pad of tracks) {
       const label = button('track-label', 'Select ' + getName(pad), () => selectPad(pad));
       label.dataset.track = pad;
+      label.setAttribute('aria-pressed', pad === selected);
       label.style.setProperty('--pad-color', 'var(' + padInk(pad) + ')');
-      label.innerHTML = '<span class="track-dot"></span><span></span>';
+      label.innerHTML = '<span class="seq-pad-id"></span><span></span>';
+      label.firstElementChild.textContent = padLabel(pad);
       label.lastElementChild.textContent = getName(pad);
       content.append(label);
       for (let step = 0; step < rhythm.steps.length; step++) {
-        const stepButton = button('step' + (rhythm.steps[step].group % 2 ? ' alt' : ''), getName(pad) + ' step ' + (step + 1), () => {
-          const on = !hasHit(project, project.active, pad, rhythm.steps[step].tick, editBar);
-          setHit(pad, step, on);
-          if (on && preferences.previewSteps && !running && !starting && hasSound(pad)) void transport.audition(pad).catch(audioError);
+        const stepButton = button('step' + (rhythm.steps[step].group % 2 ? ' alt' : ''), getName(pad) + ' step ' + (step + 1), (event) => {
+          if (ignoreStepClick && event.detail !== 0) return;
+          editCell(pad, step, stepButton.getAttribute('aria-pressed') !== 'true');
         });
         stepButton.dataset.step = step;
         stepButton.dataset.pad = pad;
@@ -1038,7 +1085,7 @@ async function initializeStudio() {
   $('show-tracks').addEventListener('click', () => {
     showTracks = !showTracks;
     $('show-tracks').setAttribute('aria-pressed', showTracks);
-    $('show-tracks').innerHTML = (showTracks ? 'Show used tracks' : 'Show all bank tracks') + ' ' + icon('chevron');
+    $('show-tracks').textContent = showTracks ? 'Show used pads' : 'Show all 16 pads';
     renderGrid();
   });
 
@@ -1247,6 +1294,7 @@ async function initializeStudio() {
     announce,
     onMode: (next, previous) => {
       if (next === 'song' || previous === 'song') halt(true);
+      if (next === 'steps') requestAnimationFrame(markPlayhead);
     },
     listen: (note) => void transport.audition(note.pad, project.settings[note.pad], note).catch(audioError),
   });
