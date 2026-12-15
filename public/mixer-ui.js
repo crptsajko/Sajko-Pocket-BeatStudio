@@ -83,14 +83,44 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
   }
 
   let visiblePage;
+  const channels = $('fader-channels');
+  const navigator = $('fader-scroll');
+  function syncScroll() {
+    if (!channels.clientWidth) return;
+    const max = Math.max(0, channels.scrollWidth - channels.clientWidth);
+    navigator.max = max;
+    navigator.value = Math.round(channels.scrollLeft);
+    navigator.disabled = max === 0;
+    $('fader-left').disabled = channels.scrollLeft <= 1;
+    $('fader-right').disabled = channels.scrollLeft >= max - 1;
+    const left = channels.getBoundingClientRect().left;
+    const right = left + channels.clientWidth;
+    const visible = [...channels.children].filter((strip) => {
+      const rect = strip.getBoundingClientRect();
+      return rect.right > left + 1 && rect.left < right - 1;
+    });
+    const first = visible[0]?.dataset.channel;
+    const last = visible.at(-1)?.dataset.channel;
+    $('fader-position').value = first ? first + (first === last ? '' : '–' + last) : '';
+    navigator.setAttribute('aria-valuetext', $('fader-position').value);
+  }
+  navigator.addEventListener('input', () => { channels.scrollLeft = Number(navigator.value); });
+  channels.addEventListener('scroll', syncScroll, { passive: true });
+  new ResizeObserver(syncScroll).observe(channels);
+  for (const [side, direction] of [['left', -1], ['right', 1]]) {
+    $('fader-' + side).addEventListener('click', () => {
+      channels.scrollBy({ left: direction * channels.clientWidth * .8, behavior: 'instant' });
+    });
+  }
+
   function renderFaders() {
     $('fader-bank').textContent = 'Bank ' + BANKS[getBank()] + ' · 16 pad channels';
-    const channels = $('fader-channels');
     const scroll = channels.scrollLeft;
     const fragments = document.createDocumentFragment();
     for (const pad of padSlots(getBank())) {
       const strip = document.createElement('div');
       strip.className = 'fader-strip';
+      strip.dataset.channel = padLabel(pad);
       strip.classList.toggle('selected-strip', pad === getPad());
       buildStrip(strip, pad);
       fragments.append(strip);
@@ -98,6 +128,7 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
     channels.replaceChildren(fragments);
     channels.scrollLeft = scroll;
     buildStrip($('fader-master'), 'master');
+    syncScroll();
   }
 
   function buildStrip(container, pad) {
@@ -155,16 +186,36 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
     bottom.className = 'fader-actions';
     if (!main) {
       const pan = document.createElement('input');
-      pan.type = 'number';
-      pan.inputMode = 'numeric';
+      const panValue = document.createElement('output');
+      pan.type = 'range';
       pan.min = -100;
       pan.max = 100;
       pan.value = state.pan;
       pan.setAttribute('aria-label', name + ' pan');
-      numeric(pan, () => state.pan, (value) => { state.pan = value; transport.updateMix(pad); onchange(pad); });
+      function showPan() {
+        panValue.value = state.pan === 0 ? 'Center' : (state.pan < 0 ? 'L ' : 'R ') + Math.abs(state.pan);
+        pan.setAttribute('aria-valuetext', panValue.value);
+      }
+      pan.addEventListener('input', () => {
+        state.pan = Number(pan.value);
+        showPan();
+        transport.updateMix(pad);
+        onchange(pad);
+      });
+      showPan();
       const panLabel = document.createElement('label');
-      panLabel.append('Pan ', pan);
-      bottom.append(panLabel);
+      panLabel.className = 'fader-pan';
+      panLabel.append('Pan ', panValue, pan);
+      const pitch = document.createElement('input');
+      pitch.type = 'number';
+      pitch.min = -24;
+      pitch.max = 24;
+      pitch.value = state.pitch;
+      pitch.setAttribute('aria-label', name + ' pitch in semitones');
+      numeric(pitch, () => state.pitch, (value) => { state.pitch = value; onchange(pad); });
+      const pitchLabel = document.createElement('label');
+      pitchLabel.append('Pitch', pitch);
+      bottom.append(panLabel, pitchLabel);
       for (const [route, mark] of [['mute', 'M'], ['solo', 'S']]) {
         const toggle = document.createElement('button');
         toggle.className = 'secondary';
@@ -213,16 +264,43 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
   $('fx-reverb').replaceChildren(...Object.entries(ROOMS).map(([key, value]) => new Option(value.name, key)));
   const drawCurves = connectCurves({ read, write, writeCompressor, sync: () => renderEffects() });
   const getFx = (key) => key === 'reverbTail' ? reverbLength(read()) : read()[key];
+  const sliders = new Map();
+  function sliderFor(input, key, getValue, update, pixels, commitOnly = false) {
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    for (const attr of ['min', 'max', 'step']) slider[attr] = input[attr];
+    slider.className = 'fx-slider';
+    const label = input.labels[0];
+    const name = label.firstChild.textContent.trim();
+    slider.setAttribute('aria-label', name);
+    input.setAttribute('aria-label', name + ' value');
+    const control = document.createElement('div');
+    control.className = 'fx-control';
+    label.replaceWith(control);
+    control.append(label, slider);
+    sliders.set(key, slider);
+    numeric(input, getValue, (value) => {
+      slider.value = value;
+      update(value);
+    }, pixels, commitOnly);
+    slider.addEventListener('input', () => {
+      input.value = slider.value;
+      if (!commitOnly) update(Number(slider.value));
+    });
+    if (commitOnly) slider.addEventListener('change', () => update(Number(slider.value)));
+  }
   for (const key of numericFx) {
-    numeric($('fx-' + key), () => getFx(key), (value) => {
+    sliderFor($('fx-' + key), key, () => getFx(key), (value) => {
       write({ [key]: value });
+      syncEffectStatus(read());
       drawCurves();
     }, ['delayTime', 'reverbPre'].includes(key) ? 2 : 5, key === 'reverbTail');
   }
   for (const key of compKeys) {
-    numeric($('fx-' + key), () => compressorControls(read())[key], (value) => {
+    sliderFor($('fx-' + key), key, () => compressorControls(read())[key], (value) => {
       writeCompressor({ [key]: value });
       $('fx-compressor').value = 'custom';
+      syncEffectStatus(read());
       drawCurves();
     }, key === 'attack' || key === 'release' ? 2 : 4);
   }
@@ -234,13 +312,42 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
     renderEffects();
   });
 
+  const inserts = [...document.querySelectorAll('[data-fx]')];
+  let activeEffect;
+  function openEffect(key) {
+    activeEffect = key;
+    for (const button of inserts) {
+      const expanded = button.dataset.fx === activeEffect;
+      button.setAttribute('aria-expanded', expanded);
+      $(button.getAttribute('aria-controls')).hidden = !expanded;
+    }
+    $('fx-placeholder').hidden = Boolean(activeEffect);
+    drawCurves();
+  }
+  for (const button of inserts) {
+    button.addEventListener('click', () => openEffect(activeEffect === button.dataset.fx ? undefined : button.dataset.fx));
+  }
+  function syncEffectStatus(fx) {
+    const status = {
+      compressor: fx.compressor !== 'off',
+      saturation: fx.saturation > 0 && fx.satMix > 0,
+      delay: fx.delayMix > 0,
+      reverb: fx.reverbMix > 0,
+    };
+    for (const button of inserts) button.querySelector('small').textContent = status[button.dataset.fx] ? 'On' : 'Off';
+  }
+  document.addEventListener('sajo:appearance', drawCurves);
+
   function renderEffects() {
     $('fx-pad').setAttribute('aria-pressed', !master);
     $('fx-master').setAttribute('aria-pressed', master);
     $('fx-target-name').textContent = master ? 'Master output' : padLabel(getPad()) + ' · ' + getName(getPad());
     for (const key of [...numericFx, 'compressor', 'reverb', 'satShape']) $('fx-' + key).value = getFx(key);
-    const comp = compressorControls(read());
+    const fx = read();
+    const comp = compressorControls(fx);
     for (const key of compKeys) $('fx-' + key).value = Number(comp[key].toFixed(2));
+    for (const [key, slider] of sliders) slider.value = $('fx-' + key).value;
+    syncEffectStatus(fx);
     drawCurves();
   }
 
@@ -253,6 +360,7 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
   for (const id of ['mix-master-effects', 'fader-master-effects']) $(id).addEventListener('click', () => openEffects('master'));
 
   function show(page) {
+    if (page === 'effects' && visiblePage !== page) openEffect();
     visiblePage = page;
     clearInterval(interval);
     const monitored = page === 'mix' || page === 'mixer';

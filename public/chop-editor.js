@@ -3,13 +3,61 @@ import { duration } from './audio.js?v=0.11.0';
 import { analyzeSample, automaticCuts, extractSlice, MAX_CUTS, MIN_SLICE_SECONDS, sliceRegions } from './sample-analysis.js';
 import { icon } from './icons.js';
 
-export function connectChopper({ pad, trim, audition, transfer, applyTempo, inset, toView, waveformFraction }) {
+export function connectChopper({ pad, trim, audition, stopAudition, transfer, applyTempo, inset, toView, waveformFraction }) {
   const $ = (id) => document.getElementById(id);
   const cache = new WeakMap();
   let sample;
   let cuts = [];
   let open = false;
   let target;
+  let adding = false;
+  let preview;
+
+  function syncGuide() {
+    const draw = adding || regions().length < 2;
+    $('chop-draw').setAttribute('aria-pressed', draw);
+    $('chop-draw').disabled = regions().length < 2;
+    $('waveform').classList.toggle('is-adding-cuts', draw && open);
+    $('chop-guide').textContent = (draw ? 'Tap the waveform to add a cut.' : 'Tap between markers to play a slice.') +
+      ' Drag a marker to move it or tap it to remove it.';
+  }
+
+  function paintPreview() {
+    const highlight = $('chop-highlight');
+    const from = preview ? Math.max(0, toView(preview.start)) : 0;
+    const to = preview ? Math.min(1, toView(preview.end)) : 0;
+    highlight.hidden = to <= from;
+    const position = (fraction) => 'calc(' + fraction * 100 + '% + ' + (inset - 2 * inset * fraction) + 'px)';
+    highlight.style.left = position(from);
+    highlight.style.right = position(1 - to);
+    $('chop-stop').disabled = !preview;
+    [...$('chop-pieces').children].forEach((button, index) => {
+      button.setAttribute('aria-pressed', preview?.index === index);
+    });
+  }
+
+  function stopPreview() {
+    stopAudition();
+    preview = undefined;
+    paintPreview();
+  }
+
+  function previewRegion(region, index) {
+    const loop = $('chop-loop').checked;
+    if (loop && preview?.index === index) {
+      stopPreview();
+      return;
+    }
+    const request = { ...region, index };
+    preview = request;
+    paintPreview();
+    const ended = () => {
+      if (preview !== request) return;
+      preview = undefined;
+      paintPreview();
+    };
+    audition(region, loop, ended);
+  }
 
   function analysis() {
     if (!cache.has(sample)) cache.set(sample, analyzeSample(sample));
@@ -28,10 +76,12 @@ export function connectChopper({ pad, trim, audition, transfer, applyTempo, inse
 
   function viewChanged() {
     $('chop-markers').querySelectorAll('[data-fraction]').forEach((marker) => positionMarker(marker, Number(marker.dataset.fraction)));
+    paintPreview();
   }
 
   function render() {
     if (!sample) return;
+    stopPreview();
     const length = duration(sample);
     const { start, end } = trim();
     const parts = regions();
@@ -43,6 +93,7 @@ export function connectChopper({ pad, trim, audition, transfer, applyTempo, inse
     $('chop-time').min = (start * length).toFixed(3);
     $('chop-time').max = (end * length).toFixed(3);
     if (!open) return;
+    syncGuide();
     for (const region of parts.slice(1)) {
       const fraction = region.start;
       const marker = document.createElement('button');
@@ -89,13 +140,16 @@ export function connectChopper({ pad, trim, audition, transfer, applyTempo, inse
       play.className = 'secondary';
       play.setAttribute('aria-label', 'Preview slice ' + (index + 1));
       play.innerHTML = icon('play') + String(index + 1).padStart(2, '0');
-      play.addEventListener('click', () => audition(region));
+      play.setAttribute('aria-pressed', 'false');
+      play.addEventListener('click', () => previewRegion(region, index));
       $('chop-pieces').append(play);
     });
   }
 
   function toggle(value) {
     open = value;
+    adding = false;
+    $('waveform').classList.remove('is-adding-cuts');
     $('chop-toggle').setAttribute('aria-expanded', open);
     $('chop-tools').hidden = !open;
     $('chop-markers').hidden = !open;
@@ -123,8 +177,22 @@ export function connectChopper({ pad, trim, audition, transfer, applyTempo, inse
   $('chop-toggle').addEventListener('click', () => toggle(!open));
   $('wave').addEventListener('click', (event) => {
     if (!open) return;
-    addCut(duration(sample) * waveformFraction(event.clientX));
+    const fraction = waveformFraction(event.clientX);
+    const parts = regions();
+    if (adding || parts.length < 2) addCut(duration(sample) * fraction);
+    else {
+      const index = parts.findIndex(({ start, end }, i) =>
+        fraction >= start && (fraction < end || (i === parts.length - 1 && fraction === end)));
+      if (index >= 0) previewRegion(parts[index], index);
+    }
   });
+  $('chop-draw').addEventListener('click', () => {
+    adding = !adding;
+    if (adding) stopPreview();
+    syncGuide();
+  });
+  $('chop-loop').addEventListener('change', stopPreview);
+  $('chop-stop').addEventListener('click', stopPreview);
   $('chop-add').addEventListener('submit', (event) => {
     event.preventDefault();
     const at = $('chop-time').valueAsNumber;
@@ -134,6 +202,7 @@ export function connectChopper({ pad, trim, audition, transfer, applyTempo, inse
   $('chop-auto').addEventListener('click', () => {
     const length = duration(sample);
     const range = trim();
+    adding = false;
     cuts = automaticCuts(analysis().hits, range.start * length, range.end * length);
     $('chop-status').textContent = cuts.length ? 'Found ' + (cuts.length + 1) + ' slices.' : 'No clear attacks found. Tap the waveform to add a cut.';
     render();
@@ -185,7 +254,7 @@ export function connectChopper({ pad, trim, audition, transfer, applyTempo, inse
       else if (typeof requestIdleCallback === 'function') requestIdleCallback(update, { timeout: 350 });
       else setTimeout(update, 0);
     },
-    viewChanged,
+    viewChanged, stopPreview,
     trimChanged() {
       if (!open || !sample) return;
       const { start, end } = trim();

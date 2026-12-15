@@ -25,6 +25,8 @@ export function createTransport(project, getSample, onStep, onToggle) {
   let leadTotal = 0;
   let playableAt = 0;
   const clicks = new Set();
+  let sliceVoice;
+  let sliceRequest = 0;
 
   async function ready() {
     if (!context || context.state === 'closed') {
@@ -108,12 +110,35 @@ export function createTransport(project, getSample, onStep, onToggle) {
     frame = requestAnimationFrame(animate);
   }
 
+  function stopSlice() {
+    sliceRequest++;
+    sliceVoice?.release();
+    sliceVoice = undefined;
+  }
+
   return {
     ready, live,
     audition: async (pad, settings = project.settings[pad], note = null) => {
       await ready();
       const sample = getSample(pad);
       if (sample) player.play(pad, sample, settings, note, project.bpm, context.currentTime + .006);
+    },
+    stopSlice,
+    auditionSlice: async (pad, region, loop, ended) => {
+      stopSlice();
+      const request = sliceRequest;
+      const sample = getSample(pad);
+      await ready();
+      if (request !== sliceRequest) return;
+      const voice = player.play(pad, sample, { ...project.settings[pad], ...region }, null,
+        project.bpm, context.currentTime + .006, loop);
+      sliceVoice = voice;
+      if (voice) voice.onEnd(() => {
+        if (sliceVoice !== voice) return;
+        sliceVoice = undefined;
+        ended();
+      });
+      else ended();
     },
     testOutput: async () => {
       await ready();
@@ -135,6 +160,7 @@ export function createTransport(project, getSample, onStep, onToggle) {
     halt: (reset) => {
       clearInterval(timer);
       cancelAnimationFrame(frame);
+      stopSlice();
       player?.stop();
       live.stop();
       for (const source of clicks) source.stop();

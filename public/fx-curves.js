@@ -1,3 +1,4 @@
+import { themeColors } from './appearance.js';
 import { ROOMS, compressorControls, compressorCurve, saturationCurve, reverbLength } from './mix.js';
 
 const extent = { left: 29, top: 8, width: 280, height: 98 };
@@ -18,7 +19,7 @@ const dbY = (y) => (y + 60) / 78;
 export function connectCurves({ read, write, writeCompressor, sync }) {
   const graphs = Object.keys(grid).map((key) => {
     const canvas = document.getElementById('curve-' + key);
-    const scale = Math.min(2, window.devicePixelRatio || 1);
+    const scale = Math.min(4, 2 * (window.devicePixelRatio || 1));
     canvas.width = size.width * scale;
     canvas.height = size.height * scale;
     const ctx = canvas.getContext('2d');
@@ -85,14 +86,17 @@ export function connectCurves({ read, write, writeCompressor, sync }) {
   function draw() {
     frame = undefined;
     const fx = read();
+    const palette = themeColors();
+    const guide = palette('scope-grid');
+    const trace = palette('scope-trace');
     for (const graph of graphs) {
       const { key, canvas, ctx } = graph;
       if (!canvas.offsetWidth) continue;
       const [axisX, axisY] = grid[key];
       ctx.clearRect(0, 0, size.width, size.height);
       ctx.font = '9px monospace';
-      ctx.strokeStyle = '#534f46';
-      ctx.fillStyle = '#e0d7c5';
+      ctx.strokeStyle = guide;
+      ctx.fillStyle = palette('scope-ink');
       ctx.lineWidth = 1;
       ctx.beginPath();
       axisX.forEach((mark, i) => {
@@ -129,20 +133,20 @@ export function connectCurves({ read, write, writeCompressor, sync }) {
       if (key === 'compressor') {
         const comp = compressorControls(fx);
         const active = fx.compressor !== 'off';
-        plot('#756e62', (x) => dbY(-60 + x * 60));
-        if (active) plot('#c7df98', (x) => dbY(compressorCurve(-60 + x * 60, comp)));
+        plot(guide, (x) => dbY(-60 + x * 60));
+        if (active) plot(trace, (x) => dbY(compressorCurve(-60 + x * 60, comp)));
         for (const point of [comp.threshold, ratioPoint(comp)]) {
           const value = active ? compressorCurve(point, comp) : point;
           ctx.beginPath();
-          ctx.fillStyle = '#eac082';
+          ctx.fillStyle = palette('accent');
           ctx.arc(xPixel(dbX(point)), yPixel(dbY(value)), 3.4, 0, Math.PI * 2);
           ctx.fill();
         }
       } else if (key === 'saturation') {
-        plot('#756e62', (x) => x);
-        plot('#c7df98', (x) => fx.saturation ? (saturationCurve(x * 2 - 1, fx) + 1) / 2 : x);
+        plot(guide, (x) => x);
+        plot(trace, (x) => fx.saturation ? (saturationCurve(x * 2 - 1, fx) + 1) / 2 : x);
       } else if (key === 'delay') {
-        ctx.strokeStyle = '#c7df98';
+        ctx.strokeStyle = trace;
         ctx.beginPath();
         for (let i = 1; i <= Math.min(24, 1800 / fx.delayTime); i++) {
           const x = xPixel(i * fx.delayTime / 1800);
@@ -153,7 +157,7 @@ export function connectCurves({ read, write, writeCompressor, sync }) {
       } else {
         const room = ROOMS[fx.reverb] ?? ROOMS.room;
         const tail = graph.tail() ?? reverbLength(fx);
-        plot('#c7df98', (x) => {
+        plot(trace, (x) => {
           const elapsed = x * 3200 - fx.reverbPre;
           return elapsed < 0 ? 0 : fx.reverbMix / 100 * Math.max(0, 1 - elapsed / tail) ** room.decay;
         });

@@ -1,6 +1,6 @@
 import { BANKS, BANK_SIZE, bankOf, padSlots, padLabel } from './banks.js';
 import {
-  PATTERNS, KEYS, DEFAULT_TRACKS, clamp, padColor, duration, emptyPattern,
+  PATTERNS, KEYS, DEFAULT_TRACKS, clamp, duration, emptyPattern,
   defaultSettings, renderPattern,
 } from './audio.js?v=0.11.0';
 import { icon } from './icons.js';
@@ -20,26 +20,13 @@ import { channelAudible } from './mix.js';
 import { PAD_PLAY_MODES, padPlayMode } from './live-pads.js';
 import { connectMixer } from './mixer-ui.js';
 import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=0.11.0';
+import { connectAppearance, padInk, themeColors } from './appearance.js';
 import { decodeSample } from './sample-import.js';
 
 async function initializeStudio() {
   const $ = (id) => document.getElementById(id);
   for (const item of document.querySelectorAll('[data-icon]')) item.innerHTML = icon(item.dataset.icon);
-  const theme = $('theme-toggle');
-  function setTheme(dark) {
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    theme.textContent = dark ? 'Light mode' : 'Dark mode';
-    theme.setAttribute('aria-pressed', String(dark));
-    document.querySelector('meta[name="theme-color"]').content = dark ? '#262420' : '#eae1cf';
-  }
-  let dark = false;
-  try { dark = localStorage.getItem('sajo-theme') === 'dark'; } catch { /* Storage may be unavailable. */ }
-  setTheme(dark);
-  theme.addEventListener('click', () => {
-    dark = !dark;
-    setTheme(dark);
-    try { localStorage.setItem('sajo-theme', dark ? 'dark' : 'light'); } catch { /* Keep this session's choice. */ }
-  });
+  connectAppearance();
   $('tutorial-open').addEventListener('click', () => $('tutorial').showModal());
 
   const projectId = new URLSearchParams(location.search).get('project');
@@ -156,6 +143,7 @@ async function initializeStudio() {
   });
   const pageButtons = [...document.querySelectorAll('[data-page]')];
   function showPage(next) {
+    if (page === 'sample' && next !== page) chopper.stopPreview();
     page = next;
     $('pads-page').hidden = page !== 'pads';
     $('editor').hidden = page !== 'sample';
@@ -230,7 +218,7 @@ async function initializeStudio() {
       const mode = strike(bank * BANK_SIZE + slot, token);
       if (mode === 'hold') setTimeout(() => transport.live.release(token), 120);
     });
-    node.style.setProperty('--pad-color', padColor(slot));
+    node.style.setProperty('--pad-color', 'var(' + padInk(slot) + ')');
     node.innerHTML = '<span class="pad-top"><span></span><kbd>' + KEYS[slot].toUpperCase() + '</kbd></span><span class="pad-name"></span>';
     $('pads').append(node);
     return node;
@@ -273,6 +261,7 @@ async function initializeStudio() {
       queueSave();
     }
     if (selected === pad) return;
+    if (page === 'sample') chopper.stopPreview();
     selected = pad;
     selectedSlots[bank] = pad % BANK_SIZE;
     updatePads();
@@ -390,7 +379,7 @@ async function initializeStudio() {
 
   function updateEditor() {
     const sample = getSample(selected) ?? empty;
-    $('editor').style.setProperty('--pad-color', padColor(selected));
+    $('editor').style.setProperty('--pad-color', 'var(' + padInk(selected) + ')');
     $('sample-pad').textContent = 'PAD ' + padLabel(selected);
     $('sample-name').textContent = sample.name;
     const source = $('sample-source');
@@ -415,7 +404,7 @@ async function initializeStudio() {
     $('sample-choke').value = settings().choke ?? '';
     for (const { key, input, output, format } of controls) {
       input.value = settings()[key];
-      input.style.setProperty('--fill-color', padColor(selected));
+      input.style.setProperty('--fill-color', 'var(' + padInk(selected) + ')');
       paintRange(input, output, format);
     }
     if (waveformSample !== sample) {
@@ -573,13 +562,15 @@ async function initializeStudio() {
     const span = width - WAVE_INSET * 2;
     const view = waveView.state();
     const timeX = (fraction) => WAVE_INSET + waveView.toView(fraction) * span;
+    const palette = themeColors();
+    const ink = palette(padInk(selected).slice(2));
     const left = Math.max(start, view.start);
     const right = Math.min(end, view.end);
     if (right > left) {
-      ctx.fillStyle = padColor(selected) + '0b';
+      ctx.fillStyle = ink + '0b';
       ctx.fillRect(timeX(left), 0, timeX(right) - timeX(left), height);
     }
-    ctx.strokeStyle = '#36393c';
+    ctx.strokeStyle = palette('scope-grid');
     ctx.lineWidth = .6;
     ctx.beginPath();
     for (let i = 0; i <= 8; i++) {
@@ -610,7 +601,7 @@ async function initializeStudio() {
       }
       const amplitude = (Math.min(1, peak / max)) ** .65 * height * .39 + .6;
       const cursor = waveView.toFraction((i + .5) / bars);
-      ctx.fillStyle = padColor(selected) + (cursor >= start && cursor <= end ? 'da' : '42');
+      ctx.fillStyle = ink + (cursor >= start && cursor <= end ? 'da' : '42');
       ctx.fillRect(timeX(cursor), height / 2 - amplitude, 1.6, amplitude * 2);
     }
     for (const [edge, fraction] of [['start', start], ['end', end]]) {
@@ -700,6 +691,7 @@ async function initializeStudio() {
       setTrim(edge, settings()[edge] + change);
     });
   }
+  document.addEventListener('sajo:appearance', paintTrim);
   new ResizeObserver(paintTrim).observe($('waveform'));
 
   const grid = $('step-grid');
@@ -751,7 +743,7 @@ async function initializeStudio() {
     for (const pad of tracks) {
       const label = button('track-label', 'Select ' + getName(pad), () => selectPad(pad));
       label.dataset.track = pad;
-      label.style.setProperty('--pad-color', padColor(pad));
+      label.style.setProperty('--pad-color', 'var(' + padInk(pad) + ')');
       label.innerHTML = '<span class="track-dot"></span><span></span>';
       label.lastElementChild.textContent = getName(pad);
       content.append(label);
@@ -761,7 +753,7 @@ async function initializeStudio() {
         });
         stepButton.dataset.step = step;
         stepButton.dataset.pad = pad;
-        stepButton.style.setProperty('--pad-color', padColor(pad));
+        stepButton.style.setProperty('--pad-color', 'var(' + padInk(pad) + ')');
         stepButton.setAttribute('aria-pressed', hasHit(project, project.active, pad, rhythm.steps[step].tick));
         content.append(stepButton);
       }
@@ -834,6 +826,7 @@ async function initializeStudio() {
   function halt(reset) {
     transportRequest++;
     starting = false;
+    chopper.stopPreview();
     transport.halt(reset);
     running = false;
     updatePlay();
@@ -852,7 +845,10 @@ async function initializeStudio() {
   $('play').addEventListener('click', togglePlay);
   $('stop').addEventListener('click', () => halt(true));
   $('record').addEventListener('click', toggleRecord);
-  $('audition').addEventListener('click', () => void transport.audition(selected).catch(audioError));
+  $('audition').addEventListener('click', () => {
+    chopper.stopPreview();
+    void transport.audition(selected).catch(audioError);
+  });
   $('help').addEventListener('click', () => $('shortcuts').showModal());
   $('metronome').setAttribute('aria-pressed', project.metronome);
   $('metronome').addEventListener('click', () => {
@@ -1031,7 +1027,13 @@ async function initializeStudio() {
     inset: WAVE_INSET,
     toView: waveView.toView,
     waveformFraction,
-    audition: (region) => void transport.audition(selected, { ...settings(), ...region }).catch(audioError),
+    audition: (region, loop, ended) => {
+      void transport.auditionSlice(selected, region, loop, ended).catch((error) => {
+        ended();
+        audioError(error);
+      });
+    },
+    stopAudition: transport.stopSlice,
     applyTempo: (bpm) => {
       tapTempo.reset();
       applyProjectTempo(bpm);

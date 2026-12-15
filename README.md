@@ -85,13 +85,13 @@ Audio files must be at most 25 MB and 60 seconds. WAV is the recommended format;
 
 <!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:336da11ac944340e4afd71eb670d5cd996fad3db5ab3d79d3ad73ab1be2334c2 -->
+<!-- coderabbit-ai-generated-section:v1:dbf327d92718d659960e59bdc105fefa3d8239ad03a75c8db7f33cd04957eedd -->
 
 In **Sample**, use **− / +** for up to 64× waveform zoom, **Fit trim** to frame the selected range, and **Full** to return to the entire sample. Drag the zoomed waveform or use **Scroll** to move across the sample. The IN and OUT fields accept milliseconds.
 
 **Crop to trim** keeps just the selected audio. **Normalize** and the fade tools work inside the selected range. **Undo edit** restores the most recent applied sample edit in the current studio session.
 
-Select **Chop** to add cuts on the waveform, enter a time in seconds, or use **Auto Chop** to place markers around attacks. Drag a marker to move it or tap to remove it. The numbered buttons preview each slice. **Send to pads** preserves the source pad and asks before replacing the sounds on other pads. Sequencer steps remain intact.
+Select **Chop** and tap the waveform to place the first cut. After that, click between markers to preview a slice. Turn on **Loop preview** to repeat it until you click the same slice again or press **Stop preview**. Use **Add cuts**, enter a time in seconds, or choose **Auto Chop** to create more cuts. Drag markers to move them or tap to remove them. The numbered buttons also preview slices. **Send to pads** preserves the source pad and asks before replacing sounds on other pads. Sequencer steps remain intact.
 
 <!-- /coderabbit-ai-generated:v1 -->
 
@@ -128,11 +128,12 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 - **Sample** offers Pitch from −24 to +24 semitones, Reverse, note looping, four choke groups, and RePitch to 1 or 2 beats or 1 or 2 bars. RePitch changes speed and pitch together.
 <!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:2a66d6e4159acdf9ba9ec494b6ac8b161ea0cdbfeff0b654619a17e847ed5da0 -->
+<!-- coderabbit-ai-generated-section:v1:be8ad57cf741a9bb33b0a0b9172b09941fa874ae65df7a2a19160c7e0f8f5f06 -->
 
-- **Mixer** provides vertical faders, pan, mute/solo, individual FX shortcuts, and a Master output meter. **Mix / Master** provides the same levels and routing in a table with pitch controls.
-- **Effects** edits the selected pad or Master. Drag the compressor graph's threshold and ratio points or use numeric controls for threshold, ratio, knee, attack, release and makeup gain. Saturation, delay and reverb have their own graphs and parameter controls. WAV export uses the same effects.
-- Click the green pad display in any tab to pick a pad from any bank. In **Sample**, spread or pinch two fingers over the waveform to zoom around their midpoint, including in Chop mode.
+- **Appearance** provides Porcelain light, brushed Graphite dark, Blue Slate, Smoked Pine, Dusty Plum and Warm Sand. Change each theme using color pickers or HEX codes; palettes are saved on the current device and can be reset.
+- **Mixer** provides vertical faders, left/right pan sliders, pitch, mute/solo and individual FX shortcuts. Use the arrows or the channel scroll slider to see all 16 pads while the Master fader and output meter stay visible. **Mix / Master** provides the same controls in a table.
+- **Effects** lists the inserts for the selected pad or Master. Open an insert to see its interactive graph, parameter sliders and numeric controls. WAV export uses the same effects.
+- Click the pad display in any tab to pick a pad from any bank. In **Sample**, spread or pinch two fingers over the waveform to zoom around their midpoint, including in Chop mode.
 
 <!-- /coderabbit-ai-generated:v1 -->
 - **Resample to pad** renders a pattern or song using mix and effects settings. It can record before Master FX and level, and replaces the target pad’s previous sound and inserts.

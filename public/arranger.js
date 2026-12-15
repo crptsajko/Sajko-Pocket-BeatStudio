@@ -4,7 +4,7 @@ import { BARS, LANES, blankNotes, notesAt } from './song.js';
 import { clamp, PATTERNS } from './audio.js?v=0.11.0';
 
 const KEYS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
-const labels = ['#c9fa67', '#b79aff', '#66dfd0', '#ffad75'];
+const labels = Array.from({ length: 4 }, (_, index) => 'var(--pad-' + (index + 1) + ')');
 const noteLabel = (note) => KEYS[note % 12] + (Math.floor(note / 12) - 1);
 
 export function connectArranger({ project, getName, selectedPad, activeBank, selectPad, onChange, onMode, listen }) {
