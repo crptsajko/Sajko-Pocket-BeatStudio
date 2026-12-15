@@ -196,7 +196,7 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
     releaseRepeat,
     audition: async (pad, settings = project.settings[pad], note = null, visualPad = pad) => {
       await ready();
-      playPad(pad, settings, note, context.currentTime + .006, false, visualPad);
+      return playPad(pad, settings, note, context.currentTime + .006, false, visualPad);
     },
     testOutput: async () => {
       await ready();

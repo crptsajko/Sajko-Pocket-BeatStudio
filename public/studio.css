@@ -667,8 +667,17 @@ footer strong { color: var(--text); }
   .step { min-height: 42px; }
 }
 
-#pads-wave-slot:not(:empty) { margin-bottom: 10px; padding: 8px; background: var(--panel); border-radius: 7px; }
-#pads-wave-slot .waveform { height: clamp(108px, 19vh, 210px); }
+#sample-panel { margin-bottom: 10px; padding: 8px 10px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 7px; }
+#sample-panel > summary, #sample-edit > summary { min-height: 38px; padding: 8px 0; cursor: pointer; font-weight: 700; }
+#sample-panel > summary svg { display: inline-block; vertical-align: middle; }
+#sample-panel-name { margin-left: 8px; color: var(--muted); font-size: .82em; overflow-wrap: anywhere; }
+.sample-panel-body { padding-top: 4px; }
+.sample-identity .sample-actions .secondary { min-height: 32px; padding: 4px 8px; }
+@media (max-width: 540px) { .sample-identity { flex-wrap: wrap; } }
+#sample-panel .waveform { height: clamp(108px, 19vh, 210px); }
+#sample-edit { margin-top: 8px; padding: 0 8px 8px; border: 1px solid var(--line); border-radius: 7px; }
+#sample-edit > summary { color: var(--text); }
+
 .pad-wave { position: relative; flex: 1; align-self: stretch; min-height: 12px; }
 .pad-wave svg { display: block; width: 100%; height: 100%; position: absolute; fill: none; stroke: currentColor; opacity: .68; }
 .wave-cursor { position: absolute; top: 0; bottom: 0; width: 2px; background: #8cf5ff; box-shadow: 0 0 3px #122e39; pointer-events: none; }
@@ -681,3 +690,17 @@ footer strong { color: var(--text); }
 [data-chop-mode][aria-pressed="true"] { border-color: var(--accent-edge); background: var(--selected); color: var(--text); }
 #chop-division { color: var(--text); background: var(--button); border: 1px solid var(--line); border-radius: 5px; min-height: 38px; }
 #chop-tools .chop-actions > button { min-height: 38px; }
+
+.pad-fx-panel { margin-bottom: 10px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--text); }
+.pad-fx-panel summary { padding: 5px 0; cursor: pointer; font-weight: 700; }
+.pad-fx-panel summary svg { display: inline-block; vertical-align: middle; }
+.pad-fx-panel summary span { color: var(--muted); font-size: .82em; }
+.pad-fx-panel p { margin: 5px 0 8px; color: var(--muted); font-size: .8rem; }
+#pad-fx-knobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(82px, 1fr)); gap: 6px; }
+.pad-knob { display: grid; justify-items: center; gap: 4px; font-size: .8rem; }
+.pad-knob-dial { display: grid; place-items: center; position: relative; width: 52px; height: 52px; border: 2px solid var(--accent-edge); border-radius: 50%; background: radial-gradient(circle at 38% 30%, #4c4b45, #252927); }
+.pad-knob-dial::before { content: ""; position: absolute; inset: 5px; border-radius: inherit; background: linear-gradient(#9de8f0, #9de8f0) top center / 3px 10px no-repeat; transform: rotate(var(--knob-angle)); pointer-events: none; }
+.pad-knob-dial:focus-within { outline: 2px solid var(--accent-edge); outline-offset: 3px; }
+.pad-knob-dial input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; touch-action: none; cursor: ns-resize; }
+.pad-knob-value { color: var(--muted); font: .75rem var(--mono); }
+#chop-style, #chop-bars, #chop-count { color: var(--text); background: var(--button); border: 1px solid var(--line); border-radius: 5px; min-height: 38px; }

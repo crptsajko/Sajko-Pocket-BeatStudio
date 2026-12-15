@@ -14,11 +14,12 @@ import { connectChopper } from './chop-editor.js';
 import { connectArranger } from './arranger.js';
 import { createKitLibrary, kits } from './kits.js';
 import { blankNotes, copyPattern, emptyBar, hasEvents, hasHit, notesAt, patternHasData, patternLength, upgradeProject, writeHit } from './song.js';
-import { MAX_TRIPLET_STEPS, rhythmFor } from './rhythm.js';
+import { MAX_TRIPLET_STEPS, TICKS_PER_QUARTER, rhythmFor } from './rhythm.js';
 import { createWaveView, editWave } from './wave-edit.js';
 import { channelAudible } from './mix.js';
 import { PAD_PLAY_MODES, padPlayMode } from './live-pads.js';
 import { REPEAT_RATES } from './note-repeat.js';
+import { connectPadKnobs } from './pad-knobs.js';
 import { connectMixer } from './mixer-ui.js';
 import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=0.12.0';
 import { decodeSample } from './sample-import.js';
@@ -171,16 +172,15 @@ async function initializeStudio() {
   const pageButtons = [...document.querySelectorAll('[data-page]')];
   function showPage(next) {
     if (page === 'pads' && next !== page) transport.releaseRepeat();
+    if (next !== 'pads') chopper.stopTap();
     page = next;
     $('pads-page').hidden = page !== 'pads';
-    $('editor').hidden = page !== 'sample';
     $('sequence-page').hidden = page !== 'sequence';
     $('faders-page').hidden = page !== 'mixer';
     $('effects-page').hidden = page !== 'effects';
     pageButtons.forEach((node) => node.setAttribute('aria-pressed', node.dataset.page === page));
-    if (page === 'pads' || page === 'sample') {
-      $(page === 'pads' ? 'pads-wave-slot' : 'sample-wave-slot').append($('sample-timeline'));
-      if (page === 'pads') updatePads();
+    if (page === 'pads') {
+      updatePads();
       updateEditor();
     }
     if (page === 'sequence') {
@@ -190,7 +190,12 @@ async function initializeStudio() {
     mixer.show(page);
   }
   pageButtons.forEach((node) => node.addEventListener('click', () => showPage(node.dataset.page)));
-  $('edit-pad').addEventListener('click', () => showPage('sample'));
+  $('edit-pad').addEventListener('click', () => {
+    $('sample-panel').open = true;
+    $('sample-edit').open = true;
+    $('sample-edit').scrollIntoView({ block: 'nearest' });
+    $('sample-edit').querySelector('summary').focus({ preventScroll: true });
+  });
 
   const padPitch = $('pad-pitch');
   const repeatButton = $('note-repeat');
@@ -229,7 +234,17 @@ async function initializeStudio() {
   });
   const modeButtons = [...document.querySelectorAll('[data-pad-mode]')];
   const semitones = (value) => (value > 0 ? '+' : '') + value + ' st';
+  const refreshPadKnobs = connectPadKnobs({
+    container: $('pad-fx-knobs'), project, getPad: () => selected,
+    onChange(pad, key) {
+      if (key === 'pitch') renderPadPerformance();
+      else transport.updateMix(pad);
+      queueSave();
+    },
+  });
   function renderPadPerformance() {
+    $('pad-fx-target').textContent = padLabel(selected);
+    refreshPadKnobs();
     const mode = padPlayMode(settings().playMode);
     $('tune-pad').textContent = padLabel(selected);
     padPitch.value = settings().pitch;
@@ -335,7 +350,7 @@ async function initializeStudio() {
     selected = pad;
     selectedSlots[bank] = pad % BANK_SIZE;
     updatePads();
-    if (page === 'sample' || page === 'pads') updateEditor();
+    if (page === 'pads') updateEditor();
     if (page === 'sequence') { renderGrid(); arranger.render(); }
     if (page === 'mixer') mixer.renderFaders();
     if (page === 'effects') mixer.renderEffects();
@@ -482,7 +497,8 @@ async function initializeStudio() {
 
   function updateEditor() {
     const sample = getSample(selected) ?? empty;
-    $('editor').style.setProperty('--pad-color', padColor(selected));
+    $('sample-panel').style.setProperty('--pad-color', padColor(selected));
+    $('sample-panel-name').textContent = padLabel(selected) + ' · ' + sample.name;
     $('sample-pad').textContent = 'PAD ' + padLabel(selected);
     $('sample-name').textContent = sample.name;
     const source = $('sample-source');
@@ -1199,7 +1215,7 @@ async function initializeStudio() {
     if (event.defaultPrevented || event.repeat || event.metaKey || event.altKey || event.ctrlKey ||
       event.target.closest?.('input, textarea, select, [contenteditable], dialog')) return;
     if (event.code === 'Space') {
-      if (event.target.closest?.('button')) return;
+      if (event.target.closest?.('button, summary')) return;
       event.preventDefault();
       togglePlay();
     } else if (!event.shiftKey) {
@@ -1254,7 +1270,7 @@ async function initializeStudio() {
     project.kits[bank] = $('kit-select').value;
     if (lastEdit && bankOf(lastEdit.pad) === bank && !lastEdit.stored) lastEdit = undefined;
     updatePads();
-    if (page === 'sample' || page === 'pads') updateEditor();
+    if (page === 'pads') updateEditor();
     renderGrid(true);
     arranger.render();
     queueSave();
@@ -1271,6 +1287,9 @@ async function initializeStudio() {
     toView: waveView.toView,
     waveformFraction,
     tempo: () => project.bpm,
+    beatsPerBar: () => rhythmFor(project).ticks / TICKS_PER_QUARTER,
+    playTrim: () => transport.audition(selected, { ...settings(), reverse: false, pitch: 0, fitBeats: 0 }),
+    onAudioError: audioError,
     onAssignMode: () => {
       if (levels === 'off') return;
       levels = 'off';
@@ -1301,6 +1320,13 @@ async function initializeStudio() {
     },
   });
 
+  for (const panel of [$('sample-panel'), $('sample-edit')]) {
+    panel.addEventListener('toggle', () => {
+      if (!panel.open) chopper.close();
+      else requestAnimationFrame(paintTrim);
+    });
+  }
+
   function loadOnPad(pad, sample) {
     if (lastEdit?.pad === pad) lastEdit = undefined;
     transport.stopPad(pad);
@@ -1310,7 +1336,7 @@ async function initializeStudio() {
     transport.updateMix(pad);
     queueSave();
     updatePads();
-    if (page === 'sample' || page === 'pads') updateEditor();
+    if (page === 'pads') updateEditor();
     renderGrid(true);
     arranger.render();
     if (page === 'mixer') mixer.renderFaders();
@@ -1358,7 +1384,6 @@ async function initializeStudio() {
     project, getSample, files, mixHasAudio, isSong: arranger.isSong, onchange: { queue: queueSave, flush: save },
   });
 
-  $('pads-wave-slot').append($('sample-timeline'));
   updatePads();
   updateEditor();
   renderPatterns();

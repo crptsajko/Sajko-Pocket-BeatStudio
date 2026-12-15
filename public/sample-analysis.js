@@ -5,9 +5,8 @@ export const MIN_SLICE_SECONDS = .008;
 export const MAX_CUTS = 14;
 export const MAX_GRID_CUTS = 31;
 
-export function gridCuts(start, end, bpm, division) {
-  if (![4, 8, 16, 32].includes(division) || !(bpm > 0)) return [];
-  const spacing = 240 / bpm / division;
+function spacedCuts(start, end, spacing) {
+  if (!Number.isFinite(spacing) || spacing < MIN_SLICE_SECONDS) return [];
   const cuts = [];
   for (let index = 1; index <= MAX_GRID_CUTS; index++) {
     const at = start + index * spacing;
@@ -15,6 +14,20 @@ export function gridCuts(start, end, bpm, division) {
     cuts.push(at);
   }
   return cuts;
+}
+
+export function gridCuts(start, end, bpm, division) {
+  if (![4, 8, 16, 32].includes(division) || !(bpm > 0)) return [];
+  return spacedCuts(start, end, 240 / bpm / division);
+}
+
+export function barCuts(start, end, bpm, beatsPerBar, loopBars) {
+  return spacedCuts(start, end, 60 / bpm * beatsPerBar * loopBars);
+}
+
+export function equalCuts(start, end, slices) {
+  if (!Number.isInteger(slices) || slices < 2 || slices > MAX_GRID_CUTS + 1) return [];
+  return spacedCuts(start, end, (end - start) / slices);
 }
 
 export function analyzeSample(sample) {

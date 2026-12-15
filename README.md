@@ -103,7 +103,13 @@ Audio files must be at most 25 MB and 60 seconds. WAV is the recommended format;
 
 <!-- coderabbit-ai-generated-section:v1:336da11ac944340e4afd71eb670d5cd996fad3db5ab3d79d3ad73ab1be2334c2 -->
 
-In **Sample**, use **− / +** for up to 64× waveform zoom, **Fit trim** to frame the selected range, and **Full** to return to the entire sample. Drag the zoomed waveform or use **Scroll** to move across the sample. The IN and OUT fields accept milliseconds.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ad2949955f6474fc6362c990297ecb9433e2d4e4538158556917216d6854f3dc -->
+
+On **Pads**, open **Sample waveform** above the pads. Use **− / +** for up to 64× waveform zoom, **Fit trim** to frame the selected range, and **Full** to return to the entire sample. Drag the zoomed waveform or use **Scroll** to move across the sample. The IN and OUT fields accept milliseconds. Open **Edit / Chop** below the waveform for editing and marker tools; the waveform and editor can each be collapsed.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 **Crop to trim** keeps just the selected audio. **Normalize** and the fade tools work inside the selected range. **Undo edit** restores the most recent applied sample edit in the current studio session.
 
@@ -111,9 +117,23 @@ In **Sample**, use **− / +** for up to 64× waveform zoom, **Fit trim** to fra
 
 <!-- coderabbit-ai-generated-section:v1:d88f6b016af8e1624cacf166c80c4d7895318a58c10530d0fcb8010100a048fa -->
 
-**Pads** shows the selected sample’s full waveform above the pad bank. Pads show individual waveforms and a playhead during playback. The timeline, trim, and Chop tools are shared with **Sample**.
+<!-- coderabbit-ai-generated:v1 -->
 
-In **Chop**, use **Mark** to add, move or remove markers, **Listen** to preview from a numbered marker, or **To pad** to drag a slice onto another pad. You can also tap a marker, then tap a destination pad. **Auto Chop** finds attacks or places 1/4, 1/8, 1/16 or 1/32 cuts from trim IN at the project tempo. **Send to pads** assigns up to 15 slices; larger chops can be assigned individually. Both assignment methods preserve the source, ask before replacing pad sounds, and leave sequencer steps intact.
+<!-- coderabbit-ai-generated-section:v1:1addc3644173e3b069572524dc411a4c3d2a161b9b98ed55d2b394bb301a4b73 -->
+
+**Pads** shows the selected sample’s full waveform above the pad bank. Pads show individual waveforms and a playhead during playback. Mic and Import are available in the waveform panel.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:d18cd1659c7b244289b91904f371d2b631703c32ee12dd5e41cd32ba4940b813 -->
+
+In **Chop**, use **Mark** to add, move or remove markers, **Listen** to preview from a numbered marker, or **To pad** to drag a slice onto another pad. You can also tap a marker, then tap a destination pad. **Chop style** offers attacks, a beat grid (1/4 through 1/32), bars and loops, equal slices, tap along, and manual markers. The beat and bar options start at trim IN and follow the project tempo. For Tap along, play the trim and drop markers as you listen. **Send to pads** assigns up to 15 slices; larger chops can be assigned individually. Both assignment methods preserve the source, ask before replacing pad sounds, and leave sequencer steps intact.
+
+On **Pads**, open **Pad FX** to adjust Pitch, Level, Pan, Drive, Echo, and Reverb for the selected pad. Drag up/down or use the arrow keys. Drive, Echo and Reverb share the settings on the Effects tab.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 
@@ -143,7 +163,13 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:813721a04930d3bb17943fc6f1d70603aaf87b871f0a0d5fd33721693ced1375 -->
 
-- The top tabs switch among the full-width **Pads** surface, **Sample** editing, and **Sequence**. The selected pad, transport and bank controls stay available.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:21c5bf09f03fac0a6a41670f61b80a9230b5d68e5576d35c2ba68521d5c38823 -->
+
+- The top tabs switch among **Pads**, **Sequence**, **Mixer**, and **Effects**. Sample editing is in the waveform panel on **Pads**. The selected pad, transport and bank controls stay available.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - Bank buttons **A–D** address 16 independent pads each. New projects start with the factory kit in A and empty banks B–D. The kit selector applies to the current bank only; imported pads are preserved when switching kits.
 <!-- coderabbit-ai-generated:v1 -->
 
@@ -174,7 +200,13 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 - Tap the time signature beside the metronome to choose **2/4, 3/4, 4/4, 5/4, 6/8** or **7/8**, straight sixteenths or a triplet grid, the click level, and a one- or two-bar count-in. Changing the grid keeps events at their original times. Shorter bars hide later events; lengthen the bar to restore them. Playback and WAV export use the selected meter.
 
 <!-- /coderabbit-ai-generated:v1 -->
-- **Sample** offers Pitch from −24 to +24 semitones, Reverse, note looping, four choke groups, and RePitch to 1 or 2 beats or 1 or 2 bars. RePitch changes speed and pitch together.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:cc5642e065dc57fb7d81ea66acc33b63f66e2290dd03e9234acbb2cbbd492dae -->
+
+- **Pads → Sample waveform → Edit / Chop** offers Pitch from −24 to +24 semitones, Reverse, note looping, four choke groups, and RePitch to 1 or 2 beats or 1 or 2 bars. RePitch changes speed and pitch together.
+
+<!-- /coderabbit-ai-generated:v1 -->
 <!-- coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated-section:v1:2a66d6e4159acdf9ba9ec494b6ac8b161ea0cdbfeff0b654619a17e847ed5da0 -->
@@ -187,7 +219,13 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- /coderabbit-ai-generated:v1 -->
 - **Effects** edits the selected pad or Master. Drag the compressor graph's threshold and ratio points or use numeric controls for threshold, ratio, knee, attack, release and makeup gain. Saturation, delay and reverb have their own graphs and parameter controls. WAV export uses the same effects.
-- Click the green pad display in any tab to pick a pad from any bank. In **Sample**, spread or pinch two fingers over the waveform to zoom around their midpoint, including in Chop mode.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:545062f2e1bb1a4c6ee31c20e66bb4a1e3fb148b359df3de5b540bff46bd0f76 -->
+
+- Click the green pad display in any tab to pick a pad from any bank. On **Pads**, spread or pinch two fingers over the waveform to zoom around their midpoint, including in Chop mode.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 - **Resample to pad** renders a pattern or song using mix and effects settings. It can record before Master FX and level, and replaces the target pad’s previous sound and inserts.
@@ -231,7 +269,15 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:25780fbea3ed5ff47032d1d7b0ce40a6d24068182875b9c3c066dcb7367b65c3 -->
 
-- **Sample → Mic → Live Record** loads a microphone take directly to the selected pad. The APK records native PCM WAV after Android grants microphone access. On Android 10+, **Device audio** separately requests Android’s recording consent and captures eligible audio playing in other apps. It excludes SAJO’s built-in player and respects the other app’s capture restrictions. Choose **Stop & load** to finish, or wait for the recording to end automatically after up to a minute.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:13fee65486e77af1e1d53bef0b88c2afba70daebb7b286ee290518135f73009d -->
+
+- **Pads → Sample waveform → Mic → Live Record** loads a microphone take directly to the selected pad.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+The APK records native PCM WAV after Android grants microphone access. On Android 10+, **Device audio** separately requests Android’s recording consent and captures eligible audio playing in other apps. It excludes SAJO’s built-in player and respects the other app’s capture restrictions. Choose **Stop & load** to finish, or wait for the recording to end automatically after up to a minute.
 - The APK uses native HTTPS for library search and audio fetch. If WebView cannot decode a public remote audio file, the Android decoder can try converting it to WAV.
 
 <!-- /coderabbit-ai-generated:v1 -->

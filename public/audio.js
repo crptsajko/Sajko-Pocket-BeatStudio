@@ -139,7 +139,7 @@ function startVoice(context, destination, sample, settings, at) {
   let stopsAt = end;
   return {
     source: voice,
-    progress(now) {
+    progress(now = context.currentTime) {
       if (now < at || now >= stopsAt) return null;
       const elapsed = (now - at) * speed / cycle;
       const position = looping ? elapsed % 1 : Math.min(1, elapsed);
