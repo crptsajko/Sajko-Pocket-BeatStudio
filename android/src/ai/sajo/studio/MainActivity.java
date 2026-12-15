@@ -67,6 +67,8 @@ public final class MainActivity extends Activity {
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        // Always reload bundled assets after an app update; project data remains in storage.
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -252,7 +254,7 @@ public final class MainActivity extends Activity {
                 (((bytes[0] & 255) == 255 && (bytes[1] & 224) == 224) ||
                         (bytes[0] == 'I' && bytes[1] == 'D' && bytes[2] == '3'));
         return bytes.length >= 12 && bytes[0] == 'S' && bytes[1] == 'A' && bytes[2] == 'J' &&
-                bytes[3] == 'O' && bytes[4] == 1;
+                bytes[3] == 'O' && (bytes[4] == 1 || bytes[4] == 2);
     }
 
     private synchronized byte[] clearPendingSave() {

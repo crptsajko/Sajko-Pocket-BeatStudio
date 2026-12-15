@@ -1,12 +1,13 @@
 import { PAD_COUNT } from './banks.js';
 import { kits } from './kits.js';
-import { BARS, LANES } from './song.js';
+import { BARS, LANES, PATTERN_BARS } from './song.js';
 import { PAD_PLAY_MODES } from './live-pads.js';
 import { MAX_STRAIGHT_STEPS, MAX_TRIPLET_STEPS } from './rhythm.js';
+import { SATURATION_SHAPES } from './mix.js';
 
 export const MAX_PROJECT_FILE = 64 * 1024 * 1024;
 const MAX_HEADER = 2 * 1024 * 1024;
-const MAGIC = [83, 65, 74, 79, 1, 0, 0, 0];
+const MAGIC = [83, 65, 74, 79];
 const littleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 const object = (value) => value && typeof value === 'object' && !Array.isArray(value);
 const between = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
@@ -26,14 +27,15 @@ const fxNumbers = {
 function validFx(fx) {
   return object(fx) && optional(fx.compressor, (name) => scopes.has(name)) &&
     optional(fx.reverb, (name) => ['room', 'hall', 'plate'].includes(name)) &&
-    optional(fx.satShape, (name) => ['soft', 'hard', 'tape'].includes(name)) &&
+    optional(fx.satShape, (name) => SATURATION_SHAPES.includes(name)) &&
     optional(fx.comp, (comp) => object(comp) && Object.entries(compressors).every(([key, [min, max]]) => optional(comp[key], (n) => between(n, min, max)))) &&
     Object.entries(fxNumbers).every(([key, [min, max]]) => optional(fx[key], (n) => between(n, min, max)));
 }
 
 function note(value) {
   return object(value) && integer(value.pad, 0, PAD_COUNT - 1) && integer(value.key, 0, 127) &&
-    between(value.velocity, 1, 100) && (value.ticks === undefined ? integer(value.length, 1, 64) : integer(value.ticks, 1, 64));
+    between(value.velocity, 1, 100) && optional(value.oneShot, bool) &&
+    (value.ticks === undefined ? integer(value.length, 1, 64) : integer(value.ticks, 1, 64));
 }
 
 function pad(value) {
@@ -48,15 +50,22 @@ function pad(value) {
 const isSlot = (key) => /^(0|[1-9]\d?)$/.test(key) && Number(key) < PAD_COUNT;
 
 function validProject(data) {
+  const noteRow = (row, steps) => sized(row, steps, (step) => Array.isArray(step) && step.length <= PAD_COUNT * 128 && step.every(note));
   const validNotes = (rows, steps) => sized(rows, 4, (row) => sized(row, steps,
     (step) => Array.isArray(step) && step.length <= PAD_COUNT * 128 && step.every(note)));
   const hits = (rows) => sized(rows, 4, (row) => sized(row, PAD_COUNT, (mask) => integer(mask, 0, 1048575)));
+  const bar = (value) => object(value) &&
+    ['patterns', 'tripletPatterns'].every((field) => sized(value[field], PAD_COUNT, (mask) => integer(mask, 0, 1048575))) &&
+    noteRow(value.notes, MAX_STRAIGHT_STEPS) && noteRow(value.tripletNotes, MAX_TRIPLET_STEPS);
   return object(data) && !Object.hasOwn(data, 'samples') && text(data.name, 120) && between(data.bpm, 40, 240) &&
     between(data.swing, 0, 75) && between(data.master, 0, 100) && bool(data.metronome) &&
     integer(data.active, 0, 3) && integer(data.bank, 0, 3) && sized(data.kits, 4, (kit) => bankKits.has(kit)) &&
     sized(data.settings, PAD_COUNT, pad) && hits(data.patterns) && hits(data.tripletPatterns) &&
     validNotes(data.notes, MAX_STRAIGHT_STEPS) && validNotes(data.tripletNotes, MAX_TRIPLET_STEPS) &&
-    sized(data.song, LANES.length, (lane) => sized(lane, BARS, (pattern) => integer(pattern, -1, 3))) &&
+    sized(data.song, LANES.length, (lane) => Array.isArray(lane) && (lane.length === 8 || lane.length === BARS) &&
+      lane.every((pattern) => integer(pattern, -1, 3))) &&
+    optional(data.patternLengths, (lengths) => sized(lengths, 4, (length) => [1, 2, 4].includes(length))) &&
+    optional(data.extraBars, (bars) => sized(bars, 4, (items) => sized(items, PATTERN_BARS - 1, bar))) &&
     optional(data.meter, (value) => ['2/4', '3/4', '4/4', '5/4', '6/8', '7/8'].includes(value)) &&
     optional(data.grid, (value) => ['straight', 'triplet'].includes(value)) &&
     optional(data.countIn, (n) => integer(n, 0, 2)) && optional(data.clickVolume, (n) => between(n, 0, 100)) &&
@@ -103,7 +112,7 @@ export function writeProjectFile(project) {
     throw new Error('This project is too large for a portable file (64 MB limit).');
   }
   const prefix = new Uint8Array(12 + padded);
-  prefix.set(MAGIC);
+  prefix.set([...MAGIC, project.patternLengths || project.extraBars || project.song?.some((lane) => lane.length > 8) ? 2 : 1, 0, 0, 0]);
   new DataView(prefix.buffer).setUint32(8, header.length, true);
   prefix.set(header, 12);
   return new Blob([prefix, ...parts], { type: 'application/octet-stream' });
@@ -112,7 +121,8 @@ export function writeProjectFile(project) {
 export function readProjectFile(buffer) {
   if (buffer.byteLength < 12 || buffer.byteLength > MAX_PROJECT_FILE) throw bad();
   const view = new DataView(buffer);
-  if (!MAGIC.every((value, index) => view.getUint8(index) === value)) throw bad();
+  if (!MAGIC.every((value, index) => view.getUint8(index) === value) ||
+      ![1, 2].includes(view.getUint8(4)) || [5, 6, 7].some((index) => view.getUint8(index) !== 0)) throw bad();
   const length = view.getUint32(8, true);
   let offset = 12 + Math.ceil(length / 4) * 4;
   if (length > MAX_HEADER || offset > buffer.byteLength) throw bad();

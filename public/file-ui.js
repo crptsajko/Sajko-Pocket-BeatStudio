@@ -1,6 +1,6 @@
 import { encodeWav, renderAudio } from './audio.js?v=0.11.0';
 import { encodeMp3 } from './encode-mp-three.js';
-import { MAX_PROJECT_FILE, readProjectFile, writeProjectFile } from './project-file.js?v=0.11.0';
+import { MAX_PROJECT_FILE, readProjectFile, writeProjectFile } from './project-file.js?v=0.12.0';
 import { newProjectId, projectAddress } from './project-menu.js?v=0.11.0';
 import { writeProject } from './storage.js?v=0.11.0';
 
@@ -232,7 +232,7 @@ export function connectProjectFiles({ project, getSample, isSong, mixHasAudio, o
     try {
       const blob = writeProjectFile(project);
       saveTarget.set(blob, baseName(project.name) + '.sajo', 'project');
-      message.textContent = 'Includes the beat, settings and imported samples.';
+      message.textContent = 'Includes the beat, settings and imported samples. Saved files require this version of SAJO or newer.';
     } catch (error) {
       message.textContent = error.message || 'Could not prepare the project file.';
     }

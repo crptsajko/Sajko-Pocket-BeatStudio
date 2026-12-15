@@ -2,8 +2,14 @@
 
 # SAJO Pocket Studio
 
-A browser beat maker with 16 playable pads, a sample editor, and four one-bar patterns.
+<!-- coderabbit-ai-generated:v1 -->
 
+<!-- coderabbit-ai-generated-section:v1:f45be59c3b8cf46bc770377a99cc258759bc16cccffcf8c5d77c270f3b5ab866 -->
+
+A browser beat maker with 16 playable pads, sample editing, and four patterns of up to four bars.
+
+
+<!-- /coderabbit-ai-generated:v1 -->
 <!-- coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated-section:v1:38f0e30be8c04356ffbfe2783568fb4e23a2bcca199f23a772c1787a06034af1 -->
@@ -29,7 +35,17 @@ For the web development server, run `npm start` and open [http://localhost:3000]
 
 <!-- /coderabbit-ai-generated:v1 -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:f0dfa89a1343e85857bb1ee9230bc4c1fa51966acfcdf8e28dea3de7125e13a7 -->
+
 ## Make a beat
+
+- On **Pads**, switch the active pattern with A–D beside the step lights. In **Sequence → Copy pattern**, choose a destination to make an independent variation with the same steps and Piano Roll notes across all banks. Copying over a pattern also changes what its Song clips play.
+- Turn on **Note Repeat**, choose 1/4, 1/8, 1/8T (eighth-note triplet), or 1/16, and hold a pad or its key. With playback running, hits follow the transport, including swing and count-in. With playback stopped, the first pad starts a free clock at the project tempo. Repeat plays one-shots; turn it off to return to the pad’s live mode.
+- Arm **Record** to write the repeated hits into the active pattern. If a repeat rate places hits between visible steps, they still play and export; switch between straight and triplet grids to edit them.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 - Start with Pattern A, or select B–D for an empty pattern. Toggle cells to add hits, or arm Record and play the pads. Record snaps hits to the nearest step.
 <!-- coderabbit-ai-generated:v1 -->
@@ -91,7 +107,15 @@ In **Sample**, use **− / +** for up to 64× waveform zoom, **Fit trim** to fra
 
 **Crop to trim** keeps just the selected audio. **Normalize** and the fade tools work inside the selected range. **Undo edit** restores the most recent applied sample edit in the current studio session.
 
-Select **Chop** to add cuts on the waveform, enter a time in seconds, or use **Auto Chop** to place markers around attacks. Drag a marker to move it or tap to remove it. The numbered buttons preview each slice. **Send to pads** preserves the source pad and asks before replacing the sounds on other pads. Sequencer steps remain intact.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:d88f6b016af8e1624cacf166c80c4d7895318a58c10530d0fcb8010100a048fa -->
+
+**Pads** shows the selected sample’s full waveform above the pad bank. Pads show individual waveforms and a playhead during playback. The timeline, trim, and Chop tools are shared with **Sample**.
+
+In **Chop**, use **Mark** to add, move or remove markers, **Listen** to preview from a numbered marker, or **To pad** to drag a slice onto another pad. You can also tap a marker, then tap a destination pad. **Auto Chop** finds attacks or places 1/4, 1/8, 1/16 or 1/32 cuts from trim IN at the project tempo. **Send to pads** assigns up to 15 slices; larger chops can be assigned individually. Both assignment methods preserve the source, ask before replacing pad sounds, and leave sequencer steps intact.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 
@@ -105,7 +129,15 @@ If the sample has a regular pulse, the sample editor shows an estimated BPM. Tap
 
 The APK requires Android 9 or newer and an up-to-date Android System WebView. Install it from Downloads. Android may ask for permission to install apps from the file manager or browser used to open it.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:0fdc83408fc0a62032e41356cea0910f0f4ceb0fb8a1e02db5630928252af8e2 -->
+
 ### Arrangement and library
+
+- For sharper harmonics, open **Effects → Saturation**, select **Wavefold**, and raise the amount. Use Mix to blend it with the original sound. Wavefold works on a pad or Master and is included in audio export. Opening a `.sajo` project that uses Wavefold requires a build with this shape.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated:v1 -->
 
@@ -121,7 +153,24 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:18d3c749cfdc925ed996f2b02eb2b5eb1fc118ba887ef1f13d500005613baf6c -->
 
-- **Steps** shows the current bank. **Piano Roll** uses the selected pad as its instrument. **Song** arranges patterns A–D across four tracks per bank and eight bars. Playback and WAV export include the other banks even while editing the visible bank.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:115aa86abd32d7d8f57dd1208df0ff51ead8c41189a2212e3754e21d73c3fe6f -->
+
+- **Steps** shows the current bank. Choose a pattern length of 1, 2, or 4 bars and use **Bar 1–4** to edit each bar in Steps or Piano Roll. Shortening a pattern hides later bars without erasing them; extending it restores them. Playback, recording, Note Repeat, copy, resampling, and export use the full pattern.
+- **Song** has 32 bars and four tracks per bank. Select A–D and tap an empty bar to place the full pattern. Choose **Move** and tap a block and destination; **Erase** removes a single bar. Adjacent bars using the same pattern play through its bars in order. Swipe sideways to reach later bars. Song playback and export include every bank.
+- **16 Levels** on Pads plays the selected pad across all 16 pads. Choose **Velocity** for 10–100% or **Pitch** for −8 to +7 semitones; arm Record to capture these one-shot variations in Piano Roll. Choose the source using the green pad display. Note Repeat and 16 Levels are separate performance modes.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:26fd4309882b379ea20c2ca9c5788db80258ea9d06646ce2d409017044b2e8fd -->
+
+- Projects saved by this version use the newer .sajo format. SAJO opens older projects; earlier releases cannot open the new format.
+
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+<!-- /coderabbit-ai-generated:v1 -->
+
 - Tap the time signature beside the metronome to choose **2/4, 3/4, 4/4, 5/4, 6/8** or **7/8**, straight sixteenths or a triplet grid, the click level, and a one- or two-bar count-in. Changing the grid keeps events at their original times. Shorter bars hide later events; lengthen the bar to restore them. Playback and WAV export use the selected meter.
 
 <!-- /coderabbit-ai-generated:v1 -->
@@ -130,7 +179,13 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:2a66d6e4159acdf9ba9ec494b6ac8b161ea0cdbfeff0b654619a17e847ed5da0 -->
 
-- **Mixer** provides vertical faders, pan, mute/solo, individual FX shortcuts, and a Master output meter. **Mix / Master** provides the same levels and routing in a table with pitch controls.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:50ed1df9f29b8b12b38518315fe3c1b0030fc4615dc31deaa9ece8d7bbf3f726 -->
+
+- **Mixer** provides vertical faders, pan, pitch, mute/solo and individual FX shortcuts. The Master strip has a fader, a numeric level control, and a peak meter with a dBFS readout.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - **Effects** edits the selected pad or Master. Drag the compressor graph's threshold and ratio points or use numeric controls for threshold, ratio, knee, attack, release and makeup gain. Saturation, delay and reverb have their own graphs and parameter controls. WAV export uses the same effects.
 - Click the green pad display in any tab to pick a pad from any bank. In **Sample**, spread or pinch two fingers over the waveform to zoom around their midpoint, including in Chop mode.
 

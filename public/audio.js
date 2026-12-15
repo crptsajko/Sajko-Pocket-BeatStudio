@@ -1,7 +1,7 @@
 import { rhythmFor, tickTime } from './rhythm.js';
 import { createMixGraph } from './mix.js';
 import { PAD_COUNT, defaultPadSettings } from './banks.js';
-import { eachEvent, noteSettings, songBars } from './song.js';
+import { eachEvent, noteSettings, songBars, patternLength } from './song.js';
 
 export const STEPS = 16;
 export const PATTERNS = ['A', 'B', 'C', 'D'];
@@ -139,6 +139,13 @@ function startVoice(context, destination, sample, settings, at) {
   let stopsAt = end;
   return {
     source: voice,
+    progress(now) {
+      if (now < at || now >= stopsAt) return null;
+      const elapsed = (now - at) * speed / cycle;
+      const position = looping ? elapsed % 1 : Math.min(1, elapsed);
+      return settings.reverse ? settings.end - position * (settings.end - settings.start) :
+        settings.start + position * (settings.end - settings.start);
+    },
     get end() { return stopsAt; },
     cut(when) {
       if (when >= stopsAt) return;
@@ -215,20 +222,20 @@ export function click(context, destination, at, downbeat, volume = 80) {
 }
 
 export async function renderAudio(project, samples, { song = false, preMaster = false, rate = 44100 } = {}) {
-  const bars = song ? songBars(project) : 1;
+  const bars = song ? songBars(project) : patternLength(project, project.active);
   const rhythm = rhythmFor(project);
   const barSeconds = tickTime(rhythm.ticks, project.bpm);
   const frames = Math.round(barSeconds * bars * rate);
   const context = new OfflineAudioContext(2, frames * (song ? 1 : 2), rate);
   const graph = createMixGraph(context, context.destination, project, preMaster);
   const player = createPadPlayer(context, graph);
-  for (let bar = 0; bar < (song ? bars : 2); bar++) {
+  for (let bar = 0; bar < (song ? bars : bars * 2); bar++) {
     for (const { tick } of rhythm.events) {
       const time = bar * barSeconds + tickTime(tick, project.bpm, project.swing);
       eachEvent(project, song ? bar : -1, 0, (pad, note) => {
         const sample = typeof samples === 'function' ? samples(pad) : samples[pad];
         player.play(pad, sample, project.settings[pad], note, project.bpm, time);
-      }, tick);
+      }, tick, bar % bars);
     }
   }
   const rendered = await context.startRendering();

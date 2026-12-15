@@ -56,3 +56,14 @@ test('saturation preserves zero with biased shapes and fully dry bypasses the tr
   assert.ok(Math.abs(saturationCurve(.4, drive) + saturationCurve(-.4, drive)) > .1);
   assert.equal(saturationCurve(.25, { ...drive, satMix: 0 }), .25);
 });
+
+test('Wavefold turns down peaks after the first corner, keeps silence and stays within full scale', () => {
+  const fx = { ...DEFAULT_FX, satShape: 'fold', saturation: 100 };
+  assert.equal(saturationCurve(1 / 6.5, fx), 1);
+  assert.equal(saturationCurve(2 / 6.5, fx), 0);
+  assert.equal(saturationCurve(-1 / 6.5, fx), -1);
+  const biased = { ...fx, satBias: 20 };
+  assert.equal(saturationCurve(0, biased), 0);
+  for (let i = -16; i <= 16; i++) assert.ok(Math.abs(saturationCurve(i / 16, biased)) <= 1);
+  assert.equal(saturationCurve(.25, { ...fx, satMix: 0 }), .25);
+});

@@ -7,8 +7,8 @@
   <meta name="description" content="SAJO Pocket Studio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJO — Pocket Studio</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.11.0">
-  <script type="module" src="studio.js?v=0.11.0"></script>
+  <link rel="stylesheet" href="studio.css?v=0.12.1">
+  <script type="module" src="studio.js?v=0.12.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -63,7 +63,6 @@
         <button type="button" data-page="pads" aria-pressed="true" aria-controls="pads-page"><span data-icon="grid"></span> Pads</button>
         <button type="button" data-page="sample" aria-pressed="false" aria-controls="editor"><span data-icon="wave"></span> Sample</button>
         <button type="button" data-page="sequence" aria-pressed="false" aria-controls="sequence-page"><span data-icon="steps"></span> Sequence</button>
-        <button type="button" data-page="mix" aria-pressed="false" aria-controls="mix-page"><span data-icon="volume"></span> Mix / Master</button>
         <button type="button" data-page="mixer" aria-pressed="false" aria-controls="faders-page"><span data-icon="volume"></span> Mixer</button>
         <button type="button" data-page="effects" aria-pressed="false" aria-controls="effects-page"><span data-icon="wave"></span> Effects</button>
       </nav>
@@ -104,6 +103,31 @@
 
     <div class="studio-grid">
       <section class="panel pads-panel" id="pads-page" aria-label="Performance pads">
+        <div class="performance-deck">
+          <div class="performance-pattern" role="group" aria-label="Active pattern">
+            <span class="deck-label">Pattern</span>
+            <div class="patterns" id="pad-patterns"></div>
+            <div id="pad-playhead" class="pad-playhead" aria-hidden="true"></div>
+          </div>
+          <div class="repeat-controls" role="group" aria-label="Note Repeat controls">
+            <button type="button" class="secondary" id="note-repeat" aria-pressed="false" aria-describedby="repeat-hint">Note Repeat</button>
+            <label for="repeat-rate" class="deck-label">Rate</label>
+            <select id="repeat-rate">
+              <option value="1/4">1/4</option>
+              <option value="1/8">1/8</option>
+              <option value="1/8T">1/8T</option>
+              <option value="1/16" selected>1/16</option>
+            </select>
+            <label for="levels-mode" class="deck-label">16 Levels</label>
+            <select id="levels-mode" aria-label="16 Levels">
+              <option value="off">Off</option>
+              <option value="velocity">Velocity</option>
+              <option value="pitch">Pitch</option>
+            </select>
+          </div>
+        </div>
+        <p id="repeat-hint" class="repeat-hint" hidden>Hold a pad or its key to repeat. Arm Record to capture the hits.</p>
+        <div id="pads-wave-slot"></div>
         <div class="pads" id="pads" aria-label="Sample pads"></div>
         <div class="pad-performance">
           <label class="pad-tune" for="pad-pitch"><strong>Pitch</strong><span id="tune-pad"></span><input id="pad-pitch" type="range" min="-24" max="24" step="1" value="0"><output id="pad-pitch-value" for="pad-pitch">0 st</output></label>
@@ -126,6 +150,7 @@
           </div>
           <input id="file" type="file" accept="audio/*,.wav,.mp3,.aif,.aiff,.ogg,.flac,.m4a" hidden>
         </header>
+        <div id="sample-wave-slot"><div id="sample-timeline">
         <div class="sample-identity">
           <span class="sample-pad" id="sample-pad">PAD 01</span>
           <h3 id="sample-name">Kick</h3>
@@ -144,11 +169,31 @@
         <div class="waveform" id="waveform">
           <canvas id="wave" aria-label="Waveform of the selected sample"></canvas>
           <div class="wave-label"><span data-icon="wave"></span> <span id="wave-duration">0.45 s</span></div>
+          <span id="wave-play-position" class="wave-cursor" aria-hidden="true" hidden></span>
           <div class="chop-markers" id="chop-markers" hidden></div>
           <button type="button" class="trim-handle trim-start" id="trim-start" role="slider" aria-label="Sample start" title="Drag to trim sample start"></button>
           <button type="button" class="trim-handle trim-end" id="trim-end" role="slider" aria-label="Sample end" title="Drag to trim sample end"></button>
         </div>
         <div class="wave-times"><label>IN <input id="start-time" type="number" inputmode="decimal" min="0" max="0" step=".001" aria-label="Trim start in seconds"> s</label><output id="wave-window" aria-label="Visible waveform range"></output><label>OUT <input id="end-time" type="number" inputmode="decimal" min="0" max="0" step=".001" aria-label="Trim end in seconds"> s</label></div>
+        <div class="panel-foot editor-foot"><span class="trim-tip"><span data-icon="pointer"></span> Drag the handles to trim.</span><button type="button" id="chop-toggle" class="secondary" aria-expanded="false" aria-controls="chop-tools"><span data-icon="chop"></span> Chop</button></div>
+        <div id="chop-tools" class="chop-tools" hidden>
+          <div class="chop-actions" role="group" aria-label="Marker tool">
+            <button type="button" class="secondary" data-chop-mode="cut" aria-pressed="true"><span data-icon="chop"></span> Mark</button>
+            <button type="button" class="secondary" data-chop-mode="listen" aria-pressed="false"><span data-icon="play"></span> Listen</button>
+            <button type="button" class="secondary" data-chop-mode="assign" aria-pressed="false"><span data-icon="grid"></span> To pad</button>
+          </div>
+          <p id="chop-hint"></p>
+          <div class="chop-actions">
+            <select id="chop-division" aria-label="Auto Chop division"><option value="attacks">Attacks</option><option value="4">1/4</option><option value="8">1/8</option><option value="16">1/16</option><option value="32">1/32</option></select>
+            <button type="button" id="chop-auto" class="secondary">Auto Chop</button>
+            <button type="button" id="chop-reset" class="secondary">Reset</button>
+            <button type="button" id="chop-assign" class="export">Send to pads</button>
+          </div>
+          <form id="chop-add" class="chop-add"><label for="chop-time">Cut at (seconds)</label><input type="number" id="chop-time" min="0" step="any" inputmode="decimal" required><button type="submit" class="secondary">Add cut</button></form>
+          <div id="chop-pieces" class="chop-pieces" aria-label="Preview slices"></div>
+          <p id="chop-status" class="chop-status" role="status"></p>
+        </div>
+        </div></div>
         <div class="wave-edits" aria-label="Sample edits">
           <button type="button" class="secondary" id="edit-crop">Crop to trim</button>
           <button type="button" class="secondary" id="edit-normalize">Normalize</button>
@@ -164,18 +209,6 @@
           <label>RePitch fit <select id="sample-fit"><option value="0">Off</option><option value="1">1 beat</option><option value="2">2 beats</option><option value="4">1 bar</option><option value="8">2 bars</option></select></label>
           <label>Choke group <select id="sample-choke"><option value="">Off</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
         </div>
-        <div class="panel-foot editor-foot"><span class="trim-tip"><span data-icon="pointer"></span> Drag the handles to trim.</span><button type="button" id="chop-toggle" class="secondary" aria-expanded="false" aria-controls="chop-tools"><span data-icon="chop"></span> Chop</button></div>
-        <div id="chop-tools" class="chop-tools" hidden>
-          <p>Tap the waveform to add a cut. Drag a marker to move it or tap it to remove it.</p>
-          <div class="chop-actions">
-            <button type="button" id="chop-auto" class="secondary">Auto Chop</button>
-            <button type="button" id="chop-reset" class="secondary">Reset</button>
-            <button type="button" id="chop-assign" class="export">Send to pads</button>
-          </div>
-          <form id="chop-add" class="chop-add"><label for="chop-time">Cut at (seconds)</label><input type="number" id="chop-time" min="0" step="any" inputmode="decimal" required><button type="submit" class="secondary">Add cut</button></form>
-          <div id="chop-pieces" class="chop-pieces" aria-label="Preview slices"></div>
-          <p id="chop-status" class="chop-status" role="status"></p>
-        </div>
       </section>
     </div>
 
@@ -184,6 +217,7 @@
         <div class="panel-title"><span class="section-icon" data-icon="steps"></span><div><h2 id="sequence-title">Sequencer</h2><p id="sequence-caption">16 steps · 1 bar</p></div></div>
         <div class="sequence-actions">
           <div class="patterns" id="patterns" aria-label="Active pattern"></div>
+          <button type="button" id="copy-pattern" class="secondary" aria-haspopup="dialog">Copy pattern</button>
           <button type="button" id="clear" class="secondary"><span data-icon="trash"></span> Clear</button>
         </div>
       </header>
@@ -191,6 +225,11 @@
         <button type="button" class="secondary" data-mode="steps" aria-pressed="true">Steps</button>
         <button type="button" class="secondary" data-mode="piano" aria-pressed="false">Piano Roll</button>
         <button type="button" class="secondary" data-mode="song" aria-pressed="false">Song</button>
+      </div>
+      <div id="pattern-bar-controls" class="pattern-bar-controls">
+        <label>Pattern length <select id="pattern-length" aria-label="Pattern length"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option></select></label>
+        <div id="pattern-bars" role="group" aria-label="Pattern bar to edit"></div>
+        <span>Shortened bars are kept.</span>
       </div>
       <div id="steps-view">
       <div class="step-scroll" id="step-scroll" tabindex="0" role="region" aria-label="Sequencer grid"><div class="step-grid" id="step-grid"></div></div>
@@ -208,14 +247,10 @@
         <p class="panel-foot">Set length and velocity, then tap a note to add or edit it. Turn on Erase to remove notes.</p>
       </div>
       <div id="song-view" hidden>
+        <div class="song-palette" id="song-palette" role="group" aria-label="Choose pattern to place"></div>
         <div class="step-scroll" tabindex="0" role="region" aria-label="Song timeline"><div id="song-grid"></div></div>
-        <p class="panel-foot">Choose a pattern (A–D) for each track and bar. Play and Export WAV use the song while this view is open.</p>
+        <p class="panel-foot">Choose a pattern, then tap an empty bar. Move uses two taps; Erase removes one bar. Swipe sideways for more bars. Play and Export use Song while this view is open.</p>
       </div>
-    </section>
-    <section class="panel mixer-page" id="mix-page" aria-labelledby="mix-title" hidden>
-      <header class="panel-heading"><div class="panel-title"><span class="section-icon" data-icon="volume"></span><div><h2 id="mix-title">Mix / Master</h2><p>Levels, pan, pitch, mute and solo</p></div></div><button class="secondary" id="mix-master-effects" type="button">Master FX</button></header>
-      <div class="master-strip"><label for="mix-meter">Master output</label><meter id="mix-meter" min="0" max="1" low=".65" high=".9" optimum="0" value="0"></meter><output id="mix-peak">−∞ dBFS</output><input type="number" min="0" max="100" value="80" id="mix-master" aria-label="Master volume in mixer"></div>
-      <div class="step-scroll" role="region" tabindex="0" aria-label="Mixer channels"><table id="mix-channels"><thead><tr><th scope="col">Pad</th><th scope="col">Level</th><th scope="col">Pan</th><th scope="col">Pitch (st)</th><th scope="col">Mute</th><th scope="col">Solo</th><th scope="col">Effects</th></tr></thead><tbody id="mix-body"></tbody></table></div>
     </section>
     <section class="panel mixer-page" id="faders-page" aria-labelledby="faders-title" hidden>
       <header class="panel-heading"><div class="panel-title"><span class="section-icon" data-icon="volume"></span><div><h2 id="faders-title">Mixer</h2><p id="fader-bank"></p></div></div><button class="secondary" id="fader-master-effects" type="button">Master FX</button></header>
@@ -226,7 +261,7 @@
       <div class="fx-target"><button type="button" id="fx-pad" class="secondary" aria-pressed="true">Selected pad</button><button type="button" class="secondary" id="fx-master" aria-pressed="false">Master</button><output id="fx-target-name"></output></div>
       <div class="fx-grid">
         <article class="fx-card"><h3>Compressor</h3><canvas id="curve-compressor" class="fx-curve" role="img" aria-label="Input → output in dB · drag the threshold or ratio point"></canvas><p class="fx-hint">Input → output in dB · drag the threshold or ratio point</p><div class="fx-controls"><label>Preset <select id="fx-compressor"></select></label><label>Threshold <input id="fx-threshold" type="number" inputmode="decimal" min="-60" max="0" step="0.5"><span>dB</span></label><label>Ratio <input id="fx-ratio" type="number" inputmode="decimal" min="1" max="20" step="0.1"><span>:1</span></label><label>Knee <input id="fx-knee" type="number" inputmode="decimal" min="0" max="40" step="1"><span>dB</span></label><label>Attack <input id="fx-attack" type="number" inputmode="decimal" min="0" max="250" step="1"><span>ms</span></label><label>Release <input id="fx-release" type="number" inputmode="decimal" min="1" max="1000" step="1"><span>ms</span></label><label>Makeup <input id="fx-makeup" type="number" inputmode="decimal" min="-12" max="18" step="0.5"><span>dB</span></label></div></article>
-        <article class="fx-card"><h3>Saturation</h3><canvas id="curve-saturation" class="fx-curve" role="img" aria-label="Input → output · drag to set drive and bias"></canvas><p class="fx-hint">Input → output · drag to set drive and bias</p><div class="fx-controls"><label>Shape <select id="fx-satShape"><option value="soft">Soft</option><option value="hard">Hard</option><option value="tape">Tape</option></select></label><label>Drive <input id="fx-saturation" type="number" inputmode="decimal" min="0" max="100" step="1"><span>%</span></label><label>Bias <input id="fx-satBias" type="number" inputmode="decimal" min="-50" max="50" step="1"><span>%</span></label><label>Mix <input id="fx-satMix" type="number" inputmode="decimal" min="0" max="100" step="1"><span>%</span></label></div></article>
+        <article class="fx-card"><h3>Saturation</h3><canvas id="curve-saturation" class="fx-curve" role="img" aria-label="Input → output · drag to set drive and bias"></canvas><p class="fx-hint">Input → output · drag to set drive and bias</p><div class="fx-controls"><label>Shape <select id="fx-satShape"><option value="soft">Soft</option><option value="hard">Hard</option><option value="tape">Tape</option><option value="fold">Wavefold</option></select></label><label>Drive <input id="fx-saturation" type="number" inputmode="decimal" min="0" max="100" step="1"><span>%</span></label><label>Bias <input id="fx-satBias" type="number" inputmode="decimal" min="-50" max="50" step="1"><span>%</span></label><label>Mix <input id="fx-satMix" type="number" inputmode="decimal" min="0" max="100" step="1"><span>%</span></label></div></article>
         <article class="fx-card"><h3>Delay</h3><canvas id="curve-delay" class="fx-curve" role="img" aria-label="Echo time → level · drag to set time and feedback"></canvas><p class="fx-hint">Echo time → level · drag to set time and feedback</p><div class="fx-controls"><label>Mix <input id="fx-delayMix" type="number" inputmode="decimal" min="0" max="100" step="1"><span>%</span></label><label>Time <input id="fx-delayTime" type="number" inputmode="decimal" min="40" max="900" step="1"><span>ms</span></label><label>Feedback <input id="fx-delayFeedback" type="number" inputmode="decimal" min="0" max="72" step="1"><span>%</span></label><label>Low-pass <input id="fx-delayTone" type="number" inputmode="decimal" min="500" max="16000" step="100"><span>Hz</span></label></div></article>
         <article class="fx-card"><h3>Reverb</h3><canvas id="curve-reverb" class="fx-curve" role="img" aria-label="Time → tail level · drag to set tail and mix"></canvas><p class="fx-hint">Time → tail level · drag to set tail and mix</p><div class="fx-controls"><label>Space <select id="fx-reverb"></select></label><label>Mix <input id="fx-reverbMix" type="number" inputmode="decimal" min="0" max="100" step="1"><span>%</span></label><label>Tail <input id="fx-reverbTail" type="number" inputmode="decimal" min="100" max="3000" step="10"><span>ms</span></label><label>Pre-delay <input id="fx-reverbPre" type="number" inputmode="decimal" min="0" max="150" step="1"><span>ms</span></label></div></article>
       </div>
@@ -369,6 +404,15 @@
     <p class="key-line"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> <kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><kbd>F</kbd> <kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd><kbd>V</kbd></p>
     <p><kbd>Space</kbd> starts or pauses the sequencer.</p>
     <p>Select a pad and choose <strong>Import</strong> to load a file from your device, paste a link, or search for a sample. Drag the waveform handles to trim it. Arm record to write your pad hits into the current pattern.</p>
+    <p>Turn on <strong>Note Repeat</strong>, choose a rate and hold a pad or its key. Record captures the roll as individual hits.</p>
+  </dialog>
+  <dialog id="copy-pattern-dialog" aria-labelledby="copy-pattern-title" aria-describedby="copy-pattern-description">
+    <div class="dialog-heading"><h2 id="copy-pattern-title">Copy pattern <span id="copy-pattern-source"></span></h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close" data-icon="close"></button></form></div>
+    <form method="dialog">
+      <label>Copy to <select id="copy-pattern-target"></select></label>
+      <p id="copy-pattern-description"></p>
+      <div class="dialog-actions"><button type="submit" class="secondary">Cancel</button><button type="submit" value="copy" class="export" id="confirm-copy-pattern">Copy pattern</button></div>
+    </form>
   </dialog>
   <dialog id="clear-dialog">
     <div class="dialog-heading"><h2>Clear pattern <span id="clear-pattern"></span>?</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close" data-icon="close"></button></form></div>

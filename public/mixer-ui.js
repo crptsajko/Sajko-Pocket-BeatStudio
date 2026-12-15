@@ -24,64 +24,6 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
     input.addEventListener('change', () => update(true));
   }
 
-  numeric($('mix-master'), () => project.master, (value) => {
-    project.master = value;
-    transport.setMaster();
-    onchange('master');
-  });
-
-  function renderMix() {
-    $('mix-master').value = project.master;
-    const fragment = document.createDocumentFragment();
-    for (const pad of padSlots(getBank())) {
-      const row = document.createElement('tr');
-      const name = document.createElement('th');
-      name.scope = 'row';
-      name.textContent = padLabel(pad) + ' · ' + getName(pad);
-      const settings = project.settings[pad];
-      row.append(name);
-      for (const [key, label, min, max] of [['volume', 'level', 0, 100], ['pan', 'pan', -100, 100], ['pitch', 'pitch', -24, 24]]) {
-        const cell = document.createElement('td');
-        const input = document.createElement('input');
-        input.type = 'number';
-        input.inputMode = 'numeric';
-        input.min = min;
-        input.max = max;
-        input.value = settings[key];
-        input.setAttribute('aria-label', padLabel(pad) + ' ' + label);
-        numeric(input, () => settings[key], (value) => {
-          settings[key] = value;
-          if (key !== 'pitch') transport.updateMix(pad);
-          onchange(pad);
-        });
-        cell.append(input);
-        row.append(cell);
-      }
-      for (const [key, title] of [['mute', 'Mute'], ['solo', 'Solo'], ['fx', 'FX']]) {
-        const cell = document.createElement('td');
-        const control = document.createElement('button');
-        control.type = 'button';
-        control.className = 'secondary';
-        control.textContent = title;
-        control.setAttribute('aria-label', padLabel(pad) + ' ' + title);
-        if (key === 'fx') control.addEventListener('click', () => openEffects(pad));
-        else {
-          control.setAttribute('aria-pressed', Boolean(settings[key]));
-          control.addEventListener('click', () => {
-            settings[key] = !settings[key];
-            control.setAttribute('aria-pressed', settings[key]);
-            transport.updateMix('routing');
-            onchange(pad);
-          });
-        }
-        cell.append(control);
-        row.append(cell);
-      }
-      fragment.append(row);
-    }
-    $('mix-body').replaceChildren(fragment);
-  }
-
   let visiblePage;
   function renderFaders() {
     $('fader-bank').textContent = 'Bank ' + BANKS[getBank()] + ' · 16 pad channels';
@@ -141,30 +83,50 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
     const level = document.createElement('output');
     level.className = 'fader-level';
     const format = (gain) => +gain > 0 ? (20 * Math.log10(gain / 100)).toFixed(1) + ' dB' : '−∞ dB';
-    level.value = format(state[key]);
-    slider.setAttribute('aria-valuetext', level.value);
-    slider.addEventListener('input', () => {
-      state[key] = Number(slider.value);
+    const syncLevel = () => {
+      slider.value = state[key];
       level.value = format(state[key]);
       slider.setAttribute('aria-valuetext', level.value);
+    };
+    syncLevel();
+    const setLevel = (value) => {
+      state[key] = value;
+      syncLevel();
       if (main) transport.setMaster();
       else transport.updateMix(pad);
       onchange(pad);
+    };
+    slider.addEventListener('input', () => {
+      setLevel(Number(slider.value));
+      if (main) $('fader-master-level').value = project.master;
     });
     const bottom = document.createElement('div');
     bottom.className = 'fader-actions';
-    if (!main) {
-      const pan = document.createElement('input');
-      pan.type = 'number';
-      pan.inputMode = 'numeric';
-      pan.min = -100;
-      pan.max = 100;
-      pan.value = state.pan;
-      pan.setAttribute('aria-label', name + ' pan');
-      numeric(pan, () => state.pan, (value) => { state.pan = value; transport.updateMix(pad); onchange(pad); });
-      const panLabel = document.createElement('label');
-      panLabel.append('Pan ', pan);
-      bottom.append(panLabel);
+    function field(label, key, min, max, write) {
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.inputMode = min < 0 ? 'decimal' : 'numeric';
+      input.min = min;
+      input.max = max;
+      input.value = state[key];
+      input.setAttribute('aria-label', name + ' ' + label.toLowerCase());
+      numeric(input, () => state[key], write);
+      const wrapper = document.createElement('label');
+      wrapper.append(label + ' ', input);
+      bottom.append(wrapper);
+      return input;
+    }
+    if (main) {
+      field('Level', 'master', 0, 100, setLevel).id = 'fader-master-level';
+      const peak = document.createElement('output');
+      peak.id = 'fader-peak-value';
+      peak.setAttribute('aria-label', 'Master output in dBFS');
+      peak.setAttribute('aria-live', 'off');
+      peak.textContent = '−∞ dBFS';
+      bottom.append(peak);
+    } else {
+      field('Pan', 'pan', -100, 100, (value) => { state.pan = value; transport.updateMix(pad); onchange(pad); });
+      field('Pitch', 'pitch', -24, 24, (value) => { state.pitch = value; onchange(pad); });
       for (const [route, mark] of [['mute', 'M'], ['solo', 'S']]) {
         const toggle = document.createElement('button');
         toggle.className = 'secondary';
@@ -250,28 +212,24 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
   }
   $('fx-pad').addEventListener('click', () => setScope('pad'));
   $('fx-master').addEventListener('click', () => setScope('master'));
-  for (const id of ['mix-master-effects', 'fader-master-effects']) $(id).addEventListener('click', () => openEffects('master'));
+  $('fader-master-effects').addEventListener('click', () => openEffects('master'));
 
   function show(page) {
     visiblePage = page;
     clearInterval(interval);
-    const monitored = page === 'mix' || page === 'mixer';
-    transport.meter(monitored);
-    if (page === 'mix') renderMix();
-    if (page === 'mixer') renderFaders();
-    if (monitored) {
+    transport.meter(page === 'mixer');
+    if (page === 'mixer') {
+      renderFaders();
       interval = setInterval(() => {
         const peak = transport.peak();
-        const meter = $(page === 'mixer' ? 'fader-peak' : 'mix-meter');
-        meter.value = Math.min(peak, 1);
-        if (page === 'mix') $('mix-peak').textContent = peak > .0001 ? (20 * Math.log10(peak)).toFixed(1) + ' dBFS' : '−∞ dBFS';
+        $('fader-peak').value = Math.min(peak, 1);
+        $('fader-peak-value').textContent = peak > .0001 ? (20 * Math.log10(peak)).toFixed(1) + ' dBFS' : '−∞ dBFS';
       }, 80);
     }
     if (page === 'effects') renderEffects();
   }
 
-  return { show, setScope, renderMix, renderFaders, renderEffects, setMasterValue: (value) => {
-    $('mix-master').value = value;
+  return { show, setScope, renderFaders, renderEffects, setMasterValue: () => {
     if (visiblePage === 'mixer') buildStrip($('fader-master'), 'master');
   } };
 }

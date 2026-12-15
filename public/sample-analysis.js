@@ -3,6 +3,19 @@ import { clamp, duration } from './audio.js?v=0.11.0';
 const HOP = .01;
 export const MIN_SLICE_SECONDS = .008;
 export const MAX_CUTS = 14;
+export const MAX_GRID_CUTS = 31;
+
+export function gridCuts(start, end, bpm, division) {
+  if (![4, 8, 16, 32].includes(division) || !(bpm > 0)) return [];
+  const spacing = 240 / bpm / division;
+  const cuts = [];
+  for (let index = 1; index <= MAX_GRID_CUTS; index++) {
+    const at = start + index * spacing;
+    if (end - at < MIN_SLICE_SECONDS) break;
+    cuts.push(at);
+  }
+  return cuts;
+}
 
 export function analyzeSample(sample) {
   const channels = sample.channels;
@@ -97,7 +110,7 @@ export function sliceRegions(sample, trim, cuts) {
   const boundaries = [start];
   for (const cut of [...cuts].sort((a, b) => a - b)) {
     if (cut - boundaries[boundaries.length - 1] >= MIN_SLICE_SECONDS && end - cut >= MIN_SLICE_SECONDS) boundaries.push(cut);
-    if (boundaries.length > MAX_CUTS) break;
+    if (boundaries.length > MAX_GRID_CUTS) break;
   }
   boundaries.push(end);
   return boundaries.slice(1).map((endTime, i) => ({
