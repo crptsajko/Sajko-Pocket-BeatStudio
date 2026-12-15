@@ -3,6 +3,8 @@ import { bindScrub, scrubValue } from './scrub.js';
 import { COMPRESSORS, ROOMS, DEFAULT_FX, fxReader, editFx, compressorControls, reverbLength } from './mix.js';
 
 import { connectCurves } from './fx-curves.js';
+import { FX_PRESETS, EXTRA_FX, presetFor } from './fx-presets.js';
+import { makeExtraEffects, drawExtraEffects } from './extra-fx-ui.js';
 
 const numericFx = ['saturation', 'satBias', 'satMix', 'delayMix', 'delayTime', 'delayFeedback', 'delayTone', 'reverbMix', 'reverbTail', 'reverbPre'];
 const compKeys = ['threshold', 'ratio', 'knee', 'attack', 'release', 'makeup'];
@@ -223,10 +225,44 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
     write({ comp: { ...current, ...changes }, compressor: 'custom' });
   }
 
+  makeExtraEffects();
+  const extraFields = Object.values(EXTRA_FX).flatMap(({ fields }) => fields.map(([field]) => field));
+  const allNumericFx = [...numericFx, ...extraFields];
+  const presetControls = new Map();
+  for (const key of Object.keys(FX_PRESETS)) {
+    if (key === 'compressor') continue; // The compressor already exposes its preset selector.
+    const wrapper = document.createElement('label');
+    wrapper.className = 'fx-preset';
+    wrapper.append('Preset ');
+    const select = document.createElement('select');
+    select.id = 'preset-' + key;
+    select.setAttribute('aria-label', EXTRA_FX[key]?.title ? EXTRA_FX[key].title + ' preset' : key + ' preset');
+    select.replaceChildren(...FX_PRESETS[key].map(([id, name]) => new Option(name, id)), new Option('Custom', 'custom'));
+    wrapper.append(select);
+    document.querySelector('#plugin-' + key + ' h3').after(wrapper);
+    presetControls.set(key, select);
+    select.addEventListener('change', () => {
+      const preset = FX_PRESETS[key].find(([id]) => id === select.value);
+      if (!preset) return;
+      write(preset[2]);
+      renderEffects();
+    });
+  }
+  for (const { select } of Object.values(EXTRA_FX)) {
+    if (!select) continue;
+    const [field] = select;
+    $('fx-' + field).addEventListener('change', (event) => {
+      const value = field === 'limiterOn' ? Number(event.target.value) : event.target.value;
+      write({ [field]: value });
+      renderEffects();
+    });
+  }
+
   $('fx-compressor').replaceChildren(new Option('Off', 'off'), ...Object.entries(COMPRESSORS)
     .map(([key, value]) => new Option(value.name, key)), new Option('Custom', 'custom'));
   $('fx-reverb').replaceChildren(...Object.entries(ROOMS).map(([key, value]) => new Option(value.name, key)));
-  const drawCurves = connectCurves({ read, write, writeCompressor, sync: () => renderEffects() });
+  const drawBaseCurves = connectCurves({ read, write, writeCompressor, sync: () => renderEffects() });
+  const drawCurves = () => { drawBaseCurves(); drawExtraEffects(read()); };
   const getFx = (key) => key === 'reverbTail' ? reverbLength(read()) : read()[key];
   const sliders = new Map();
   function sliderFor(input, key, getValue, update, pixels, commitOnly = false) {
@@ -253,10 +289,15 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
     });
     if (commitOnly) slider.addEventListener('change', () => update(Number(slider.value)));
   }
-  for (const key of numericFx) {
+  function syncPresets() {
+    const values = read();
+    for (const [key, select] of presetControls) select.value = presetFor(key, values, getFx);
+  }
+  for (const key of allNumericFx) {
     sliderFor($('fx-' + key), key, () => getFx(key), (value) => {
       write({ [key]: value });
       syncEffectStatus(read());
+      syncPresets();
       drawCurves();
     }, ['delayTime', 'reverbPre'].includes(key) ? 2 : 5, key === 'reverbTail');
   }
@@ -265,6 +306,7 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
       writeCompressor({ [key]: value });
       $('fx-compressor').value = 'custom';
       syncEffectStatus(read());
+      syncPresets();
       drawCurves();
     }, key === 'attack' || key === 'release' ? 2 : 4);
   }
@@ -297,6 +339,13 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
       saturation: fx.saturation > 0 && fx.satMix > 0,
       delay: fx.delayMix > 0,
       reverb: fx.reverbMix > 0,
+      eq: Boolean(fx.eqLow || fx.eqMid || fx.eqHigh),
+      filter: fx.filterMix > 0,
+      bitcrusher: fx.crushMix > 0,
+      chorus: fx.chorusMix > 0,
+      phaser: fx.phaserMix > 0,
+      tremolo: fx.tremoloDepth > 0,
+      limiter: fx.limiterOn === 1,
     };
     for (const button of inserts) button.querySelector('small').textContent = status[button.dataset.fx] ? 'On' : 'Off';
   }
@@ -306,12 +355,13 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
     $('fx-pad').setAttribute('aria-pressed', !master);
     $('fx-master').setAttribute('aria-pressed', master);
     $('fx-target-name').textContent = master ? 'Master output' : padLabel(getPad()) + ' · ' + getName(getPad());
-    for (const key of [...numericFx, 'compressor', 'reverb', 'satShape']) $('fx-' + key).value = getFx(key);
+    for (const key of [...allNumericFx, 'compressor', 'reverb', 'satShape', 'filterType', 'limiterOn']) $('fx-' + key).value = getFx(key);
     const fx = read();
     const comp = compressorControls(fx);
     for (const key of compKeys) $('fx-' + key).value = Number(comp[key].toFixed(2));
     for (const [key, slider] of sliders) slider.value = $('fx-' + key).value;
     syncEffectStatus(fx);
+    syncPresets();
     drawCurves();
   }
 

@@ -248,7 +248,13 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:a3789e86902d1079fbb890485e6c548f2e38670c22be21b7be0e553ef780ae5d -->
 
-- **Effects** lists compressor, saturation (including Wavefold), delay and reverb for the selected pad or Master. Open an effect to see its interactive graph, sliders and numeric controls. WAV export uses the same effects.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:395170de85df44edaff0b2bdb487ebde3a1261072afe6f63a4d2770e1c7f5a73 -->
+
+- **Effects** offers EQ, filter, bitcrusher, compressor, saturation (including Wavefold), chorus, phaser, tremolo, delay, reverb and limiter for each pad and Master. Every effect has presets and editable controls; changing a preset displays Custom. The new effects show illustrative curves, and the limiter uses a fast compressor rather than true-peak limiting. WAV export uses the same effects. Projects using the new effect settings use format version 3 and require this version of SAJO; existing projects continue to open.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 <!-- coderabbit-ai-generated:v1 -->

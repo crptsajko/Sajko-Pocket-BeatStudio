@@ -13,6 +13,11 @@ export const SATURATION_SHAPES = Object.freeze(['soft', 'hard', 'tape', 'fold'])
 export const DEFAULT_FX = Object.freeze({
   compressor: 'off', saturation: 0, satBias: 0, satMix: 100, satShape: 'soft', delayMix: 0, delayTime: 250,
   delayFeedback: 35, delayTone: 4200, reverb: 'room', reverbMix: 0, reverbPre: 0,
+  eqLow: 0, eqMid: 0, eqHigh: 0,
+  filterMix: 0, filterFrequency: 1200, filterQ: 1, filterType: 'lowpass',
+  crushMix: 0, crushBits: 12, chorusMix: 0, chorusRate: .8, chorusDepth: 4,
+  phaserMix: 0, phaserRate: .5, phaserDepth: 50, tremoloDepth: 0, tremoloRate: 4,
+  limiterOn: 0, limiterThreshold: -1, limiterRelease: 100,
 });
 export const fxReader = (project, pad) => (pad === 'master' ? project.mix?.master : project.mix?.pads?.[pad]) ?? DEFAULT_FX;
 
@@ -78,10 +83,17 @@ export function reverbLength(fx) {
 
 export function activeEffects(fx) {
   return [
+    ...((fx.eqLow || fx.eqMid || fx.eqHigh) ? ['eq'] : []),
+    ...(fx.filterMix > 0 ? ['filter'] : []),
+    ...(fx.crushMix > 0 ? ['bitcrusher'] : []),
     ...((fx.compressor === 'custom' || Object.hasOwn(COMPRESSORS, fx.compressor)) ? ['compressor'] : []),
     ...(fx.saturation > 0 && fx.satMix !== 0 ? ['saturation'] : []),
+    ...(fx.chorusMix > 0 ? ['chorus'] : []),
+    ...(fx.phaserMix > 0 ? ['phaser'] : []),
+    ...(fx.tremoloDepth > 0 ? ['tremolo'] : []),
     ...(fx.delayMix > 0 ? ['delay'] : []),
     ...(fx.reverbMix > 0 ? ['reverb'] : []),
+    ...(fx.limiterOn === 1 ? ['limiter'] : []),
   ];
 }
 
@@ -139,11 +151,95 @@ function makeStage(context, key) {
       input.curve = curve;
     } };
   }
+  if (key === 'eq') {
+    const low = context.createBiquadFilter(), mid = context.createBiquadFilter(), high = context.createBiquadFilter();
+    low.type = 'lowshelf'; low.frequency.value = 180;
+    mid.type = 'peaking'; mid.frequency.value = 1000; mid.Q.value = 1;
+    high.type = 'highshelf'; high.frequency.value = 5000;
+    low.connect(mid).connect(high);
+    return { input: low, output: high, nodes: [low, mid, high], update(fx) {
+      for (const [node, field] of [[low, 'eqLow'], [mid, 'eqMid'], [high, 'eqHigh']])
+        smooth(context, node.gain, bounded(fx[field], -12, 12, 0));
+    } };
+  }
+  if (key === 'limiter') {
+    const node = context.createDynamicsCompressor();
+    node.knee.value = 0;
+    node.ratio.value = 20;
+    node.attack.value = 0;
+    return { input: node, output: node, nodes: [node], update(fx) {
+      smooth(context, node.threshold, bounded(fx.limiterThreshold, -24, 0, -1));
+      smooth(context, node.release, bounded(fx.limiterRelease, 20, 500, 100) / 1000);
+    } };
+  }
+  if (key === 'tremolo') {
+    const input = context.createGain();
+    const lfo = context.createOscillator();
+    const amount = context.createGain();
+    lfo.connect(amount).connect(input.gain);
+    lfo.start();
+    return { input, output: input, nodes: [input, lfo, amount], dispose: () => lfo.stop(), update(fx) {
+      const depth = bounded(fx.tremoloDepth, 0, 100, 0) / 100;
+      smooth(context, input.gain, 1 - depth / 2);
+      smooth(context, amount.gain, depth / 2);
+      smooth(context, lfo.frequency, bounded(fx.tremoloRate, .1, 12, 4));
+    } };
+  }
   const input = context.createGain();
   const output = context.createGain();
   const dry = context.createGain();
   const wet = context.createGain();
   input.connect(dry).connect(output);
+  if (key === 'filter') {
+    const filter = context.createBiquadFilter();
+    input.connect(filter).connect(wet).connect(output);
+    return { input, output, nodes: [input, output, dry, wet, filter], update(fx) {
+      const mix = bounded(fx.filterMix, 0, 100, 0) / 100;
+      const type = ['lowpass', 'highpass', 'bandpass'].includes(fx.filterType) ? fx.filterType : 'lowpass';
+      if (filter.type !== type) filter.type = type;
+      smooth(context, filter.frequency, bounded(fx.filterFrequency, 80, 16000, 1200));
+      smooth(context, filter.Q, bounded(fx.filterQ, .1, 12, 1));
+      smooth(context, dry.gain, 1 - mix);
+      smooth(context, wet.gain, mix);
+    } };
+  }
+  if (key === 'bitcrusher') {
+    const crusher = context.createWaveShaper();
+    input.connect(crusher).connect(wet).connect(output);
+    let lastBits;
+    return { input, output, nodes: [input, output, dry, wet, crusher], update(fx) {
+      const bits = Math.round(bounded(fx.crushBits, 4, 16, 12));
+      if (bits !== lastBits) {
+        const steps = 2 ** (bits - 1);
+        crusher.curve = Float32Array.from({ length: 65537 }, (_, i) => Math.round((i / 32768 - 1) * steps) / steps);
+        lastBits = bits;
+      }
+      const mix = bounded(fx.crushMix, 0, 100, 0) / 100;
+      smooth(context, dry.gain, 1 - mix); smooth(context, wet.gain, mix);
+    } };
+  }
+  if (key === 'chorus' || key === 'phaser') {
+    const lfo = context.createOscillator();
+    const modulation = context.createGain();
+    const stages = key === 'chorus' ? [context.createDelay(.05)] :
+      Array.from({ length: 4 }, () => context.createBiquadFilter());
+    if (key === 'phaser') stages.forEach((filter) => { filter.type = 'allpass'; filter.frequency.value = 900; filter.Q.value = .7; });
+    else stages[0].delayTime.value = .018;
+    let head = input;
+    for (const node of stages) { head.connect(node); head = node; }
+    head.connect(wet).connect(output);
+    lfo.connect(modulation);
+    for (const node of stages) modulation.connect(key === 'chorus' ? node.delayTime : node.frequency);
+    lfo.start();
+    return { input, output, nodes: [input, output, dry, wet, lfo, modulation, ...stages], dispose: () => lfo.stop(), update(fx) {
+      const mix = bounded(key === 'chorus' ? fx.chorusMix : fx.phaserMix, 0, 100, 0) / 100;
+      smooth(context, dry.gain, 1 - mix);
+      smooth(context, wet.gain, mix);
+      smooth(context, lfo.frequency, bounded(key === 'chorus' ? fx.chorusRate : fx.phaserRate, .1, 5, .5));
+      smooth(context, modulation.gain, key === 'chorus' ? bounded(fx.chorusDepth, 0, 10, 4) / 1000 :
+        bounded(fx.phaserDepth, 0, 100, 50) * 8);
+    } };
+  }
   if (key === 'delay') {
     const delay = context.createDelay(1.5);
     const feedback = context.createGain();
@@ -193,6 +289,7 @@ function makeRack(context) {
       for (const [key, stage] of stages) {
         if (stage.output.numberOfOutputs > 0) stage.output.disconnect();
         if (!keys.includes(key)) {
+          stage.dispose?.();
           stage.nodes.filter((node) => node !== stage.output).forEach((node) => node.disconnect());
           stages.delete(key);
         }

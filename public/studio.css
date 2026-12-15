@@ -1072,3 +1072,13 @@ footer strong { color: var(--text); }
 @media (max-width: 1080px) {
   body:has(#sequence-page:not([hidden])) .top-inner { flex-wrap: wrap; height: auto; min-height: 57px; padding-block: 7px; }
 }
+.fx-display { cursor: default; touch-action: auto; }
+.fx-card .fx-preset { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
+.fx-preset select { min-height: 36px; min-width: 170px; max-width: 100%; }
+.fx-list { max-height: min(65vh, 620px); overflow-y: auto; scrollbar-color: var(--accent-edge) var(--inset); }
+@media (max-width: 650px) {
+  .fx-list { max-height: 220px; }
+}
+@media (max-width: 1080px) {
+  body:has(#effects-page:not([hidden])) .top-inner { flex-wrap: wrap; height: auto; min-height: 57px; padding-block: 7px; }
+}

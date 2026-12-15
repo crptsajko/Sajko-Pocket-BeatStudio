@@ -7,8 +7,8 @@
   <meta name="description" content="SAJO Pocket Studio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJO — Pocket Studio</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.13.0-sequence.1">
-  <script type="module" src="studio.js?v=0.13.0-sequence.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.13.0-fx.1">
+  <script type="module" src="studio.js?v=0.13.0-fx.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -322,7 +322,7 @@
           <article class="fx-card" id="plugin-reverb" hidden><h3>Reverb</h3><canvas id="curve-reverb" class="fx-curve" role="img" aria-label="Time → tail level · drag to set tail and mix"></canvas><p class="fx-hint">Time → tail level · drag to set tail and mix</p><div class="fx-controls"><label>Space <select id="fx-reverb"></select></label><label>Mix <input id="fx-reverbMix" type="number" inputmode="decimal" min="0" max="100" step="1"><span>%</span></label><label>Tail <input id="fx-reverbTail" type="number" inputmode="decimal" min="100" max="3000" step="10"><span>ms</span></label><label>Pre-delay <input id="fx-reverbPre" type="number" inputmode="decimal" min="0" max="150" step="1"><span>ms</span></label></div></article>
         </div>
       </div>
-      <p class="panel-foot">Choose Off to bypass the compressor. Set the mix or drive to zero to bypass the other effects. Effects are included in WAV and resampling.</p>
+      <p class="panel-foot">Choose a preset and adjust its controls. Effects are included in playback, export and resampling.</p>
     </section>
     <footer><span><strong>SAJO</strong> / POCKET STUDIO</span><span id="save-status">Saved on this device</span></footer>
   </main>

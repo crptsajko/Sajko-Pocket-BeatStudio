@@ -67,3 +67,11 @@ test('Wavefold turns down peaks after the first corner, keeps silence and stays 
   for (let i = -16; i <= 16; i++) assert.ok(Math.abs(saturationCurve(i / 16, biased)) <= 1);
   assert.equal(saturationCurve(.25, { ...fx, satMix: 0 }), .25);
 });
+
+test('new stages are bypassed by default and join the existing chain in a stable order', () => {
+  assert.deepEqual(activeEffects(DEFAULT_FX), []);
+  const all = { ...DEFAULT_FX, eqLow: 2, filterMix: 20, crushMix: 20, compressor: 'glue',
+    saturation: 20, chorusMix: 20, phaserMix: 20, tremoloDepth: 20, delayMix: 20, reverbMix: 20, limiterOn: 1 };
+  assert.deepEqual(activeEffects(all), ['eq', 'filter', 'bitcrusher', 'compressor', 'saturation',
+    'chorus', 'phaser', 'tremolo', 'delay', 'reverb', 'limiter']);
+});

@@ -22,12 +22,19 @@ const compressors = { threshold: [-60, 0], ratio: [1, 20], knee: [0, 40], attack
 const fxNumbers = {
   saturation: [0, 100], satBias: [-50, 50], satMix: [0, 100], delayMix: [0, 100],
   delayTime: [40, 900], delayFeedback: [0, 72], delayTone: [500, 16000], reverbMix: [0, 100], reverbTail: [100, 3000], reverbPre: [0, 150],
+  eqLow: [-12, 12], eqMid: [-12, 12], eqHigh: [-12, 12],
+  filterMix: [0, 100], filterFrequency: [80, 16000], filterQ: [.1, 12],
+  crushMix: [0, 100], crushBits: [4, 16], chorusMix: [0, 100], chorusRate: [.1, 5], chorusDepth: [0, 10],
+  phaserMix: [0, 100], phaserRate: [.1, 5], phaserDepth: [0, 100], tremoloDepth: [0, 100], tremoloRate: [.1, 12],
+  limiterThreshold: [-24, 0], limiterRelease: [20, 500],
 };
 
 function validFx(fx) {
   return object(fx) && optional(fx.compressor, (name) => scopes.has(name)) &&
     optional(fx.reverb, (name) => ['room', 'hall', 'plate'].includes(name)) &&
     optional(fx.satShape, (name) => SATURATION_SHAPES.includes(name)) &&
+    optional(fx.filterType, (name) => ['lowpass', 'highpass', 'bandpass'].includes(name)) &&
+    optional(fx.crushBits, (n) => integer(n, 4, 16)) && optional(fx.limiterOn, (n) => n === 0 || n === 1) &&
     optional(fx.comp, (comp) => object(comp) && Object.entries(compressors).every(([key, [min, max]]) => optional(comp[key], (n) => between(n, min, max)))) &&
     Object.entries(fxNumbers).every(([key, [min, max]]) => optional(fx[key], (n) => between(n, min, max)));
 }
@@ -91,6 +98,16 @@ function channelBytes(channel) {
   return new Uint8Array(view.buffer);
 }
 
+const newerFxFields = ['eqLow', 'eqMid', 'eqHigh', 'filterMix', 'filterFrequency', 'filterQ', 'filterType',
+  'crushMix', 'crushBits', 'chorusMix', 'chorusRate', 'chorusDepth', 'phaserMix', 'phaserRate', 'phaserDepth',
+  'tremoloDepth', 'tremoloRate', 'limiterOn', 'limiterThreshold', 'limiterRelease'];
+function needsFxVersion(project) {
+  const mix = project.mix;
+  if (!mix) return false;
+  return [mix.master, ...Object.values(mix.pads ?? {})].some((fx) =>
+    fx && newerFxFields.some((field) => Object.hasOwn(fx, field)));
+}
+
 export function writeProjectFile(project) {
   const { samples, ...data } = project;
   const entries = [];
@@ -112,7 +129,7 @@ export function writeProjectFile(project) {
     throw new Error('This project is too large for a portable file (64 MB limit).');
   }
   const prefix = new Uint8Array(12 + padded);
-  prefix.set([...MAGIC, project.patternLengths || project.extraBars || project.song?.some((lane) => lane.length > 8) ? 2 : 1, 0, 0, 0]);
+  prefix.set([...MAGIC, needsFxVersion(project) ? 3 : project.patternLengths || project.extraBars || project.song?.some((lane) => lane.length > 8) ? 2 : 1, 0, 0, 0]);
   new DataView(prefix.buffer).setUint32(8, header.length, true);
   prefix.set(header, 12);
   return new Blob([prefix, ...parts], { type: 'application/octet-stream' });
@@ -122,7 +139,7 @@ export function readProjectFile(buffer) {
   if (buffer.byteLength < 12 || buffer.byteLength > MAX_PROJECT_FILE) throw bad();
   const view = new DataView(buffer);
   if (!MAGIC.every((value, index) => view.getUint8(index) === value) ||
-      ![1, 2].includes(view.getUint8(4)) || [5, 6, 7].some((index) => view.getUint8(index) !== 0)) throw bad();
+      ![1, 2, 3].includes(view.getUint8(4)) || [5, 6, 7].some((index) => view.getUint8(index) !== 0)) throw bad();
   const length = view.getUint32(8, true);
   let offset = 12 + Math.ceil(length / 4) * 4;
   if (length > MAX_HEADER || offset > buffer.byteLength) throw bad();

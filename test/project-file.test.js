@@ -76,3 +76,21 @@ test('24-bit stereo WAV writes chosen rate, interleaving and signed PCM range', 
   assert.deepEqual([...new Uint8Array(bytes, 44)], [0,0,128, 255,255,127, 0,0,64, 0,0,0]);
   assert.equal(outputOptions({ format: 'mp3', rate: 96000, kbps: 320 }).rate, 44100);
 });
+
+test('new effects round-trip with a version that older SAJO cannot silently ignore', async () => {
+  const project = upgradeProject(makeProject());
+  project.mix = { master: { limiterOn: 1, limiterThreshold: -3, limiterRelease: 60 },
+    pads: { 5: { filterType: 'bandpass', filterMix: 90, filterQ: 2.5, crushBits: 8, crushMix: 40 } } };
+  const file = await writeProjectFile(project).arrayBuffer();
+  assert.equal(new Uint8Array(file)[4], 3);
+  const restored = readProjectFile(file);
+  assert.deepEqual(restored.mix, project.mix);
+  const invalid = upgradeProject(makeProject());
+  invalid.mix = { master: { filterType: 'surprise' }, pads: {} };
+  const malformed = await writeProjectFile(invalid).arrayBuffer();
+  assert.throws(() => readProjectFile(malformed));
+  const legacy = upgradeProject(makeProject());
+  const oldFile = await writeProjectFile(legacy).arrayBuffer();
+  assert.equal(new Uint8Array(oldFile)[4], 2);
+  assert.doesNotThrow(() => readProjectFile(oldFile));
+});
