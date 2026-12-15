@@ -20,6 +20,7 @@ export function connectChopper({ pad, trim, audition, stopAudition, transfer, ap
     cut: 'Tap the waveform to add a marker. Drag a marker to move it or tap to remove it.',
     listen: 'Tap the waveform between markers or a numbered marker to hear its slice.',
     assign: 'Drag a numbered marker onto a pad, or tap a marker and then a pad.',
+    trim: 'Drag the IN / OUT handles to trim, or drag a zoomed waveform to pan.',
   };
   const markerHint = () => mode === 'cut' && style.value === 'tap' ?
     'During preview, tap the waveform or Drop marker to mark the current position.' : descriptions[mode];
@@ -89,13 +90,19 @@ export function connectChopper({ pad, trim, audition, stopAudition, transfer, ap
 
   const available = () => !$('sample-editor-page').hidden;
 
+  function syncWaveMode() {
+    $('chop-markers').hidden = !open || mode === 'trim';
+    $('waveform').classList.toggle('is-chopping', open && mode !== 'trim');
+    $('waveform').dataset.chopMode = mode;
+  }
+
   function setMode(value) {
     if (value !== 'cut') stopTap();
     mode = value;
     picked = null;
     if (mode === 'assign') onAssignMode();
     actionButtons.forEach((node) => node.setAttribute('aria-pressed', node.dataset.chopMode === mode));
-    $('waveform').dataset.chopMode = mode;
+    syncWaveMode();
     hint.textContent = markerHint() + (mode === 'assign' && !available() ? ' Open Sample Editor to see destinations.' : '');
     render();
   }
@@ -200,7 +207,7 @@ export function connectChopper({ pad, trim, audition, stopAudition, transfer, ap
     $('chop-time').max = (end * length).toFixed(3);
     if (!open) return;
     for (const [partIndex, region] of parts.entries()) {
-      if (partIndex === 0 && mode === 'cut') continue;
+      if (mode === 'trim' || (partIndex === 0 && mode === 'cut')) continue;
       const fraction = region.start;
       const marker = document.createElement('button');
       marker.type = 'button';
@@ -274,11 +281,7 @@ export function connectChopper({ pad, trim, audition, stopAudition, transfer, ap
     open = value;
     picked = null;
     hint.textContent = markerHint();
-    $('chop-toggle').setAttribute('aria-expanded', open);
-    $('chop-tools').hidden = !open;
-    $('chop-markers').hidden = !open;
-    $('waveform').classList.toggle('is-chopping', open);
-    $('waveform').dataset.chopMode = mode;
+    syncWaveMode();
     render();
   }
 
@@ -300,9 +303,8 @@ export function connectChopper({ pad, trim, audition, stopAudition, transfer, ap
     render();
   }
 
-  $('chop-toggle').addEventListener('click', () => toggle(!open));
   $('wave').addEventListener('click', (event) => {
-    if (!open || mode === 'assign') return;
+    if (!open || mode === 'assign' || mode === 'trim') return;
     const fraction = waveformFraction(event.clientX);
     if (mode === 'listen') {
       const parts = regions();
@@ -317,10 +319,14 @@ export function connectChopper({ pad, trim, audition, stopAudition, transfer, ap
   $('chop-add').addEventListener('submit', (event) => {
     event.preventDefault();
     const at = $('chop-time').valueAsNumber;
-    if (Number.isFinite(at)) addCut(at);
+    if (Number.isFinite(at)) {
+      if (mode === 'trim') setMode('cut');
+      addCut(at);
+    }
   });
   $('chop-reset').addEventListener('click', () => { cuts = []; picked = null; $('chop-status').textContent = ''; render(); });
   $('chop-auto').addEventListener('click', () => {
+    if (mode === 'trim') setMode('cut');
     const length = duration(sample);
     const range = trim();
     picked = null;
@@ -348,7 +354,7 @@ export function connectChopper({ pad, trim, audition, stopAudition, transfer, ap
     if (target && $('chop-confirm').returnValue === 'assign') {
       const { sample: original, parts, destinations, settings, indices, single } = target;
       transfer(parts.map((region, index) => ({ pad: destinations[index], sample: extractSlice(original, region, indices?.[index] ?? index), settings: { ...settings } })));
-      if (!single) { cuts = []; toggle(false); }
+      if (!single) { cuts = []; render(); }
     }
     target = undefined;
   });

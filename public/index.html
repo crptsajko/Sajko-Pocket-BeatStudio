@@ -7,8 +7,8 @@
   <meta name="description" content="SAJO Pocket Studio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJO — Pocket Studio</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.13.4-editor.1">
-  <script type="module" src="studio.js?v=0.13.4-editor.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.13.5-panels.1">
+  <script type="module" src="studio.js?v=0.13.5-panels.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -167,9 +167,30 @@
               </div>
               <div class="wave-times"><label>IN <input id="start-time" type="number" inputmode="decimal" min="0" max="0" step=".001" aria-label="Trim start in seconds"> s</label><output id="wave-window" aria-label="Visible waveform range"></output><label>OUT <input id="end-time" type="number" inputmode="decimal" min="0" max="0" step=".001" aria-label="Trim end in seconds"> s</label></div>
               <div id="sample-edit" class="sample-edit" hidden>
-                <div class="sample-module-title"><span>01 / SLICE TOOLS</span><strong>Edit &amp; Chop</strong></div>
-                <div class="panel-foot editor-foot"><span class="trim-tip"><span data-icon="pointer"></span> Drag the handles to trim.</span><button type="button" id="chop-toggle" class="secondary" aria-expanded="false" aria-controls="chop-tools"><span data-icon="chop"></span> Chop</button></div>
-                <div id="chop-tools" class="chop-tools" hidden>
+                <section class="sample-module" aria-labelledby="edit-panel-title">
+                  <div class="sample-module-title"><span>01 / SAMPLE</span><strong id="edit-panel-title">Edit</strong></div>
+                  <p class="sample-module-hint">Drag the IN / OUT handles to trim. Use Trim / Pan to drag a zoomed waveform.</p>
+                  <button type="button" class="secondary" id="trim-mode" data-chop-mode="trim" aria-pressed="false"><span data-icon="pointer"></span> Trim / Pan</button>
+                <div class="wave-edits" aria-label="Sample edits">
+                  <button type="button" id="stem-open" class="secondary">Separate stems</button>
+                  <button type="button" class="secondary" id="edit-crop">Crop to trim</button>
+                  <button type="button" class="secondary" id="edit-normalize">Normalize</button>
+                  <button type="button" class="secondary" id="edit-fade-in">Fade in</button>
+                  <button type="button" class="secondary" id="edit-fade-out">Fade out</button>
+                  <label>Fade <input id="edit-fade-ms" type="number" min="1" max="1000" value="15" inputmode="numeric"> ms</label>
+                  <button type="button" class="secondary" id="edit-undo">Undo edit</button>
+                </div>
+                <div class="sample-controls" id="sample-controls"></div>
+                <div class="sample-performance">
+                  <button type="button" id="sample-reverse" class="secondary" aria-pressed="false">Reverse</button>
+                  <button type="button" id="sample-loop" class="secondary" aria-pressed="false" title="Repeat the trim range while a longer Piano Roll note plays">Note loop</button>
+                  <label>RePitch fit <select id="sample-fit"><option value="0">Off</option><option value="1">1 beat</option><option value="2">2 beats</option><option value="4">1 bar</option><option value="8">2 bars</option></select></label>
+                  <label>Choke group <select id="sample-choke"><option value="">Off</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
+                </div>
+                </section>
+                <section class="sample-module" aria-labelledby="chop-panel-title">
+                  <div class="sample-module-title"><span>02 / SLICE TOOLS</span><strong id="chop-panel-title">Chop</strong></div>
+                  <fieldset id="chop-tools" class="chop-tools" aria-label="Chop controls">
                   <div class="chop-actions" role="group" aria-label="Marker tool">
                     <button type="button" class="secondary" data-chop-mode="cut" aria-pressed="true"><span data-icon="chop"></span> Mark</button>
                     <button type="button" class="secondary" data-chop-mode="listen" aria-pressed="false"><span data-icon="play"></span> Listen</button>
@@ -199,23 +220,8 @@
                   </div>
                   <div id="chop-pieces" class="chop-pieces" aria-label="Preview slices"></div>
                   <p id="chop-status" class="chop-status" role="status"></p>
-                </div>
-                <div class="wave-edits" aria-label="Sample edits">
-                  <button type="button" id="stem-open" class="secondary">Separate stems</button>
-                  <button type="button" class="secondary" id="edit-crop">Crop to trim</button>
-                  <button type="button" class="secondary" id="edit-normalize">Normalize</button>
-                  <button type="button" class="secondary" id="edit-fade-in">Fade in</button>
-                  <button type="button" class="secondary" id="edit-fade-out">Fade out</button>
-                  <label>Fade <input id="edit-fade-ms" type="number" min="1" max="1000" value="15" inputmode="numeric"> ms</label>
-                  <button type="button" class="secondary" id="edit-undo">Undo edit</button>
-                </div>
-                <div class="sample-controls" id="sample-controls"></div>
-                <div class="sample-performance">
-                  <button type="button" id="sample-reverse" class="secondary" aria-pressed="false">Reverse</button>
-                  <button type="button" id="sample-loop" class="secondary" aria-pressed="false" title="Repeat the trim range while a longer Piano Roll note plays">Note loop</button>
-                  <label>RePitch fit <select id="sample-fit"><option value="0">Off</option><option value="1">1 beat</option><option value="2">2 beats</option><option value="4">1 bar</option><option value="8">2 bars</option></select></label>
-                  <label>Choke group <select id="sample-choke"><option value="">Off</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
-                </div>
+                  </fieldset>
+                </section>
               </div>
             </div>
           </div>
@@ -248,7 +254,7 @@
       <div class="sample-editor-layout">
         <div class="sample-editor-main"><div id="editor-timeline-slot"></div></div>
         <aside class="sample-editor-pads" aria-labelledby="editor-pads-title">
-          <div class="sample-module-title"><span>02 / DESTINATIONS</span><strong id="editor-pads-title">Pad bank</strong></div>
+          <div class="sample-module-title"><span>03 / DESTINATIONS</span><strong id="editor-pads-title">Pad bank</strong></div>
           <p>Choose a source pad, or select a slice in To pad mode and tap or drag it to a destination.</p>
           <div id="editor-pads" role="group" aria-label="Sample editor pads"></div>
         </aside>
@@ -563,7 +569,7 @@
         </details>
         <details><summary>05 · Tutorial: chop a sample and send a slice</summary>
           <ol>
-            <li>Select a pad with a sample, open <strong>Sample Editor</strong>, then set IN/OUT. The Chop tools open for a loaded sample.</li>
+            <li>Select a pad with a sample and open <strong>Sample Editor</strong>. The Edit and Chop panels share the waveform. Use <strong>Trim / Pan</strong> to drag a zoomed waveform, or choose a Chop tool to work with markers.</li>
             <li>Choose a Chop style: <strong>By attacks</strong>, <strong>Beat grid</strong> (1/4–1/32), <strong>Bars &amp; loops</strong>, <strong>Equal slices</strong>, <strong>Tap along</strong> or <strong>Manual</strong>. Auto Chop creates markers according to the selected style.</li>
             <li><strong>Mark</strong> edits markers, <strong>Listen</strong> auditions slices, and <strong>To pad</strong> assigns a selected slice. In Listen, click the waveform between markers; Loop preview repeats the slice.</li>
             <li>Use <strong>To pad</strong> to choose a slice and a destination in the editor pad grid, or <strong>Send to pads</strong> for the full set. Replacing existing sounds requires confirmation.</li>
@@ -626,7 +632,7 @@
       </details>
       <details><summary>05 · Tutorial: potnij sampel i wyślij fragment</summary>
         <ol>
-          <li>Wybierz pad z samplem, otwórz <strong>Sample Editor</strong> i ustaw IN/OUT. Narzędzia Chop otworzą się dla załadowanego sampla.</li>
+          <li>Wybierz pad z samplem i otwórz <strong>Sample Editor</strong>. Panele Edit i Chop korzystają ze wspólnej fali. Wybierz <strong>Trim / Pan</strong>, aby przesuwać powiększoną falę, lub narzędzie Chop do pracy z markerami.</li>
           <li>Wybierz Chop style: <strong>By attacks</strong>, <strong>Beat grid</strong> (1/4–1/32), <strong>Bars &amp; loops</strong>, <strong>Equal slices</strong>, <strong>Tap along</strong> albo <strong>Manual</strong>. Auto Chop tworzy markery według wybranego trybu.</li>
           <li><strong>Mark</strong> służy do edycji markerów, <strong>Listen</strong> do odsłuchu fragmentów, a <strong>To pad</strong> do przypisania wybranego fragmentu. W Listen kliknij falę między markerami; Loop preview zapętla odsłuch.</li>
           <li>Użyj <strong>To pad</strong>, aby wybrać fragment i pad docelowy w siatce edytora, albo <strong>Send to pads</strong> dla całej serii. Przed zastąpieniem istniejących dźwięków pojawi się potwierdzenie.</li>
