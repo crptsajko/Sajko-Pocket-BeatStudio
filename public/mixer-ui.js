@@ -1,16 +1,18 @@
-import { BANKS, padLabel, padSlots } from './banks.js';
+import { BANKS, defaultPadSettings, padLabel, padSlots } from './banks.js';
 import { bindScrub, scrubValue } from './scrub.js';
-import { COMPRESSORS, ROOMS, DEFAULT_FX, fxReader, editFx, compressorControls, reverbLength } from './mix.js';
+import { COMPRESSORS, ROOMS, DEFAULT_FX, fxReader, editFx, compressorControls, reverbLength, activeEffects } from './mix.js?v=mixer.2';
 
 import { connectCurves } from './fx-curves.js';
-import { FX_PRESETS, EXTRA_FX, presetFor } from './fx-presets.js';
-import { makeExtraEffects, drawExtraEffects } from './extra-fx-ui.js';
+import { FX_PRESETS, EXTRA_FX, presetFor } from './fx-presets.js?v=mixer.2';
+import { makeExtraEffects, drawExtraEffects } from './extra-fx-ui.js?v=mixer.2';
 
 const numericFx = ['saturation', 'satBias', 'satMix', 'delayMix', 'delayTime', 'delayFeedback', 'delayTone', 'reverbMix', 'reverbTail', 'reverbPre'];
 const compKeys = ['threshold', 'ratio', 'knee', 'attack', 'release', 'makeup'];
 export function connectMixer({ project, getBank, getPad, getName, selectPad, openEffects, onchange, transport }) {
   const $ = (id) => document.getElementById(id);
   let master = false;
+  let mixerMaster = false;
+  let lastMixerPad;
   let interval;
 
   function numeric(input, getValue, setValue, pixels = 5, commitOnly = false) {
@@ -59,6 +61,8 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
 
 
   function renderFaders() {
+    if (lastMixerPad !== getPad()) { mixerMaster = false; lastMixerPad = getPad(); }
+    if (visiblePage === 'mixer') transport.meter(true, padSlots(getBank()));
     $('fader-bank').textContent = 'Bank ' + BANKS[getBank()] + ' · 16 pad channels';
     const scroll = channels.scrollLeft;
     const fragments = document.createDocumentFragment();
@@ -66,14 +70,34 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
       const strip = document.createElement('div');
       strip.className = 'fader-strip';
       strip.dataset.channel = padLabel(pad);
-      strip.classList.toggle('selected-strip', pad === getPad());
+      strip.dataset.pad = pad;
+      strip.classList.toggle('selected-strip', !mixerMaster && pad === getPad());
       buildStrip(strip, pad);
       fragments.append(strip);
     }
     channels.replaceChildren(fragments);
     channels.scrollLeft = scroll;
     buildStrip($('fader-master'), 'master');
+    renderInserts();
     syncScroll();
+  }
+
+  function renderInserts() {
+    const scope = mixerMaster ? 'master' : getPad();
+    $('mixer-insert-target').textContent = mixerMaster ? 'Master output' : padLabel(scope) + ' · ' + getName(scope);
+    const active = activeEffects({ ...DEFAULT_FX, ...fxReader(project, scope) });
+    const buttons = [...document.querySelectorAll('.fx-list [data-fx]')].map((item) => {
+      const button = document.createElement('button');
+      const key = item.dataset.fx;
+      button.type = 'button';
+      button.className = 'secondary mixer-insert';
+      button.textContent = item.childNodes[1].textContent.trim();
+      button.dataset.active = String(active.includes(key));
+      button.setAttribute('aria-label', button.textContent + ' · ' + (active.includes(key) ? 'On' : 'Off'));
+      button.addEventListener('click', () => openEffects(scope, key));
+      return button;
+    });
+    $('mixer-insert-list').replaceChildren(...buttons);
   }
 
   function buildStrip(container, pad) {
@@ -81,17 +105,17 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
     const name = main ? 'Master' : padLabel(pad);
     const state = main ? project : project.settings[pad];
     const key = main ? 'master' : 'volume';
-    const title = document.createElement(main ? 'strong' : 'button');
+    const title = document.createElement('button');
     title.textContent = name;
-    if (!main) {
-      title.type = 'button';
-      title.className = 'secondary';
-      title.setAttribute('aria-pressed', pad === getPad());
-      title.addEventListener('click', () => {
-        selectPad(pad);
-        if (visiblePage === 'mixer') $('fader-channels').querySelector('.selected-strip button')?.focus({ preventScroll: true });
-      });
-    }
+    title.type = 'button';
+    title.className = 'secondary';
+    title.setAttribute('aria-pressed', main ? mixerMaster : !mixerMaster && pad === getPad());
+    title.addEventListener('click', () => {
+      mixerMaster = main;
+      if (!main) selectPad(pad);
+      renderFaders();
+      if (visiblePage === 'mixer') (main ? $('fader-master') : $('fader-channels').querySelector('.selected-strip'))?.querySelector('button')?.focus({ preventScroll: true });
+    });
     const subtitle = document.createElement('span');
     subtitle.className = 'fader-name';
     subtitle.textContent = main ? 'Output' : getName(pad);
@@ -102,18 +126,22 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
     slider.min = 0;
     slider.max = 100;
     slider.type = 'range';
+    slider.dataset.reset = main ? 80 : defaultPadSettings().volume;
     slider.setAttribute('aria-label', name + ' fader');
     slider.setAttribute('aria-orientation', 'vertical');
     slider.value = state[key];
     track.append(slider);
-    if (main) {
+    const meters = document.createElement('div');
+    meters.className = 'fader-meters';
+    for (const side of ['left', 'right']) {
       const meter = document.createElement('meter');
-      meter.id = 'fader-peak';
       meter.max = 1;
       meter.value = 0;
-      meter.setAttribute('aria-label', 'Master peak');
-      track.append(meter);
+      meter.dataset.side = side;
+      meter.setAttribute('aria-label', name + ' ' + side + ' peak');
+      meters.append(meter);
     }
+    track.append(meters);
     const level = document.createElement('output');
     level.className = 'fader-level';
     const format = (gain) => +gain > 0 ? (20 * Math.log10(gain / 100)).toFixed(1) + ' dB' : '−∞ dB';
@@ -162,6 +190,7 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
       const pan = document.createElement('input');
       const panValue = document.createElement('output');
       pan.type = 'range';
+      pan.dataset.reset = defaultPadSettings().pan;
       pan.min = -100;
       pan.max = 100;
       pan.value = state.pan;
@@ -201,7 +230,8 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
     const effects = document.createElement('button');
     effects.className = 'secondary';
     effects.type = 'button';
-    effects.textContent = 'FX';
+    const activeCount = activeEffects({ ...DEFAULT_FX, ...fxReader(project, pad) }).length;
+    effects.textContent = activeCount ? 'FX · ' + activeCount : 'FX';
     effects.setAttribute('aria-label', name + ' effects');
     effects.addEventListener('click', () => openEffects(pad));
     bottom.append(effects);
@@ -268,6 +298,8 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
   function sliderFor(input, key, getValue, update, pixels, commitOnly = false) {
     const slider = document.createElement('input');
     slider.type = 'range';
+    slider.dataset.reset = key === 'reverbTail' ? reverbLength(DEFAULT_FX) :
+      compKeys.includes(key) ? Number(compressorControls(DEFAULT_FX)[key].toFixed(2)) : DEFAULT_FX[key];
     for (const attr of ['min', 'max', 'step']) slider[attr] = input[attr];
     slider.className = 'fx-slider';
     const label = input.labels[0];
@@ -329,6 +361,9 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
     }
     $('fx-placeholder').hidden = Boolean(activeEffect);
     drawCurves();
+    if (activeEffect && matchMedia('(max-width: 700px)').matches) {
+      $('plugin-' + activeEffect).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
   }
   for (const button of inserts) {
     button.addEventListener('click', () => openEffect(activeEffect === button.dataset.fx ? undefined : button.dataset.fx));
@@ -377,19 +412,27 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
     if (page === 'effects' && visiblePage !== page) openEffect();
     visiblePage = page;
     clearInterval(interval);
-    transport.meter(page === 'mixer');
+    transport.meter(page === 'mixer', page === 'mixer' ? padSlots(getBank()) : undefined);
     if (page === 'mixer') {
       renderFaders();
       interval = setInterval(() => {
-        const peak = transport.peak();
-        $('fader-peak').value = Math.min(peak, 1);
+        const levels = transport.levels();
+        const show = (strip, peaks) => {
+          for (const [index, side] of ['left', 'right'].entries()) {
+            const meter = strip.querySelector('meter[data-side="' + side + '"]');
+            if (meter) meter.value = Math.min(peaks[index] || 0, 1);
+          }
+        };
+        show($('fader-master'), levels.master);
+        for (const strip of channels.children) show(strip, levels.pads[strip.dataset.pad] || [0, 0]);
+        const peak = Math.max(...levels.master);
         $('fader-peak-value').textContent = peak > .0001 ? (20 * Math.log10(peak)).toFixed(1) + ' dBFS' : '−∞ dBFS';
       }, 80);
     }
     if (page === 'effects') renderEffects();
   }
 
-  return { show, setScope, renderFaders, renderEffects, setMasterValue: () => {
+  return { show, setScope, openEffect, renderFaders, renderEffects, setMasterValue: () => {
     if (visiblePage === 'mixer') buildStrip($('fader-master'), 'master');
   } };
 }

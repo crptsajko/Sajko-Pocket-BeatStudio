@@ -173,6 +173,7 @@ public final class MainActivity extends Activity {
                             "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; " +
                             "connect-src 'self' https://huggingface.co https://us.aws.cdn.hf.co https://cdn.jsdelivr.net; object-src 'none'");
                     headers.put("X-Content-Type-Options", "nosniff");
+                    headers.put("Cache-Control", "no-store");
                     return new WebResourceResponse(type, "UTF-8", 200, "OK", headers, getAssets().open(name));
                 } catch (IOException error) {
                     return error(404, "Not found.");

@@ -7,12 +7,12 @@ import { BANKS, BANK_SIZE, bankOf, padSlots, padLabel } from './banks.js';
 import {
   PATTERNS, KEYS, DEFAULT_TRACKS, clamp, duration, emptyPattern,
   defaultSettings, renderPattern,
-} from './audio.js?v=0.11.0';
+} from './audio.js?v=mixer.2';
 import { icon } from './icons.js';
 import { bindScrub } from './scrub.js';
 import { makeProject, projectAddress, showProjectMenu } from './project-menu.js?v=0.11.0';
 import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=0.11.0';
-import { createTransport } from './transport.js?v=0.12.0';
+import { createTransport } from './transport.js?v=mixer.2';
 import { createTapTempo } from './tap-tempo.js';
 import { connectImporter } from './import-dialog.js?v=0.11.0';
 import { connectChopper } from './chop-editor.js';
@@ -22,15 +22,17 @@ import { createKitLibrary, kits } from './kits.js';
 import { blankNotes, copyPattern, emptyBar, hasEvents, hasHit, notesAt, patternHasData, patternLength, upgradeProject, writeHit } from './song.js';
 import { MAX_TRIPLET_STEPS, TICKS_PER_QUARTER, rhythmFor } from './rhythm.js';
 import { createWaveView, editWave } from './wave-edit.js';
-import { channelAudible } from './mix.js';
+import { channelAudible } from './mix.js?v=mixer.2';
 import { PAD_PLAY_MODES, padPlayMode } from './live-pads.js';
 import { REPEAT_RATES } from './note-repeat.js';
-import { connectPadKnobs } from './pad-knobs.js';
-import { connectMixer } from './mixer-ui.js';
-import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=0.12.0';
+import { connectPadKnobs } from './pad-knobs.js?v=mixer.2';
+import { connectMixer } from './mixer-ui.js?v=mixer.2';
+import { connectRangeReset } from './range-reset.js?v=mixer.2';
+import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=mixer.2';
 import { decodeSample } from './sample-import.js';
 
 async function initializeStudio() {
+  connectRangeReset();
   const $ = (id) => document.getElementById(id);
   for (const item of document.querySelectorAll('[data-icon]')) item.innerHTML = icon(item.dataset.icon);
   connectAppearance();
@@ -1303,10 +1305,11 @@ async function initializeStudio() {
     project, transport, getName,
     getBank: () => bank,
     getPad: () => selected, selectPad,
-    openEffects: (target) => {
+    openEffects: (target, effect) => {
       if (target !== 'master') selectPad(target);
       mixer.setScope(target === 'master' ? 'master' : 'pad');
       showPage('effects');
+      if (effect) mixer.openEffect(effect);
     },
     onchange: (scope) => {
       if (scope === 'master') {

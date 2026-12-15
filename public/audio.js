@@ -1,5 +1,5 @@
 import { rhythmFor, tickTime } from './rhythm.js';
-import { createMixGraph } from './mix.js';
+import { createMixGraph } from './mix.js?v=mixer.2';
 import { PAD_COUNT, defaultPadSettings } from './banks.js';
 import { eachEvent, noteSettings, songBars, patternLength } from './song.js';
 

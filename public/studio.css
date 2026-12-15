@@ -1075,10 +1075,42 @@ footer strong { color: var(--text); }
 .fx-display { cursor: default; touch-action: auto; }
 .fx-card .fx-preset { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
 .fx-preset select { min-height: 36px; min-width: 170px; max-width: 100%; }
-.fx-list { max-height: min(65vh, 620px); overflow-y: auto; scrollbar-color: var(--accent-edge) var(--inset); }
-@media (max-width: 650px) {
-  .fx-list { max-height: 220px; }
-}
+.fx-list { max-height: none; overflow: visible; }
 @media (max-width: 1080px) {
-  body:has(#effects-page:not([hidden])) .top-inner { flex-wrap: wrap; height: auto; min-height: 57px; padding-block: 7px; }
+  body:has(#effects-page:not([hidden])) .top-inner,
+  body:has(#faders-page:not([hidden])) .top-inner { flex-wrap: wrap; height: auto; min-height: 57px; padding-block: 7px; }
+}
+
+/* Console strips keep the same theme as the rest of the instrument. */
+.mixer-layout { display: flex; align-items: stretch; gap: 8px; min-width: 0; }
+.fader-console { flex: 1; gap: 6px; padding: 9px; box-shadow: inset 0 1px 5px #0003; }
+.mixer-inserts { flex: 0 0 155px; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--inset); }
+.mixer-inserts h3 { margin: 0; font: 700 12px var(--mono); }
+.mixer-inserts p { margin: 5px 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: 10px var(--mono); }
+#mixer-insert-list { display: grid; gap: 3px; }
+.mixer-insert { justify-content: flex-start; min-height: 28px; padding: 4px 5px; font-size: 10px; }
+.mixer-insert::before { content: ''; width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: var(--line); }
+.mixer-insert[data-active="true"]::before { background: var(--accent-edge); }
+.fader-console .fader-strip { flex-basis: 110px; gap: 6px; padding: 7px; border-radius: 5px; }
+.fader-console .selected-strip { box-shadow: inset 0 3px var(--accent-edge); }
+.fader-console #fader-master { flex-basis: 110px; box-shadow: inset 0 3px var(--accent); }
+.fader-track { min-height: 225px; gap: 9px; padding: 8px; border: 1px solid var(--line); background: repeating-linear-gradient(to bottom, var(--panel) 0 21px, var(--line) 21px 22px); }
+.fader-track input { height: 205px; width: 24px; }
+.fader-meters { display: flex; gap: 2px; align-items: stretch; }
+.fader-track .fader-meters meter { width: 8px; height: 205px; }
+.fader-meters meter::-webkit-meter-bar { background: var(--well); border: 0; border-radius: 2px; }
+.fader-meters meter::-webkit-meter-optimum-value { background: linear-gradient(to top, #409268, #b3b953 75%, #dd855e); border-radius: 2px; }
+.fader-level { color: var(--text); font-weight: 700; }
+.fader-actions { gap: 4px; }
+.fader-actions button[aria-label$=" mute"][aria-pressed="true"] { background: #aa513d; color: #fff; }
+.fader-actions button[aria-label$=" solo"][aria-pressed="true"] { background: #a17d22; color: #fff; }
+@media (max-width: 560px) {
+  .fader-console .fader-strip, .fader-console #fader-master { flex-basis: 90px; }
+  .fader-track { min-height: 180px; }
+  .fader-track input, .fader-track .fader-meters meter { height: 160px; }
+}
+@media (max-width: 800px) {
+  .mixer-layout { flex-direction: column; }
+  .mixer-inserts { flex-basis: auto; }
+  #mixer-insert-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

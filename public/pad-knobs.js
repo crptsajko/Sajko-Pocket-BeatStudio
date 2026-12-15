@@ -1,4 +1,5 @@
-import { DEFAULT_FX, editFx, fxReader } from './mix.js';
+import { DEFAULT_FX, editFx, fxReader } from './mix.js?v=mixer.2';
+import { defaultPadSettings } from './banks.js';
 
 const controls = [
   ['pitch', 'Pitch', -24, 24, ' st', false],
@@ -21,6 +22,7 @@ export function connectPadKnobs({ container, project, getPad, onChange }) {
     input.min = min;
     input.max = max;
     input.step = 1;
+    input.dataset.reset = fx ? DEFAULT_FX[key] : defaultPadSettings()[key];
     input.setAttribute('aria-label', name);
     const output = document.createElement('span');
     output.className = 'pad-knob-value';

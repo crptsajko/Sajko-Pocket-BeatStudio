@@ -314,9 +314,38 @@ export function createMixGraph(context, destination, project, preMaster = false,
   const master = context.createGain();
   rack.output.connect(master).connect(destination);
   const channels = new Map();
-  let analyser;
-  let waveform;
+  let masterMeter;
+  let metersEnabled = false;
+  let meterPads;
   let solo = project.settings.some((item) => item.solo);
+
+  function createMeter(source) {
+    const splitter = context.createChannelSplitter(2);
+    const left = context.createAnalyser(), right = context.createAnalyser();
+    left.fftSize = right.fftSize = 512;
+    source.connect(splitter);
+    splitter.connect(left, 0);
+    splitter.connect(right, 1);
+    return { source, splitter, left, right, buffer: new Float32Array(512) };
+  }
+  function removeMeter(meter) {
+    meter.source.disconnect(meter.splitter);
+    meter.splitter.disconnect();
+  }
+  function measure(meter) {
+    if (!meter) return [0, 0];
+    return [meter.left, meter.right].map((analyser) => {
+      analyser.getFloatTimeDomainData(meter.buffer);
+      let peak = 0;
+      for (const value of meter.buffer) peak = Math.max(peak, Math.abs(value));
+      return peak;
+    });
+  }
+  function syncChannelMeter(pad, channel) {
+    const needed = metersEnabled && (!meterPads || meterPads.has(pad));
+    if (needed && !channel.meter) channel.meter = createMeter(channel.cut);
+    else if (!needed && channel.meter) { removeMeter(channel.meter); channel.meter = undefined; }
+  }
 
   function updateMaster() {
     rack.update(preMaster ? DEFAULT_FX : fxReader(project, 'master'));
@@ -346,6 +375,7 @@ export function createMixGraph(context, destination, project, preMaster = false,
         const channel = { trim, pan, rack: effects, cut };
         channels.set(pad, channel);
         updateChannel(pad, channel, true);
+        syncChannelMeter(pad, channel);
       }
       return channels.get(pad).trim;
     },
@@ -357,24 +387,18 @@ export function createMixGraph(context, destination, project, preMaster = false,
       } else if (channels.has(scope)) updateChannel(scope, channels.get(scope), true);
     },
     audible: (pad) => channelAudible(project.settings, pad, solo),
-    meter(enabled) {
-      if (enabled && !analyser) {
-        analyser = context.createAnalyser();
-        analyser.fftSize = 512;
-        waveform = new Float32Array(analyser.fftSize);
-        master.connect(analyser);
-      } else if (!enabled && analyser) {
-        master.disconnect(analyser);
-        analyser = undefined;
-        waveform = undefined;
-      }
+    meter(enabled, pads) {
+      metersEnabled = enabled;
+      meterPads = pads ? new Set(pads) : undefined;
+      if (enabled && !masterMeter) masterMeter = createMeter(master);
+      else if (!enabled && masterMeter) { removeMeter(masterMeter); masterMeter = undefined; }
+      for (const [pad, channel] of channels) syncChannelMeter(pad, channel);
     },
-    peak() {
-      if (!analyser) return 0;
-      analyser.getFloatTimeDomainData(waveform);
-      let peak = 0;
-      for (const value of waveform) peak = Math.max(peak, Math.abs(value));
-      return peak;
+    peak() { return Math.max(...measure(masterMeter)); },
+    levels() {
+      const pads = {};
+      for (const [pad, channel] of channels) if (channel.meter) pads[pad] = measure(channel.meter);
+      return { master: measure(masterMeter), pads };
     },
   };
 }

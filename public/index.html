@@ -7,8 +7,8 @@
   <meta name="description" content="SAJO Pocket Studio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJO — Pocket Studio</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.13.0-fx.1">
-  <script type="module" src="studio.js?v=0.13.0-fx.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.13.0-mixer.2">
+  <script type="module" src="studio.js?v=0.13.0-mixer.2"></script>
 </head>
 <body>
   <header class="topbar">
@@ -296,23 +296,34 @@
     </section>
     <section class="panel mixer-page" id="faders-page" aria-labelledby="faders-title" hidden>
       <header class="panel-heading"><div class="panel-title"><span class="section-icon" data-icon="volume"></span><div><h2 id="faders-title">Mixer</h2><p id="fader-bank"></p></div></div><button class="secondary" id="fader-master-effects" type="button">Master FX</button></header>
+      <p class="panel-foot">Double-click or double-tap a slider to reset it.</p>
       <div class="fader-navigation">
         <button type="button" class="secondary" id="fader-left" aria-label="Scroll channels left">←</button>
         <input type="range" id="fader-scroll" min="0" max="0" value="0" aria-label="Scroll mixer channels">
         <button type="button" class="secondary" id="fader-right" aria-label="Scroll channels right">→</button>
         <output id="fader-position"></output>
       </div>
-      <div class="fader-console"><div id="fader-master" class="fader-strip"></div><div id="fader-channels" class="fader-channels" role="region" aria-label="Pad channel strips" tabindex="0"></div></div>
+      <div class="mixer-layout">
+        <div class="fader-console"><div id="fader-master" class="fader-strip"></div><div id="fader-channels" class="fader-channels" role="region" aria-label="Pad channel strips" tabindex="0"></div></div>
+        <aside class="mixer-inserts" aria-label="Selected channel effects"><h3>Inserts</h3><p id="mixer-insert-target"></p><div id="mixer-insert-list"></div></aside>
+      </div>
     </section>
     <section class="panel mixer-page" id="effects-page" aria-labelledby="effects-title" hidden>
       <header class="panel-heading"><div class="panel-title"><span class="section-icon" data-icon="wave"></span><div><h2 id="effects-title">Effects</h2><p>Per pad or on the whole mix</p></div></div><button class="secondary" id="resample" type="button">Resample to pad</button></header>
       <div class="fx-target"><button type="button" id="fx-pad" class="secondary" aria-pressed="true">Selected pad</button><button type="button" class="secondary" id="fx-master" aria-pressed="false">Master</button><output id="fx-target-name"></output></div>
       <div class="fx-grid">
         <ol class="fx-list" aria-label="Effect chain">
-          <li><button type="button" class="secondary" data-fx="compressor" aria-expanded="false" aria-controls="plugin-compressor"><span>01</span> Compressor <small></small></button></li>
-          <li><button type="button" class="secondary" data-fx="saturation" aria-expanded="false" aria-controls="plugin-saturation"><span>02</span> Saturation <small></small></button></li>
-          <li><button type="button" class="secondary" data-fx="delay" aria-expanded="false" aria-controls="plugin-delay"><span>03</span> Delay <small></small></button></li>
-          <li><button type="button" class="secondary" data-fx="reverb" aria-expanded="false" aria-controls="plugin-reverb"><span>04</span> Reverb <small></small></button></li>
+          <li><button type="button" class="secondary" data-fx="eq" aria-expanded="false" aria-controls="plugin-eq"><span>01</span> 3-band EQ <small></small></button></li>
+          <li><button type="button" class="secondary" data-fx="filter" aria-expanded="false" aria-controls="plugin-filter"><span>02</span> Filter <small></small></button></li>
+          <li><button type="button" class="secondary" data-fx="bitcrusher" aria-expanded="false" aria-controls="plugin-bitcrusher"><span>03</span> Bitcrusher <small></small></button></li>
+          <li><button type="button" class="secondary" data-fx="compressor" aria-expanded="false" aria-controls="plugin-compressor"><span>04</span> Compressor <small></small></button></li>
+          <li><button type="button" class="secondary" data-fx="saturation" aria-expanded="false" aria-controls="plugin-saturation"><span>05</span> Saturation <small></small></button></li>
+          <li><button type="button" class="secondary" data-fx="chorus" aria-expanded="false" aria-controls="plugin-chorus"><span>06</span> Chorus <small></small></button></li>
+          <li><button type="button" class="secondary" data-fx="phaser" aria-expanded="false" aria-controls="plugin-phaser"><span>07</span> Phaser <small></small></button></li>
+          <li><button type="button" class="secondary" data-fx="tremolo" aria-expanded="false" aria-controls="plugin-tremolo"><span>08</span> Tremolo <small></small></button></li>
+          <li><button type="button" class="secondary" data-fx="delay" aria-expanded="false" aria-controls="plugin-delay"><span>09</span> Delay <small></small></button></li>
+          <li><button type="button" class="secondary" data-fx="reverb" aria-expanded="false" aria-controls="plugin-reverb"><span>10</span> Reverb <small></small></button></li>
+          <li><button type="button" class="secondary" data-fx="limiter" aria-expanded="false" aria-controls="plugin-limiter"><span>11</span> Limiter <small></small></button></li>
         </ol>
         <div class="fx-rack">
           <p id="fx-placeholder">Choose an effect to open its controls.</p>

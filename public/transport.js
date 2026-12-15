@@ -1,6 +1,6 @@
-import { createMixGraph } from './mix.js';
+import { createMixGraph } from './mix.js?v=mixer.2';
 import { eachEvent, songBars, patternLength } from './song.js';
-import { click, createPadPlayer } from './audio.js?v=0.11.0';
+import { click, createPadPlayer } from './audio.js?v=mixer.2';
 import { rhythmFor, tickTime } from './rhythm.js';
 import { createLivePads } from './live-pads.js';
 import { createNoteRepeat, REPEAT_RATES } from './note-repeat.js';
@@ -10,6 +10,7 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
   let graph;
   let player;
   let showMeter = false;
+  let meterPads;
   let timer;
   let frame;
   let nextTime;
@@ -53,7 +54,7 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
     }
     if (!graph) {
       graph = createMixGraph(context, context.destination, project);
-      graph.meter(showMeter);
+      graph.meter(showMeter, meterPads);
       player = createPadPlayer(context, graph);
     }
     return context;
@@ -285,10 +286,12 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
     },
     setMaster: () => graph?.update('master'),
     updateMix: (scope) => graph?.update(scope),
-    meter(enabled) {
+    meter(enabled, pads) {
       showMeter = enabled;
-      graph?.meter(enabled);
+      meterPads = pads;
+      graph?.meter(enabled, pads);
     },
     peak: () => graph?.peak() ?? 0,
+    levels: () => graph?.levels() ?? { master: [0, 0], pads: {} },
   };
 }

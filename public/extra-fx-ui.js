@@ -2,23 +2,8 @@ import { EXTRA_FX } from './fx-presets.js';
 
 // Canvas curves are illustrative response displays; sound is produced by the Web Audio rack.
 export function makeExtraEffects() {
-  const list = document.querySelector('.fx-list');
   const rack = document.querySelector('.fx-rack');
-  let index = list.children.length;
   for (const [key, definition] of Object.entries(EXTRA_FX)) {
-    const li = document.createElement('li');
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'secondary';
-    button.dataset.fx = key;
-    button.setAttribute('aria-expanded', 'false');
-    button.setAttribute('aria-controls', 'plugin-' + key);
-    const number = document.createElement('span');
-    number.textContent = String(++index).padStart(2, '0');
-    button.append(number, ' ' + definition.title + ' ', document.createElement('small'));
-    li.append(button);
-    list.append(li);
-
     const card = document.createElement('article');
     card.className = 'fx-card';
     card.id = 'plugin-' + key;
@@ -66,12 +51,6 @@ export function makeExtraEffects() {
     card.append(title, graph, hint, controls);
     rack.append(card);
   }
-  const order = ['eq', 'filter', 'bitcrusher', 'compressor', 'saturation', 'chorus', 'phaser', 'tremolo', 'delay', 'reverb', 'limiter'];
-  order.forEach((key, position) => {
-    const button = list.querySelector('[data-fx="' + key + '"]');
-    button.querySelector('span').textContent = String(position + 1).padStart(2, '0');
-    list.append(button.parentElement);
-  });
 }
 
 export function drawExtraEffects(fx) {
