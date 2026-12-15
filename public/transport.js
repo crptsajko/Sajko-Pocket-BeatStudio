@@ -1,6 +1,6 @@
 import { createMixGraph } from './mix.js?v=mixer.2';
 import { eachEvent, songBars, patternLength } from './song.js';
-import { click, createPadPlayer } from './audio.js?v=mixer.2';
+import { click, createPadPlayer } from './audio.js?v=preview.1';
 import { rhythmFor, tickTime } from './rhythm.js';
 import { createLivePads } from './live-pads.js';
 import { createNoteRepeat, REPEAT_RATES } from './note-repeat.js';
@@ -203,9 +203,9 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
       if (!repeat.active()) stopFreeRepeat();
     },
     releaseRepeat,
-    audition: async (pad, settings = project.settings[pad], note = null, visualPad = pad) => {
+    audition: async (pad, settings = project.settings[pad], note = null, visualPad = pad, sustain = false) => {
       await ready();
-      return playPad(pad, settings, note, context.currentTime + .006, false, visualPad);
+      return playPad(pad, settings, note, context.currentTime + .006, sustain, visualPad);
     },
     stopSlice,
     auditionSlice: async (pad, region, loop, ended) => {

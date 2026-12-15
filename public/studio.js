@@ -8,15 +8,15 @@ import { BANKS, BANK_SIZE, bankOf, padSlots, padLabel } from './banks.js';
 import {
   PATTERNS, KEYS, DEFAULT_TRACKS, clamp, duration, emptyPattern,
   defaultSettings, renderPattern,
-} from './audio.js?v=mixer.2';
+} from './audio.js?v=preview.1';
 import { icon } from './icons.js?v=menu.1';
 import { bindScrub } from './scrub.js';
 import { makeProject, projectAddress, showProjectMenu } from './project-menu.js?v=0.11.0';
 import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=0.11.0';
-import { createTransport } from './transport.js?v=menu.1';
+import { createTransport } from './transport.js?v=preview.1';
 import { createTapTempo } from './tap-tempo.js';
 import { connectImporter } from './import-dialog.js?v=0.11.0';
-import { connectChopper } from './chop-editor.js?v=slices.1';
+import { connectChopper } from './chop-editor.js?v=drag.1';
 import { connectArranger } from './arranger.js?v=sequence.1';
 import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
 import { createKitLibrary, kits } from './kits.js';
@@ -74,6 +74,7 @@ async function initializeStudio() {
 
   upgradeProject(project);
   let bank = BANKS[project.bank] ? project.bank : 0;
+  let editorBank = bank;
   const selectedSlots = BANKS.map(() => 0);
   let selected = bank * BANK_SIZE;
   let page = 'pads';
@@ -315,13 +316,19 @@ async function initializeStudio() {
     $('pads').append(node);
     return node;
   });
+  const editorBankButtons = BANKS.map((letter, index) => {
+    const node = button('bank-button', 'Destination bank ' + letter, () => { editorBank = index; updatePads(); });
+    node.textContent = letter;
+    $('editor-banks').append(node);
+    return node;
+  });
   const editorPadButtons = padSlots(0).map((slot) => {
     const node = document.createElement('button');
     node.className = 'editor-pad';
     node.type = 'button';
     node.innerHTML = '<strong></strong><span></span>';
     node.addEventListener('click', () => {
-      const destination = bank * BANK_SIZE + slot;
+      const destination = editorBank * BANK_SIZE + slot;
       if (!chopper.assignTo(destination)) selectPad(destination);
     });
     $('editor-pads').append(node);
@@ -351,9 +358,10 @@ async function initializeStudio() {
       node.setAttribute('aria-label', levels === 'off' ? padLabel(pad) + ' · ' + name : getName(selected) + ' · ' + levelLabel);
       node.setAttribute('aria-pressed', levels === 'off' && pad === selected);
     });
-    $('editor-pads-title').textContent = 'Bank ' + BANKS[bank] + ' / pads';
+    $('editor-pads-title').textContent = 'Bank ' + BANKS[editorBank] + ' / pads';
+    editorBankButtons.forEach((node, index) => node.setAttribute('aria-pressed', String(index === editorBank)));
     editorPadButtons.forEach((node, slot) => {
-      const pad = bank * BANK_SIZE + slot;
+      const pad = editorBank * BANK_SIZE + slot;
       const name = hasSound(pad) ? getName(pad) : 'Empty';
       node.dataset.destination = pad;
       node.firstElementChild.textContent = padLabel(pad);
@@ -368,6 +376,7 @@ async function initializeStudio() {
     flashes.forEach((timer, node) => { clearTimeout(timer); node.classList.remove('hit'); });
     flashes.clear();
     bank = index;
+    editorBank = index;
     project.bank = index;
     selectPad(index * BANK_SIZE + selectedSlots[index]);
     queueSave();
@@ -378,10 +387,12 @@ async function initializeStudio() {
       flashes.forEach((timer, node) => { clearTimeout(timer); node.classList.remove('hit'); });
       flashes.clear();
       bank = nextBank;
+      editorBank = nextBank;
       project.bank = nextBank;
       queueSave();
     }
     if (selected === pad) return;
+    stopSamplePreview();
     selected = pad;
     selectedSlots[bank] = pad % BANK_SIZE;
     updatePads();
@@ -868,6 +879,7 @@ async function initializeStudio() {
   function setTrim(edge, value) {
     const config = settings();
     const gap = trimGap(duration(getSample(selected) ?? empty));
+    stopSamplePreview();
     config[edge] = edge === 'start' ? clamp(value, 0, config.end - gap) : clamp(value, config.start + gap, 1);
     paintTrim();
     chopper.trimChanged();
@@ -1161,6 +1173,7 @@ async function initializeStudio() {
     transportRequest++;
     starting = false;
     chopper.stopPlayback();
+    stopSamplePreview();
     transport.halt(reset);
     running = false;
     updatePlay();
@@ -1179,9 +1192,55 @@ async function initializeStudio() {
   $('play').addEventListener('click', togglePlay);
   $('stop').addEventListener('click', () => halt(true));
   $('record').addEventListener('click', toggleRecord);
-  $('audition').addEventListener('click', () => {
+  let samplePreviewVoice;
+  let samplePreviewPosition;
+  let samplePreviewRequest = 0;
+  let samplePreviewPlaying = false;
+  function updateSamplePreview() {
+    $('audition-pause').disabled = !samplePreviewPlaying;
+    $('audition-stop').disabled = !samplePreviewPlaying && samplePreviewPosition == null;
+  }
+  function stopSamplePreview() {
+    samplePreviewRequest++;
+    samplePreviewVoice?.release();
+    samplePreviewVoice = undefined;
+    samplePreviewPlaying = false;
+    samplePreviewPosition = undefined;
+    updateSamplePreview();
+  }
+  async function playSamplePreview() {
+    if (samplePreviewPlaying || !hasSound(selected)) return;
     chopper.stopPlayback();
-    void transport.audition(selected).catch(audioError);
+    const request = ++samplePreviewRequest;
+    samplePreviewPlaying = true;
+    updateSamplePreview();
+    try {
+      const previewSettings = { ...settings(), previewStart: samplePreviewPosition };
+      const voice = await transport.audition(selected, previewSettings, null, selected, $('audition-loop').getAttribute('aria-pressed') === 'true');
+      if (request !== samplePreviewRequest) { voice?.release(); return; }
+      if (!voice) { stopSamplePreview(); announce('No sound from this pad. Check its level, mute and solo.'); return; }
+      samplePreviewVoice = voice;
+      voice.onEnd(() => { if (request === samplePreviewRequest) stopSamplePreview(); });
+    } catch (error) { if (request === samplePreviewRequest) { stopSamplePreview(); audioError(error); } }
+  }
+  $('audition').addEventListener('click', playSamplePreview);
+  $('audition-pause').addEventListener('click', () => {
+    if (!samplePreviewPlaying) return;
+    samplePreviewPosition = samplePreviewVoice?.progress() ?? samplePreviewPosition ?? (settings().reverse ? settings().end : settings().start);
+    samplePreviewRequest++;
+    samplePreviewVoice?.release();
+    samplePreviewVoice = undefined;
+    samplePreviewPlaying = false;
+    updateSamplePreview();
+  });
+  $('audition-stop').addEventListener('click', stopSamplePreview);
+  $('audition-loop').addEventListener('click', () => {
+    const loop = $('audition-loop');
+    loop.setAttribute('aria-pressed', loop.getAttribute('aria-pressed') !== 'true');
+    if (samplePreviewPlaying) {
+      $('audition-pause').click();
+      void playSamplePreview();
+    }
   });
   $('metronome').setAttribute('aria-pressed', project.metronome);
   $('metronome').addEventListener('click', () => {
@@ -1368,7 +1427,6 @@ async function initializeStudio() {
 
   const chopper = connectChopper({
     pad: () => selected,
-    padName: getName,
     padHasSound: hasSound,
     trim: settings,
     inset: WAVE_INSET,
@@ -1376,7 +1434,7 @@ async function initializeStudio() {
     waveformFraction,
     tempo: () => project.bpm,
     beatsPerBar: () => rhythmFor(project).ticks / TICKS_PER_QUARTER,
-    playTrim: () => transport.audition(selected, { ...settings(), reverse: false, pitch: 0, fitBeats: 0 }),
+    playTrim: () => { stopSamplePreview(); return transport.audition(selected, { ...settings(), reverse: false, pitch: 0, fitBeats: 0 }); },
     onAudioError: audioError,
     onAssignMode: () => {
       if (levels === 'off') return;
@@ -1384,7 +1442,7 @@ async function initializeStudio() {
       $('levels-mode').value = 'off';
       updatePads();
     },
-    audition: (region, loop, ended) => transport.auditionSlice(selected, region, loop, ended),
+    audition: (region, loop, ended) => { stopSamplePreview(); return transport.auditionSlice(selected, region, loop, ended); },
     stopAudition: transport.stopSlice,
     applyTempo: (bpm) => {
       tapTempo.reset();

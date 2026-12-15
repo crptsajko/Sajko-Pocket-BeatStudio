@@ -111,7 +111,12 @@ export function playbackBounds(sample, settings) {
 function startVoice(context, destination, sample, settings, at) {
   const voice = context.createBufferSource();
   const gain = context.createGain();
-  const { cycle, offset, speed, looping, seconds } = playbackBounds(sample, settings);
+  const { cycle, offset, speed, looping, seconds: fullSeconds } = playbackBounds(sample, settings);
+  // Preview can resume within the original bounds without changing the loop boundaries.
+  const fraction = Number.isFinite(settings.previewStart) ? clamp(settings.previewStart, settings.start, settings.end) : (settings.reverse ? settings.end : settings.start);
+  const initial = settings.reverse ? (settings.end - fraction) / (settings.end - settings.start) : (fraction - settings.start) / (settings.end - settings.start);
+  const seconds = looping ? fullSeconds : Math.min(fullSeconds, cycle * (1 - initial) / speed);
+  const startOffset = offset + cycle * initial;
   const end = at + seconds;
   const edge = Math.min(.003, seconds / 2);
   const volume = settings.volume / 100;
@@ -133,15 +138,15 @@ function startVoice(context, destination, sample, settings, at) {
     voice.loop = true;
     voice.loopStart = offset;
     voice.loopEnd = offset + cycle;
-    voice.start(at, offset);
+    voice.start(at, startOffset);
     if (Number.isFinite(end)) voice.stop(end);
-  } else voice.start(at, offset, seconds * speed);
+  } else voice.start(at, startOffset, seconds * speed);
   let stopsAt = end;
   return {
     source: voice,
     progress(now = context.currentTime) {
       if (now < at || now >= stopsAt) return null;
-      const elapsed = (now - at) * speed / cycle;
+      const elapsed = initial + (now - at) * speed / cycle;
       const position = looping ? elapsed % 1 : Math.min(1, elapsed);
       return settings.reverse ? settings.end - position * (settings.end - settings.start) :
         settings.start + position * (settings.end - settings.start);

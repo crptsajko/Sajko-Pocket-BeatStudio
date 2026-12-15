@@ -844,9 +844,9 @@ footer strong { color: var(--text); }
 .repeat-hint { color: var(--text); background: var(--case); border-radius: 4px; padding: 4px 8px; margin: 0 0 8px; font-size: 11px; }
 .pads-panel .pads { height: clamp(280px, calc(100vh - 446px), 664px); height: clamp(280px, calc(100dvh - 446px), 664px); }
 .pad:not(.unloaded):not(.hit) {
-  background: linear-gradient(143deg, color-mix(in srgb, var(--pad-color) 13%, #554e42), #403a32 76%);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--pad-surface) 85%, var(--pad-color)), var(--pad-surface) 60%);
 }
-.pad.hit { box-shadow: inset 0 0 0 1px #ffdb9c, 0 0 13px color-mix(in srgb, var(--pad-color) 50%, transparent); }
+.pad.hit { box-shadow: inset 0 0 0 1px var(--accent-edge), 0 0 13px color-mix(in srgb, var(--accent) 50%, transparent); }
 #copy-pattern-dialog label { display: flex; align-items: center; gap: 8px; }
 @media (max-width: 560px) {
   .sequence-panel .panel-heading, .sequence-actions { flex-wrap: wrap; }
@@ -1155,6 +1155,7 @@ footer strong { color: var(--text); }
 .sample-editor-main .chop-tools { min-width: 0; margin: 0; padding: 0; border: 0; }
 .sample-editor-main .wave-edits { margin-top: 12px; }
 .sample-editor-pads p { margin-bottom: 10px; }
+#editor-banks { display: flex; gap: 5px; margin-bottom: 8px; }
 #editor-pads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
 .editor-pad { min-width: 0; min-height: 54px; display: grid; align-content: center; gap: 3px; padding: 5px; border: 1px solid var(--line); border-radius: 5px; color: var(--text); background: var(--button); text-align: left; }
 .editor-pad strong { font: 700 10px var(--mono); }
@@ -1178,3 +1179,6 @@ footer strong { color: var(--text); }
   #editor-pads { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .sample-editor-main .waveform { height: 170px; }
 }
+
+.sample-preview-controls { display: flex; flex-wrap: wrap; gap: 4px; }
+.sample-preview-controls button[aria-pressed="true"] { background: var(--selected); border-color: var(--accent-edge); color: var(--text); }

@@ -46,3 +46,33 @@ test('WAV encoding uses PCM headers and interleaves clipped stereo samples', () 
   assert.equal(data.getUint32(40, true), 8);
   assert.deepEqual([44, 46, 48, 50].map((offset) => data.getInt16(offset, true)), [32767, -32768, 16384, 0]);
 });
+
+test('sample preview resumes inside the original loop bounds in both directions', async () => {
+  const { createPadPlayer } = await import('../public/audio.js');
+  const starts = [];
+  const sources = [];
+  const context = {
+    currentTime: 0,
+    createBuffer: () => ({ copyToChannel() {}, getChannelData: () => new Float32Array(1000) }),
+    createBufferSource: () => {
+      const source = { playbackRate: {}, connect() {}, start(...args) { starts.push(args); }, stop() {}, addEventListener() {} };
+      sources.push(source);
+      return source;
+    },
+    createGain: () => ({ gain: { setValueAtTime() {}, linearRampToValueAtTime() {} }, connect() {} }),
+  };
+  const player = createPadPlayer(context, { audible: () => true, pad: () => ({}) });
+  const sample = { rate: 100, channels: [new Float32Array(1000)] };
+  const settings = { start: .2, end: .8, previewStart: .5, pitch: 0, volume: 100, pan: 0 };
+  const forward = player.play(0, sample, settings, null, 120, 0, true);
+  assert.deepEqual(starts[0], [0, 5]);
+  assert.equal(sources[0].loopStart, 2);
+  assert.equal(sources[0].loopEnd, 8);
+  assert.ok(Math.abs(forward.progress(4) - .3) < 1e-9);
+  const reverse = player.play(0, sample, { ...settings, reverse: true }, null, 120, 0, true);
+  assert.deepEqual(starts[1], [0, 5]);
+  assert.ok(Math.abs(reverse.progress(4) - .7) < 1e-9);
+  player.play(0, sample, settings, null, 120, 0, false);
+  assert.deepEqual(starts[2].slice(0, 2), [0, 5]);
+  assert.ok(Math.abs(starts[2][2] - 3) < 1e-9);
+});

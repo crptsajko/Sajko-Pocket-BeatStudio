@@ -155,7 +155,7 @@ On **Pads**, open **Sample waveform** above the pads. The **Sample** tab opens t
 
 <!-- coderabbit-ai-generated-section:v1:0cdc7e0496811015fc549b063d3cc9199dd31aca4ddf1c35f8511c0e7243f087 -->
 
-In **Sample Editor**, use **Mark** to add, move or remove markers and **Listen** to preview slices. Choose **Select**, tap a numbered marker and use **Send to…** to choose a bank and pad. Occupied destinations are identified before replacement; the source and sequencer steps stay intact. You can also tap a destination in the editor pad grid or drag a marker onto it. **Loop preview** repeats a slice until stopped. Chop styles include attacks, beat grid (1/4 through 1/32), bars and loops, equal slices, tap along and manual markers. Beat and bar cuts start at trim IN and follow the project tempo; tap along adds markers during playback.
+In **Sample Editor**, use **Mark** to add, move or remove markers and **Listen** to preview slices. Choose **Select & drag** and choose a destination bank and drag a numbered marker onto a pad, or tap a marker and then its destination. Occupied pads require confirmation; the source and sequencer steps stay intact. **Send to pads** assigns the complete set within the current bank after confirmation. The sample waveform has Play, Pause, Stop and Loop controls for previewing the trimmed sample. **Loop preview** repeats a slice until stopped. Chop styles include attacks, beat grid (1/4 through 1/32), bars and loops, equal slices, tap along and manual markers. Beat and bar cuts start at trim IN and follow the project tempo; tap along adds markers during playback.
 
 <!-- /coderabbit-ai-generated:v1 -->
 
