@@ -5,7 +5,7 @@ import { rhythmFor, tickTime } from './rhythm.js';
 import { createLivePads } from './live-pads.js';
 import { createNoteRepeat, REPEAT_RATES } from './note-repeat.js';
 
-export function createTransport(project, getSample, onStep, onToggle, { onRepeat, isRecording, onVoice }) {
+export function createTransport(project, getSample, onStep, onToggle, { onRepeat, isRecording, onVoice, latency = "interactive", countIn = () => true }) {
   let context;
   let graph;
   let player;
@@ -37,7 +37,7 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
     if (!context || context.state === 'closed') {
       const OutputContext = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!OutputContext) throw new Error('This browser cannot play Web Audio.');
-      context = new OutputContext();
+      context = new OutputContext({ latencyHint: latency });
       graph = undefined;
     }
     if (context.state !== 'running') {
@@ -57,10 +57,10 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
     return context;
   }
 
-  const live = createLivePads(async (pad, sustain, current) => {
+  const live = createLivePads(async (pad, sustain, current, note) => {
     await ready();
     if (!current()) return;
-    return playPad(pad, project.settings[pad], null, context.currentTime + .006, sustain);
+    return playPad(pad, project.settings[pad], note, context.currentTime + .006, sustain);
   }, onToggle);
 
   function playRepeat(pad, at) {
@@ -211,7 +211,7 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
       nextBar %= song ? songBars(project) : patternLength(project, project.active);
       rhythm = rhythmFor(project);
       nextTime = context.currentTime + .035;
-      lead = position < 0 ? (project.countIn ?? 0) * rhythm.pulses.length : 0;
+      lead = position < 0 && countIn() ? (project.countIn ?? 0) * rhythm.pulses.length : 0;
       leadTotal = lead;
       playableAt = lead ? Infinity : nextTime;
       schedule();

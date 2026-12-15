@@ -141,7 +141,29 @@ On **Pads**, open **Pad FX** to adjust Pitch, Level, Pan, Drive, Echo, and Rever
 
 If the sample has a regular pulse, the sample editor shows an estimated BPM. Tap it to apply the value to the project. Short hits or sounds without a reliable pulse may show no BPM.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:0cc18844ecd1d64b87f3331368e89c2078b350d378ed1ed4538db98c587fbc47 -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:54b0f11de8a07eb22926178bdf6559e4b2d0cc5cd615c8453b066589e16483a2 -->
+
+### Studio settings and tablet workflows
+
+- **Settings** stores the theme, accent, pad response, step audition and count-in preference on the device. Reopen the studio after changing pad response. Fast, Balanced and Stable are audio latency preferences; the platform may adjust them.
+- **MIDI** plays notes 36–51 on the active pad bank or pitches the selected sample from a keyboard. **MIDI Learn** maps a controller CC to a pad control or Master. Follow incoming clock to update the project BPM. The Android app supports native MIDI devices and includes a Bluetooth LE MIDI scan. On the web, use a browser that exposes Web MIDI and grant access when prompted.
+- **Mic** lists system recording inputs and can check their level before recording. The Android microphone recorder captures mono. **Device audio** is a separate source with its own Android consent.
+- **Sound packs** can preview and load factory packs and keep imported audio packs locally. Imported packs only load into free pad slots. Project export includes installed sounds; it does not back up the device's entire pack library.
+- **Edit / Chop → Separate stems** runs Demucs locally for trims between 0.15 and 30 seconds. The first run downloads about 181 MB plus the runtime. Select mono output or preserve stereo, preview the four stems, save them as WAVs in a ZIP, or load them on free pads. The original sample stays in place. Separation uses Demucs (Meta, MIT), demucs-web 1.0.2 (MIT, with a fix to skip redundant final inference) and ONNX Runtime Web 1.22.0 (MIT); notices are bundled in the repository.
+- **Export audio** supports MIDI, AIFF 16/24 bit and WAV 32-bit float as well as the previous WAV and MP3 options. MIDI carries the arrangement, tempo and meter, without audio. For **Separate pad tracks (ZIP)**, select WAV or AIFF: all files share a start and length and include pad processing before Master. The archive is limited to 60 MB for tablet memory use.
+
+
 ## Android APK
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated:v1 -->
 

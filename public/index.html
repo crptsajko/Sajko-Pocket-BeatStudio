@@ -7,8 +7,8 @@
   <meta name="description" content="SAJO Pocket Studio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJO — Pocket Studio</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.12.2">
-  <script type="module" src="studio.js?v=0.12.2"></script>
+  <link rel="stylesheet" href="studio.css?v=0.13.0">
+  <script type="module" src="studio.js?v=0.13.0"></script>
 </head>
 <body>
   <header class="topbar">
@@ -27,6 +27,7 @@
       </nav>
       <div class="header-actions">
         <button type="button" class="secondary" id="theme-toggle" aria-pressed="false">Dark mode</button>
+        <button type="button" class="secondary" id="studio-settings">Settings</button>
         <button type="button" class="secondary" id="tutorial-open">Quick guide</button>
       </div>
       <div class="header-actions" id="studio-actions" hidden>
@@ -98,6 +99,7 @@
       <div class="bank-control"><span class="bank-title">PAD BANK</span><div id="banks" aria-label="Pad bank"></div></div>
       <button type="button" id="pad-display" aria-haspopup="dialog" aria-controls="pad-picker"><span id="pad-display-id"></span><strong id="pad-display-name"></strong><span aria-hidden="true">▾</span></button>
       <label class="kit-badge"><span data-icon="layers"></span><select id="kit-select" aria-label="Sound kit for this bank"></select></label>
+      <button type="button" class="secondary" id="kit-library">Sound packs</button>
     </div>
 
     <div class="studio-grid">
@@ -190,6 +192,7 @@
                   <p id="chop-status" class="chop-status" role="status"></p>
                 </div>
                 <div class="wave-edits" aria-label="Sample edits">
+                  <button type="button" id="stem-open" class="secondary">Separate stems</button>
                   <button type="button" class="secondary" id="edit-crop">Crop to trim</button>
                   <button type="button" class="secondary" id="edit-normalize">Normalize</button>
                   <button type="button" class="secondary" id="edit-fade-in">Fade in</button>
@@ -300,9 +303,10 @@
     <div class="dialog-heading"><h2 id="output-title">Export audio</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close output" data-icon="close"></button></form></div>
     <div class="file-controls">
       <label id="output-scope-field">Range <select id="output-scope"><option value="pattern">Current pattern</option><option value="song">Song arrangement</option></select></label>
-      <label>Format <select id="output-format"><option value="wav">WAV</option><option value="mp3">MP3</option></select></label>
-      <label>Sample rate <select id="output-rate"><option value="44100">44,100 Hz</option><option value="48000">48,000 Hz</option><option id="output-rate-96" value="96000">96,000 Hz</option></select></label>
-      <label id="output-bit-field">WAV bit depth <select id="output-bits"><option value="16">16 bit</option><option value="24">24 bit</option></select></label>
+      <label>Format <select id="output-format"><option value="wav">WAV</option><option value="mp3">MP3</option><option value="aiff">AIFF</option><option value="midi">MIDI</option></select></label>
+      <label id="output-rate-field">Sample rate <select id="output-rate"><option value="44100">44,100 Hz</option><option value="48000">48,000 Hz</option><option id="output-rate-96" value="96000">96,000 Hz</option></select></label>
+      <label id="output-bit-field">Bit depth <select id="output-bits"><option value="16">16 bit</option><option value="24">24 bit</option><option id="output-float" value="32">32-bit float</option></select></label>
+      <label id="output-track-field">Audio tracks <select id="output-track"><option value="mix">Full mix</option><option value="tracks">Separate pad tracks (ZIP)</option></select></label>
       <label id="output-kbps-field" hidden>MP3 bitrate <select id="output-kbps"><option value="128">128 kbps</option><option value="192">192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps</option></select></label>
     </div>
     <p class="file-status" id="output-status" role="status"></p>
@@ -349,6 +353,9 @@
       </div>
       <div class="live-row">
         <label>Input <select id="record-source"><option value="mic">Microphone</option></select></label>
+        <label id="mic-input-field">Microphone device <select id="mic-input"><option value="">System default</option></select></label>
+        <button class="secondary" type="button" id="mic-check">Check level</button>
+        <meter id="mic-level" min="0" max="1" low=".05" high=".85" optimum=".5" aria-label="Microphone peak level" hidden></meter>
         <button class="secondary" type="button" id="live-start">● Live Record</button>
       </div>
       <p id="live-status" class="import-message" role="status">Saves a recording to this pad. Up to 60 seconds.</p>
@@ -383,6 +390,43 @@
       </section>
       <ul id="import-results" aria-label="Matching sounds"></ul>
     </div>
+  </dialog>
+  <dialog id="studio-settings-dialog" aria-labelledby="studio-settings-title">
+    <div class="dialog-heading"><h2 id="studio-settings-title">Studio settings</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close settings" data-icon="close"></button></form></div>
+    <div class="studio-settings-grid">
+      <fieldset><legend>Appearance</legend>
+        <label>Theme <select id="pref-theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+        <label>Accent <select id="pref-accent"><option value="amber">Amber</option><option value="lime">Lime</option><option value="cyan">Cyan</option><option value="violet">Violet</option><option value="rose">Rose</option></select></label>
+      </fieldset>
+      <fieldset><legend>Playing</legend>
+        <label><input type="checkbox" id="pref-previewSteps"> Audition newly added steps</label>
+        <label><input type="checkbox" id="pref-recordCountIn"> Count-in only when recording</label>
+        <label>Pad response <select id="pref-latency"><option value="interactive">Fast</option><option value="balanced">Balanced</option><option value="playback">Stable</option></select></label>
+        <small>Applies when the studio is reopened. Actual latency depends on the tablet and audio output.</small>
+      </fieldset>
+      <fieldset id="midi-controls" hidden><legend>MIDI</legend>
+        <div class="file-button-row"><button type="button" class="secondary" id="midi-connect">Connect MIDI</button><button type="button" class="secondary" id="midi-bluetooth" hidden>Scan Bluetooth</button></div>
+        <label id="midi-device-field" hidden>Device <select id="midi-device"></select></label>
+        <label>Play <select id="midi-mode"><option value="pads">Current pad bank (notes 36–51)</option><option value="keys">Pitched notes on selected pad</option></select></label>
+        <label>Clock <select id="midi-clock"><option value="off">Off</option><option value="follow">Follow incoming BPM</option></select></label>
+        <label>Learn <select id="midi-learn-target"><option value="volume">Pad level</option><option value="pan">Pan</option><option value="pitch">Pitch</option><option value="saturation">Drive</option><option value="delayMix">Echo</option><option value="reverbMix">Reverb</option><option value="master">Master level</option></select></label>
+        <div class="file-button-row"><button type="button" class="secondary" id="midi-learn" aria-pressed="false">MIDI Learn</button><button type="button" class="secondary" id="midi-reset">Clear mapping</button></div>
+        <p id="midi-status" role="status">Connect a controller to get started.</p>
+      </fieldset>
+    </div>
+  </dialog>
+  <dialog id="sound-packs-dialog" aria-labelledby="sound-packs-title">
+    <div class="dialog-heading"><h2 id="sound-packs-title">Sound packs</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close sound packs" data-icon="close"></button></form></div>
+    <label class="pack-import">Build a local pack from audio <input id="pack-files" type="file" multiple accept="audio/*,.wav,.mp3,.aif,.aiff,.ogg,.flac,.m4a"></label>
+    <div id="sound-packs-list"></div><p id="packs-status" role="status"></p>
+  </dialog>
+  <dialog id="stem-dialog" aria-labelledby="stem-title">
+    <div class="dialog-heading"><h2 id="stem-title">Separate sample</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close stem separation" data-icon="close"></button></form></div>
+    <p>Split the current trim into drums, bass, vocals and other. Audio stays on this device. The first run downloads a model (about 181 MB) and its runtime.</p>
+    <label>Mode <select id="stem-quality"><option value="mono">Mono (smaller files)</option><option value="stereo">Stereo (preserve width)</option></select></label>
+    <div class="file-button-row"><button type="button" id="stem-run" class="secondary">Separate</button><button type="button" id="stem-cancel" class="secondary" disabled>Cancel</button><button type="button" id="stem-assign" class="secondary" disabled>Send to 4 empty pads</button></div>
+    <div class="file-button-row"><button type="button" id="stem-export" class="secondary" disabled>Prepare stem WAVs</button><a id="stem-download" class="export file-download" hidden></a><button id="stem-native" class="export" type="button" hidden></button></div>
+    <progress id="stem-progress" max="1" hidden></progress><p id="stem-status" role="status"></p><div id="stem-results"></div>
   </dialog>
   <dialog id="rhythm-dialog" aria-labelledby="rhythm-title">
     <div class="dialog-heading"><h2 id="rhythm-title">Rhythm &amp; metronome</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close rhythm settings" data-icon="close"></button></form></div>

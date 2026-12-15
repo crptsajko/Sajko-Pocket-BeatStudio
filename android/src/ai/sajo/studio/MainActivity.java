@@ -3,6 +3,10 @@ package ai.sajo.studio;
 import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
+import android.media.AudioManager;
+import android.media.AudioDeviceInfo;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import android.media.projection.MediaProjectionManager;
 import android.os.Build;
 import android.webkit.PermissionRequest;
@@ -54,6 +58,7 @@ public final class MainActivity extends Activity {
     private final MicrophoneRecorder microphone = new MicrophoneRecorder();
     private PermissionRequest pendingMicrophone;
     private WebView web;
+    private MidiBridge midi;
     private ValueCallback<Uri[]> picker;
     private byte[] pendingSave;
 
@@ -75,6 +80,8 @@ public final class MainActivity extends Activity {
         settings.setTextZoom(100);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         web.addJavascriptInterface(new Files(), "SajoFiles");
+        midi = new MidiBridge(this, web);
+        web.addJavascriptInterface(midi, "SajoMidi");
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(PermissionRequest request) {
                 Uri origin = request.getOrigin();
@@ -105,6 +112,7 @@ public final class MainActivity extends Activity {
                         "application/octet-stream".equals(type) || ".sajo".equalsIgnoreCase(type));
                 Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType(project ? "*/*" : "audio/*")
                         .addCategory(Intent.CATEGORY_OPENABLE);
+                if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 try {
                     startActivityForResult(intent, LOAD_FILE);
                 } catch (ActivityNotFoundException error) {
@@ -134,6 +142,7 @@ public final class MainActivity extends Activity {
                 if (!"https".equals(url.getScheme()) || !"sajo.local".equals(url.getHost()) || url.getPort() != -1) {
                     if (!request.isForMainFrame() && ("commons.wikimedia.org".equals(url.getHost()) ||
                             ("api.openverse.org".equals(url.getHost()) || "www.googleapis.com".equals(url.getHost()))) && "https".equals(url.getScheme())) return null;
+                    if (!request.isForMainFrame() && "GET".equals(request.getMethod()) && separationAsset(url)) return null;
                     return error(403, "This connection is not available.");
                 }
                 String path = url.getPath();
@@ -152,13 +161,17 @@ public final class MainActivity extends Activity {
                 }
                 String name = "/".equals(path) || "/index.html".equals(path) ? "index.html" :
                         path == null ? "" : path.substring(1);
-                if (!name.matches("[a-z-]+\\.(html|js|css|svg)")) return error(404, "Not found.");
+                boolean demucsModule = name.matches("vendor/demucs-web/(constants|fft|processor)\\.js");
+                if (!demucsModule && !name.matches("[a-z-]+\\.(html|js|css|svg)")) return error(404, "Not found.");
                 try {
                     String type = name.endsWith(".js") ? "text/javascript" : name.endsWith(".css") ? "text/css" :
                             name.endsWith(".svg") ? "image/svg+xml" : "text/html";
                     Map<String, String> headers = new HashMap<>();
                     headers.put("Content-Security-Policy", "default-src 'self'; connect-src 'self' https://commons.wikimedia.org https://api.openverse.org https://www.googleapis.com; " +
                             "style-src 'self' 'unsafe-inline'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'");
+                    if ("stem-worker.js".equals(name)) headers.put("Content-Security-Policy",
+                            "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; " +
+                            "connect-src 'self' https://huggingface.co https://us.aws.cdn.hf.co https://cdn.jsdelivr.net; object-src 'none'");
                     headers.put("X-Content-Type-Options", "nosniff");
                     return new WebResourceResponse(type, "UTF-8", 200, "OK", headers, getAssets().open(name));
                 } catch (IOException error) {
@@ -168,6 +181,19 @@ public final class MainActivity extends Activity {
         });
         setContentView(web);
         web.loadUrl(ORIGIN + "/");
+    }
+
+    private static boolean separationAsset(Uri uri) {
+        if (!"https".equals(uri.getScheme()) || uri.getPort() != -1 || uri.getUserInfo() != null) return false;
+        String path = uri.getPath();
+        if (path == null) return false;
+        String host = uri.getHost();
+        if ("cdn.jsdelivr.net".equals(host))
+            return path.matches("/npm/onnxruntime-web@1\\.22\\.0/dist/ort(\\.wasm\\.min\\.mjs|-wasm-simd-threaded\\.(mjs|wasm))");
+        if ("huggingface.co".equals(host))
+            return path.equals("/timcsy/demucs-web-onnx/resolve/92e33df61cfc9eb820272aaa62d2ef6dcf4d950d/htdemucs_embedded.onnx");
+        return "us.aws.cdn.hf.co".equals(host) &&
+                path.equals("/xet-bridge-us/692c68862bf4fe993c0e6256/a8dbff958c75869f99db77405429a9e89ad1abf68a9aae68cb7612a5bb476a77");
     }
 
     private synchronized byte[] consumeVideoTake() {
@@ -192,9 +218,34 @@ public final class MainActivity extends Activity {
         }
         @JavascriptInterface public String micStatus() { return microphone.state(); }
         @JavascriptInterface public void stopMic(boolean cancel) { runOnUiThread(() -> microphone.stop(cancel)); }
-        @JavascriptInterface public void startMic() {
+        @JavascriptInterface public double micPeak() { return microphone.peak(); }
+        @JavascriptInterface public String micInputs() {
+            JSONArray inputs = new JSONArray();
+            AudioManager audio = getSystemService(AudioManager.class);
+            for (AudioDeviceInfo device : audio.getDevices(AudioManager.GET_DEVICES_INPUTS)) {
+                int type = device.getType();
+                if (type == AudioDeviceInfo.TYPE_TELEPHONY || type == AudioDeviceInfo.TYPE_REMOTE_SUBMIX ||
+                        type == AudioDeviceInfo.TYPE_FM_TUNER || type == AudioDeviceInfo.TYPE_TV_TUNER) continue;
+                try {
+                    String label = type == AudioDeviceInfo.TYPE_BUILTIN_MIC ? "Built-in mic" :
+                            (type == AudioDeviceInfo.TYPE_USB_DEVICE || type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+                             type == AudioDeviceInfo.TYPE_USB_ACCESSORY) ? "USB audio" : "Audio input";
+                    inputs.put(new JSONObject().put("id", String.valueOf(device.getId()))
+                            .put("name", label + " · " + device.getProductName() + " (" + device.getId() + ")"));
+                } catch (org.json.JSONException ignored) { }
+            }
+            return inputs.toString();
+        }
+        @JavascriptInterface public void startMic() { startMicInput(0, false); }
+        @JavascriptInterface public void startMicInput(int id, boolean monitor) {
             runOnUiThread(() -> {
-                if (!microphone.prepare()) return;
+                AudioDeviceInfo selected = null;
+                if (id != 0) {
+                    for (AudioDeviceInfo device : getSystemService(AudioManager.class).getDevices(AudioManager.GET_DEVICES_INPUTS))
+                        if (device.getId() == id) selected = device;
+                    if (selected == null) { microphone.fail("The selected input is disconnected."); return; }
+                }
+                if (!microphone.prepare(selected, monitor)) return;
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) microphone.start();
                 else requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, NATIVE_MICROPHONE);
             });
@@ -222,6 +273,9 @@ public final class MainActivity extends Activity {
             final String type;
             if ("wav".equals(kind) && filename.endsWith(".wav")) type = "audio/wav";
             else if ("mp3".equals(kind) && filename.endsWith(".mp3")) type = "audio/mpeg";
+            else if ("aiff".equals(kind) && filename.endsWith(".aiff")) type = "audio/aiff";
+            else if ("midi".equals(kind) && filename.endsWith(".mid")) type = "audio/midi";
+            else if ("zip".equals(kind) && filename.endsWith(".zip")) type = "application/zip";
             else if ("project".equals(kind) && filename.endsWith(".sajo")) type = "application/octet-stream";
             else return false;
             final byte[] bytes;
@@ -253,6 +307,10 @@ public final class MainActivity extends Activity {
         if ("mp3".equals(kind)) return bytes.length > 4 &&
                 (((bytes[0] & 255) == 255 && (bytes[1] & 224) == 224) ||
                         (bytes[0] == 'I' && bytes[1] == 'D' && bytes[2] == '3'));
+        if ("aiff".equals(kind)) return bytes.length >= 54 && new String(bytes, 0, 4, StandardCharsets.US_ASCII).equals("FORM") &&
+                new String(bytes, 8, 4, StandardCharsets.US_ASCII).equals("AIFF");
+        if ("midi".equals(kind)) return bytes.length >= 14 && new String(bytes, 0, 4, StandardCharsets.US_ASCII).equals("MThd");
+        if ("zip".equals(kind)) return bytes.length >= 30 && bytes[0] == 'P' && bytes[1] == 'K' && bytes[2] == 3 && bytes[3] == 4;
         return bytes.length >= 12 && bytes[0] == 'S' && bytes[1] == 'A' && bytes[2] == 'J' &&
                 bytes[3] == 'O' && (bytes[4] == 1 || bytes[4] == 2);
     }
@@ -275,7 +333,9 @@ public final class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] grants) {
         super.onRequestPermissionsResult(request, permissions, grants);
         boolean allowed = grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED;
-        if (request == MICROPHONE && pendingMicrophone != null) {
+        if (request == MidiBridge.PERMISSION) {
+            midi.permissionResult(grants);
+        } else if (request == MICROPHONE && pendingMicrophone != null) {
             if (allowed) pendingMicrophone.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
             else pendingMicrophone.deny();
             pendingMicrophone = null;
@@ -311,8 +371,15 @@ public final class MainActivity extends Activity {
         if (request == LOAD_FILE && picker != null) {
             ValueCallback<Uri[]> callback = picker;
             picker = null;
-            callback.onReceiveValue(result == RESULT_OK && data != null && data.getData() != null ?
-                    new Uri[]{data.getData()} : null);
+            Uri[] selected = null;
+            if (result == RESULT_OK && data != null) {
+                if (data.getClipData() != null) {
+                    int count = Math.min(17, data.getClipData().getItemCount());
+                    selected = new Uri[count];
+                    for (int i = 0; i < count; i++) selected[i] = data.getClipData().getItemAt(i).getUri();
+                } else if (data.getData() != null) selected = new Uri[]{data.getData()};
+            }
+            if (callback != null) callback.onReceiveValue(selected);
         }
         if (request == SAVE_FILE) {
             byte[] saved = clearPendingSave();
@@ -327,7 +394,13 @@ public final class MainActivity extends Activity {
         }
     }
 
+    @Override protected void onDestroy() {
+        midi.close();
+        super.onDestroy();
+    }
+
     @Override protected void onPause() {
+        midi.pause();
         if ("recording".equals(microphone.state())) microphone.stop(false);
         super.onPause();
     }

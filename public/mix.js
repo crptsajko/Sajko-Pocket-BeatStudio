@@ -212,7 +212,7 @@ function makeRack(context) {
   return { input, output, update };
 }
 
-export function createMixGraph(context, destination, project, preMaster = false) {
+export function createMixGraph(context, destination, project, preMaster = false, isolatedPad) {
   const rack = makeRack(context);
   const master = context.createGain();
   rack.output.connect(master).connect(destination);
@@ -244,7 +244,8 @@ export function createMixGraph(context, destination, project, preMaster = false)
         const cut = context.createGain();
         const effects = makeRack(context);
         trim.connect(pan).connect(effects.input);
-        effects.output.connect(cut).connect(rack.input);
+        effects.output.connect(cut);
+        if (isolatedPad === undefined || pad === isolatedPad) cut.connect(rack.input);
         const channel = { trim, pan, rack: effects, cut };
         channels.set(pad, channel);
         updateChannel(pad, channel, true);

@@ -1,3 +1,7 @@
+import { connectMidi } from './midi.js';
+import { connectSoundPacks } from './sound-packs.js';
+import { connectStems } from './stem-ui.js';
+import { connectPreferences } from './studio-preferences.js';
 import { BANKS, BANK_SIZE, bankOf, padSlots, padLabel } from './banks.js';
 import {
   PATTERNS, KEYS, DEFAULT_TRACKS, clamp, padColor, duration, emptyPattern,
@@ -27,21 +31,7 @@ import { decodeSample } from './sample-import.js';
 async function initializeStudio() {
   const $ = (id) => document.getElementById(id);
   for (const item of document.querySelectorAll('[data-icon]')) item.innerHTML = icon(item.dataset.icon);
-  const theme = $('theme-toggle');
-  function setTheme(dark) {
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    theme.textContent = dark ? 'Light mode' : 'Dark mode';
-    theme.setAttribute('aria-pressed', String(dark));
-    document.querySelector('meta[name="theme-color"]').content = dark ? '#262420' : '#eae1cf';
-  }
-  let dark = false;
-  try { dark = localStorage.getItem('sajo-theme') === 'dark'; } catch { /* Storage may be unavailable. */ }
-  setTheme(dark);
-  theme.addEventListener('click', () => {
-    dark = !dark;
-    setTheme(dark);
-    try { localStorage.setItem('sajo-theme', dark ? 'dark' : 'light'); } catch { /* Keep this session's choice. */ }
-  });
+  const preferences = connectPreferences($);
   $('tutorial-open').addEventListener('click', () => $('tutorial').showModal());
 
   const projectId = new URLSearchParams(location.search).get('project');
@@ -113,6 +103,8 @@ async function initializeStudio() {
     if (bankOf(pad) === bank) padButtons[pad % BANK_SIZE].classList.toggle('sustaining', active);
   }, {
     isRecording: () => recording,
+    latency: preferences.latency,
+    countIn: () => !preferences.recordCountIn || recording,
     onVoice: trackVoice,
     onRepeat: ({ pad, tick, pattern, bar }) => {
       if (pattern !== null) setHitAt(pattern, pad, tick, true, bar);
@@ -388,7 +380,7 @@ async function initializeStudio() {
     $('picker-pads').querySelector('[aria-pressed="true"]')?.focus();
   });
 
-  function strike(pad, token) {
+  function strike(pad, token, midiVelocity) {
     if (chopper.assignTo(pad)) return;
     if (levels !== 'off') {
       const slot = pad % BANK_SIZE;
@@ -420,7 +412,8 @@ async function initializeStudio() {
     const stopping = mode === 'toggle' && transport.live.toggled(pad);
     if (!repeating && recording && running && !stopping) {
       const point = transport.recordStep();
-      if (point) setHit(pad, point.step, true, point.bar);
+      if (point && midiVelocity) recordMidiNote(pad, 60, midiVelocity, true, point);
+      else if (point) setHit(pad, point.step, true, point.bar);
     }
     const solo = project.settings.some((item) => item.solo);
     if (!channelAudible(project.settings, pad, solo) || project.master === 0 || project.settings[pad].volume === 0) {
@@ -430,7 +423,8 @@ async function initializeStudio() {
       void transport.pressRepeat(pad, token).catch(audioError);
       return 'repeat';
     }
-    void transport.live.press(pad, mode, token).catch(audioError);
+    const note = midiVelocity ? { pad, key: 60, velocity: midiVelocity, oneShot: true } : undefined;
+    void transport.live.press(pad, mode, token, note).catch(audioError);
     flashPad(pad);
     return mode;
   }
@@ -512,7 +506,7 @@ async function initializeStudio() {
     }
     $('wave-duration').textContent = sample === empty ? 'Drop audio here' : duration(sample).toFixed(2) + ' s';
     $('audition').disabled = sample === empty;
-    $('chop-toggle').disabled = sample === empty;
+    $('chop-toggle').disabled = $('stem-open').disabled = sample === empty;
     $('trim-start').hidden = $('trim-end').hidden = sample === empty;
     for (const key of ['reverse', 'loop']) {
       $('sample-' + key).disabled = sample === empty;
@@ -932,7 +926,9 @@ async function initializeStudio() {
       content.append(label);
       for (let step = 0; step < rhythm.steps.length; step++) {
         const stepButton = button('step' + (rhythm.steps[step].group % 2 ? ' alt' : ''), getName(pad) + ' step ' + (step + 1), () => {
-          setHit(pad, step, !hasHit(project, project.active, pad, rhythm.steps[step].tick, editBar));
+          const on = !hasHit(project, project.active, pad, rhythm.steps[step].tick, editBar);
+          setHit(pad, step, on);
+          if (on && preferences.previewSteps && !running && !starting && hasSound(pad)) void transport.audition(pad).catch(audioError);
         });
         stepButton.dataset.step = step;
         stepButton.dataset.pad = pad;
@@ -1327,13 +1323,15 @@ async function initializeStudio() {
     });
   }
 
-  function loadOnPad(pad, sample) {
-    if (lastEdit?.pad === pad) lastEdit = undefined;
-    transport.stopPad(pad);
-    const { mute, solo, playMode } = project.settings[pad];
-    project.samples[pad] = sample;
-    project.settings[pad] = { ...defaultSettings(), mute, solo, playMode };
-    transport.updateMix(pad);
+  function installSamples(entries) {
+    for (const { pad, sample } of entries) {
+      if (lastEdit?.pad === pad) lastEdit = undefined;
+      transport.stopPad(pad);
+      const { mute, solo, playMode } = project.settings[pad];
+      project.samples[pad] = sample;
+      project.settings[pad] = { ...defaultSettings(), mute, solo, playMode };
+      transport.updateMix(pad);
+    }
     queueSave();
     updatePads();
     if (page === 'pads') updateEditor();
@@ -1341,8 +1339,95 @@ async function initializeStudio() {
     arranger.render();
     if (page === 'mixer') mixer.renderFaders();
     if (page === 'effects') mixer.renderEffects();
+  }
+
+  function loadOnPad(pad, sample) {
+    installSamples([{ pad, sample }]);
     announce('Loaded ' + sample.name + ' on pad ' + padLabel(pad) + '.');
   }
+
+  async function previewSample(sample) {
+    const context = await transport.ready();
+    const buffer = context.createBuffer(sample.channels.length, sample.channels[0].length, sample.rate);
+    sample.channels.forEach((channel, index) => buffer.copyToChannel(channel, index));
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    source.buffer = buffer;
+    gain.gain.value = project.master / 160;
+    source.connect(gain).connect(context.destination);
+    source.onended = () => { source.disconnect(); gain.disconnect(); };
+    source.start();
+    return { release() { source.stop(); } };
+  }
+
+  connectStems({ $, getSample, getPad: () => selected, getTrim: settings, preview: previewSample,
+    emptyPads: (source) => [bankOf(source), ...BANKS.map((_, i) => i).filter((i) => i !== bankOf(source))]
+      .flatMap(padSlots).filter((pad) => !hasSound(pad)),
+    install(entries) {
+      installSamples(entries);
+      announce('Loaded stems onto ' + entries.map(({ pad }) => padLabel(pad)).join(', ') + '.');
+    },
+  });
+  connectSoundPacks({ $, preview: previewSample, bankLabel: () => BANKS[bank],
+    factory: kits.map((kit) => ({ ...kit, sample: () => library.sample(kit.id, kit.bpm ? 12 : 0) })),
+    install(pack) {
+      if (!pack.samples) {
+        $('kit-select').value = pack.id;
+        $('kit-select').dispatchEvent(new Event('change'));
+        return;
+      }
+      const available = padSlots(bank).filter((pad) => !hasSound(pad));
+      if (available.length < pack.samples.length) return 'Choose a bank with at least ' + pack.samples.length + ' empty pads.';
+      installSamples(pack.samples.map((sample, i) => ({ sample, pad: available[i] })));
+      announce('Loaded ' + pack.name + ' into bank ' + BANKS[bank] + '.');
+    },
+  });
+
+  function recordMidiNote(pad, key, velocity, oneShot, point = transport.recordStep()) {
+    if (!running || !recording || !point) return;
+    const tick = rhythmFor(project).steps[point.step]?.tick;
+    if (tick === undefined) return;
+    const row = notesAt(project, project.active, tick, point.bar);
+    const note = { pad, key, velocity, ticks: 3, ...(oneShot ? { oneShot } : {}) };
+    const old = row.findIndex((item) => item.pad === pad && item.key === key);
+    if (old >= 0) row[old] = note;
+    else row.push(note);
+    queueSave();
+    return note;
+  }
+
+  connectMidi({ $,
+    onPad(slot, velocity) {
+      const token = Symbol();
+      strike(bank * BANK_SIZE + slot, token, velocity);
+      return () => transport.release(token);
+    },
+    onKey(key, velocity) {
+      const pad = selected;
+      if (!hasSound(pad)) return;
+      const note = recordMidiNote(pad, key, velocity, false);
+      const start = performance.now();
+      const token = Symbol();
+      void transport.live.press(pad, 'hold', token, { pad, key, velocity, oneShot: true }).catch(audioError);
+      flashPad(pad);
+      return () => {
+        transport.release(token);
+        if (note) {
+          note.ticks = clamp(Math.round((performance.now() - start) * project.bpm * TICKS_PER_QUARTER / 60000), 1, 64);
+          queueSave();
+        }
+      };
+    },
+    onControl(name, fraction) {
+      const input = name === 'master' ? $('master') : $('pad-fx-knobs').querySelector('input[name="' + name + '"]');
+      if (!input) return;
+      input.value = Math.round(Number(input.min) + fraction * (Number(input.max) - Number(input.min)));
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    },
+    onTempo(bpm) {
+      if (project.bpm !== bpm) applyProjectTempo(bpm);
+    },
+  });
 
   connectImporter({ currentPad: () => selected, announce, onLoad: loadOnPad });
 
@@ -1381,7 +1466,7 @@ async function initializeStudio() {
   });
 
   connectProjectFiles({
-    project, getSample, files, mixHasAudio, isSong: arranger.isSong, onchange: { queue: queueSave, flush: save },
+    project, getSample, getName, files, mixHasAudio, isSong: arranger.isSong, onchange: { queue: queueSave, flush: save },
   });
 
   updatePads();
