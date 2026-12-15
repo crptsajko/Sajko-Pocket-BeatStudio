@@ -290,5 +290,6 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
       graph?.meter(enabled);
     },
     peak: () => graph?.peak() ?? 0,
+    monitorOutput: () => graph && context.state !== 'closed' ? { context, node: graph.monitor } : undefined,
   };
 }

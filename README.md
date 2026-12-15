@@ -189,7 +189,17 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:21c5bf09f03fac0a6a41670f61b80a9230b5d68e5576d35c2ba68521d5c38823 -->
 
-- The top tabs switch among **Pads**, **Sequence**, **Mixer**, and **Effects**. Sample editing is in the waveform panel on **Pads**. The selected pad, transport and bank controls stay available.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:78964feeb3321d9ebe771c07489755bde5931f4ed7a10c40711428ad4e05d27f -->
+
+- **Pads** includes the sample waveform and Chop. The selected pad, transport and bank controls stay available across tabs.
+- **Sound Studio** generates bass or keys sounds. Choose an oscillator, filter and envelope, then choose a key, scale, octave and progression. Preview the notes or chords, load the sound onto a pad, or add a chord to each bar of the active pattern. Writing chords extends it to four bars and keeps existing steps and notes; replacing an occupied pad asks for confirmation. Synth sounds and notes are saved in the project and included in exports.
+- **Sequence → Song** lets you place, move or erase color blocks up to 32 bars. A pattern block uses the current length of that pattern (1, 2 or 4 bars); adjoining cells inside the block share borders. Select a different pattern to build another section of the song.
+- **Mixer → Master spectrum & stereo** shows the frequency spectrum, L/R peaks and phase correlation (−1 opposite phase, +1 in phase). Close the panel or leave Mixer to stop analysis.
+- **Scratch Desk** has two decks. Load the selected pad or a local audio file, drag the platter or use Position to find a cue, and use the crossfader, filter and echo to mix live. Enter the original BPM and enable Sync to match project tempo by changing playback speed and pitch. **Play both from cue** starts both on the same clock; set the cues on downbeats yourself. Decks are live only and are not saved in project exports.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 - Bank buttons **A–D** address 16 independent pads each. New projects start with the factory kit in A and empty banks B–D. The kit selector applies to the current bank only; imported pads are preserved when switching kits.

@@ -74,27 +74,33 @@ export function connectArranger({ project, getName, selectedPad, activeBank, sel
       track.style.borderLeft = '4px solid ' + labels[group];
       track.textContent = label;
       fragment.append(track);
+      let block;
       for (let bar = 0; bar < BARS; bar++) {
         const clip = document.createElement('button');
         clip.type = 'button';
         clip.className = 'song-clip';
-        const current = project.song[lane][bar];
+        const row = project.song[lane];
+        const current = row[bar];
+        if (current < 0) block = undefined;
+        else if (!block || bar >= block.start + block.length) {
+          const size = patternLength(project, current);
+          let length = 1;
+          while (length < size && row[bar + length] === current) length++;
+          block = { lane, start: bar, length, pattern: current };
+        }
+        const cellBlock = block;
         clip.style.setProperty('--clip-color', current < 0 ? labels[group] : patternColors[current]);
         clip.setAttribute('aria-label', label + ', bar ' + (bar + 1) + ', ' + (current < 0 ? 'empty' : 'pattern ' + PATTERNS[current]));
-        clip.textContent = current < 0 ? '+' : PATTERNS[current];
+        clip.textContent = !cellBlock ? '+' : cellBlock.start === bar ? PATTERNS[current] : '·';
+        clip.classList.toggle('block-continues', Boolean(cellBlock && bar < cellBlock.start + cellBlock.length - 1));
+        clip.classList.toggle('block-continuation', Boolean(cellBlock && bar > cellBlock.start));
         clip.classList.toggle('populated', current >= 0);
         clip.classList.toggle('moving', Boolean(moveSource && moveSource.lane === lane && bar >= moveSource.start && bar < moveSource.start + moveSource.length));
         clip.addEventListener('click', () => {
           if (paintPattern === -2) {
             if (!moveSource) {
               if (current < 0) { announce('Choose a block to move.'); return; }
-              let run = bar;
-              while (run > 0 && project.song[lane][run - 1] === current) run--;
-              const size = patternLength(project, current);
-              const start = run + Math.floor((bar - run) / size) * size;
-              let length = 0;
-              while (length < size && project.song[lane][start + length] === current) length++;
-              moveSource = { lane, start, length, pattern: current };
+              moveSource = cellBlock;
               announce('Tap an empty destination for pattern ' + PATTERNS[current] + '.');
             } else {
               const source = moveSource;
