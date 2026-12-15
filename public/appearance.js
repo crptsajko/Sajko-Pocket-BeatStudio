@@ -1,4 +1,5 @@
 const themes = {
+  system: 'System',
   light: 'Light · Porcelain', dark: 'Dark · Graphite',
   slate: 'Blue Slate', pine: 'Smoked Pine', plum: 'Dusty Plum', sand: 'Warm Sand',
 };
@@ -30,11 +31,13 @@ export function connectAppearance() {
   const quick = $('theme-toggle');
   const overrides = {};
   let preset = 'light';
+  const media = matchMedia('(prefers-color-scheme: dark)');
+  const effectivePreset = () => preset === 'system' ? (media.matches ? 'dark' : 'light') : preset;
   try {
-    const stored = localStorage.getItem('sajo-theme');
+    const stored = localStorage.getItem('sajo-theme') ?? JSON.parse(localStorage.getItem('sajo-studio-preferences'))?.theme;
     if (presetExists(stored)) preset = stored;
     const saved = JSON.parse(localStorage.getItem('sajo-palette'));
-    for (const id of Object.keys(themes)) {
+    for (const id of Object.keys(themes).filter((id) => id !== 'system')) {
       const entries = Object.entries(saved?.[id] ?? {});
       overrides[id] = Object.fromEntries(entries.filter(([key, value]) =>
         Object.hasOwn(colors, key) && typeof value === 'string' && /^#[a-f\d]{6}$/i.test(value)));
@@ -42,15 +45,16 @@ export function connectAppearance() {
   } catch { /* Keep the default palette if storage is unavailable. */ }
 
   function apply() {
-    root.dataset.theme = preset;
+    const current = effectivePreset();
+    root.dataset.theme = current;
     for (const key of Object.keys(colors)) {
-      const value = overrides[preset]?.[key];
+      const value = overrides[effectivePreset()]?.[key];
       if (value) root.style.setProperty('--' + key, value);
       else root.style.removeProperty('--' + key);
     }
     select.value = preset;
-    quick.textContent = preset === 'dark' ? 'Light mode' : 'Dark mode';
-    quick.setAttribute('aria-pressed', preset === 'dark');
+    quick.textContent = effectivePreset() === 'dark' ? 'Light mode' : 'Dark mode';
+    quick.setAttribute('aria-pressed', effectivePreset() === 'dark');
     document.querySelector('meta[name="theme-color"]').content = themeColors()('background');
     document.dispatchEvent(new Event('sajo:appearance'));
   }
@@ -81,7 +85,7 @@ export function connectAppearance() {
     hex.pattern = '#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})';
     hex.title = 'Enter a 3 or 6 digit HEX color';
     function update(value) {
-      (overrides[preset] ??= {})[key] = value;
+      (overrides[effectivePreset()] ??= {})[key] = value;
       swatch.value = hex.value = value;
       apply();
       save();
@@ -114,8 +118,19 @@ export function connectAppearance() {
 
   select.replaceChildren(...Object.entries(themes).map(([id, name]) => new Option(name, id)));
   select.addEventListener('change', () => { preset = select.value; apply(); syncFields(); save(); });
-  quick.addEventListener('click', () => { preset = preset === 'dark' ? 'light' : 'dark'; apply(); save(); });
-  $('appearance-reset').addEventListener('click', () => { delete overrides[preset]; apply(); syncFields(); save(); });
+  quick.addEventListener('click', () => { preset = effectivePreset() === 'dark' ? 'light' : 'dark'; apply(); save(); });
+  $('appearance-reset').addEventListener('click', () => { delete overrides[effectivePreset()]; apply(); syncFields(); save(); });
   $('appearance-open').addEventListener('click', () => { syncFields(); dialog.showModal(); });
+  $('settings-appearance').addEventListener('click', () => {
+    $('studio-settings-dialog').close();
+    syncFields();
+    dialog.showModal();
+  });
+  document.addEventListener('sajo:accent', () => { if (dialog.open) syncFields(); });
+  media.addEventListener('change', () => {
+    if (preset !== 'system') return;
+    apply();
+    if (dialog.open) syncFields();
+  });
   apply();
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { analyzeSample, automaticCuts, extractSlice, sliceRegions } from '../public/sample-analysis.js';
+import { analyzeSample, automaticCuts, barCuts, equalCuts, extractSlice, gridCuts, sliceRegions } from '../public/sample-analysis.js';
 
 function beatSample(bpm) {
   const rate = 12000;
@@ -54,4 +54,20 @@ test('auto chop uses attacks inside the trim range and materializes independent 
   assert.ok(first.channels[0].some(Boolean));
   assert.ok(first.channels[0].length < originalLength);
   assert.equal(sample.channels[0].length, originalLength);
+});
+
+test('tempo grid cuts are anchored at trim IN and retain up to 32 slices', () => {
+  assert.deepEqual(gridCuts(.25, 1.25, 120, 8), [.5, .75, 1]);
+  const cuts = gridCuts(0, 2, 120, 32);
+  const sample = { rate: 1000, channels: [new Float32Array(2000)] };
+  const slices = sliceRegions(sample, { start: 0, end: 1 }, cuts);
+  assert.equal(slices.length, 32);
+  assert.deepEqual(slices.at(-1), { start: 31 / 32, end: 1 });
+});
+
+test('whole-bar loops follow meter while equal slicing ignores the project tempo', () => {
+  // In 7/8 at 120 BPM, a two-bar loop is 3.5 seconds.
+  assert.deepEqual(barCuts(.25, 10.75, 120, 3.5, 2), [3.75, 7.25]);
+  assert.deepEqual(equalCuts(.25, 2.25, 4), [.75, 1.25, 1.75]);
+  assert.deepEqual(equalCuts(0, .02, 8), []);
 });

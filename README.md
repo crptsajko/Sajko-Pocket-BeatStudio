@@ -2,8 +2,14 @@
 
 # SAJO Pocket Studio
 
-A browser beat maker with 16 playable pads, a sample editor, and four one-bar patterns.
+<!-- coderabbit-ai-generated:v1 -->
 
+<!-- coderabbit-ai-generated-section:v1:f45be59c3b8cf46bc770377a99cc258759bc16cccffcf8c5d77c270f3b5ab866 -->
+
+A browser beat maker with 16 playable pads, sample editing, and four patterns of up to four bars.
+
+
+<!-- /coderabbit-ai-generated:v1 -->
 <!-- coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated-section:v1:38f0e30be8c04356ffbfe2783568fb4e23a2bcca199f23a772c1787a06034af1 -->
@@ -29,7 +35,17 @@ For the web development server, run `npm start` and open [http://localhost:3000]
 
 <!-- /coderabbit-ai-generated:v1 -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:f0dfa89a1343e85857bb1ee9230bc4c1fa51966acfcdf8e28dea3de7125e13a7 -->
+
 ## Make a beat
+
+- On **Pads**, switch the active pattern with A–D beside the step lights. In **Sequence → Copy pattern**, choose a destination to make an independent variation with the same steps and Piano Roll notes across all banks. Copying over a pattern also changes what its Song clips play.
+- Turn on **Note Repeat**, choose 1/4, 1/8, 1/8T (eighth-note triplet), or 1/16, and hold a pad or its key. With playback running, hits follow the transport, including swing and count-in. With playback stopped, the first pad starts a free clock at the project tempo. Repeat plays one-shots; turn it off to return to the pad’s live mode.
+- Arm **Record** to write the repeated hits into the active pattern. If a repeat rate places hits between visible steps, they still play and export; switch between straight and triplet grids to edit them.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 - Start with Pattern A, or select B–D for an empty pattern. Toggle cells to add hits, or arm Record and play the pads. Record snaps hits to the nearest step.
 <!-- coderabbit-ai-generated:v1 -->
@@ -85,19 +101,69 @@ Audio files must be at most 25 MB and 60 seconds. WAV is the recommended format;
 
 <!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:dbf327d92718d659960e59bdc105fefa3d8239ad03a75c8db7f33cd04957eedd -->
+<!-- coderabbit-ai-generated-section:v1:336da11ac944340e4afd71eb670d5cd996fad3db5ab3d79d3ad73ab1be2334c2 -->
 
-In **Sample**, use **− / +** for up to 64× waveform zoom, **Fit trim** to frame the selected range, and **Full** to return to the entire sample. Drag the zoomed waveform or use **Scroll** to move across the sample. The IN and OUT fields accept milliseconds.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ad2949955f6474fc6362c990297ecb9433e2d4e4538158556917216d6854f3dc -->
+
+On **Pads**, open **Sample waveform** above the pads. Use **− / +** for up to 64× waveform zoom, **Fit trim** to frame the selected range, and **Full** to return to the entire sample. Drag the zoomed waveform or use **Scroll** to move across the sample. The IN and OUT fields accept milliseconds. Open **Edit / Chop** below the waveform for editing and marker tools; the waveform and editor can each be collapsed.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 **Crop to trim** keeps just the selected audio. **Normalize** and the fade tools work inside the selected range. **Undo edit** restores the most recent applied sample edit in the current studio session.
 
-Select **Chop** and tap the waveform to place the first cut. After that, click between markers to preview a slice. Turn on **Loop preview** to repeat it until you click the same slice again or press **Stop preview**. Use **Add cuts**, enter a time in seconds, or choose **Auto Chop** to create more cuts. Drag markers to move them or tap to remove them. The numbered buttons also preview slices. **Send to pads** preserves the source pad and asks before replacing sounds on other pads. Sequencer steps remain intact.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:d88f6b016af8e1624cacf166c80c4d7895318a58c10530d0fcb8010100a048fa -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:1addc3644173e3b069572524dc411a4c3d2a161b9b98ed55d2b394bb301a4b73 -->
+
+**Pads** shows the selected sample’s full waveform above the pad bank. Pads show individual waveforms and a playhead during playback. Mic and Import are available in the waveform panel.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:dc9febbcfa4f4cc856a970022de3bba68968e0d7f6c1965fef9c37a740f27ffa -->
+
+In **Chop**, use **Mark** to add, move or remove markers, **Listen** to preview by tapping a slice on the waveform or its numbered marker, or **To pad** to drag a slice onto another pad. Turn on **Loop preview** to repeat a slice. Tap the same slice again or press **Stop preview** to stop. To assign without dragging, tap a marker in **To pad**, then tap a destination pad. **Chop style** offers attacks, a beat grid (1/4 through 1/32), bars and loops, equal slices, tap along, and manual markers. The beat and bar options start at trim IN and follow the project tempo. For Tap along, play the trim and drop markers as you listen. **Send to pads** assigns up to 15 slices; larger chops can be assigned individually. Both assignment methods preserve the source, ask before replacing pad sounds, and leave sequencer steps intact.
+
+On **Pads**, open **Pad FX** to adjust Pitch, Level, Pan, Drive, Echo, and Reverb for the selected pad. Drag up/down or use the arrow keys. Drive, Echo and Reverb share the settings on the Effects tab.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 
 If the sample has a regular pulse, the sample editor shows an estimated BPM. Tap it to apply the value to the project. Short hits or sounds without a reliable pulse may show no BPM.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:0cc18844ecd1d64b87f3331368e89c2078b350d378ed1ed4538db98c587fbc47 -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:9da2cbeb7d64ebd7ab1a83b0ae3bdb6b05f876b513f892f4e9295402e78a2014 -->
+
+### Studio settings and tablet workflows
+
+- **Appearance** offers six palettes and a System mode. Customize colors with the picker or HEX values. The **Dark mode** shortcut selects brushed Graphite. **Settings** stores the accent, pad response, step audition and count-in preference on the device. Reopen the studio after changing pad response. Fast, Balanced and Stable are audio latency preferences; the platform may adjust them.
+- **MIDI** plays notes 36–51 on the active pad bank or pitches the selected sample from a keyboard. **MIDI Learn** maps a controller CC to a pad control or Master. Follow incoming clock to update the project BPM. The Android app supports native MIDI devices and includes a Bluetooth LE MIDI scan. On the web, use a browser that exposes Web MIDI and grant access when prompted.
+- **Mic** lists system recording inputs and can check their level before recording. The Android microphone recorder captures mono. **Device audio** is a separate source with its own Android consent.
+- **Sound packs** can preview and load factory packs and keep imported audio packs locally. Imported packs only load into free pad slots. Project export includes installed sounds; it does not back up the device's entire pack library.
+- **Edit / Chop → Separate stems** runs Demucs locally for trims between 0.15 and 30 seconds. The first run downloads about 181 MB plus the runtime. Select mono output or preserve stereo, preview the four stems, save them as WAVs in a ZIP, or load them on free pads. The original sample stays in place. Separation uses Demucs (Meta, MIT), demucs-web 1.0.2 (MIT, with a fix to skip redundant final inference) and ONNX Runtime Web 1.22.0 (MIT); notices are bundled in the repository.
+- **Export audio** supports MIDI, AIFF 16/24 bit and WAV 32-bit float as well as the previous WAV and MP3 options. MIDI carries the arrangement, tempo and meter, without audio. For **Separate pad tracks (ZIP)**, select WAV or AIFF: all files share a start and length and include pad processing before Master. The archive is limited to 60 MB for tablet memory use.
+
+
 ## Android APK
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated:v1 -->
 
@@ -105,13 +171,27 @@ If the sample has a regular pulse, the sample editor shows an estimated BPM. Tap
 
 The APK requires Android 9 or newer and an up-to-date Android System WebView. Install it from Downloads. Android may ask for permission to install apps from the file manager or browser used to open it.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:0fdc83408fc0a62032e41356cea0910f0f4ceb0fb8a1e02db5630928252af8e2 -->
+
 ### Arrangement and library
+
+- For sharper harmonics, open **Effects → Saturation**, select **Wavefold**, and raise the amount. Use Mix to blend it with the original sound. Wavefold works on a pad or Master and is included in audio export. Opening a `.sajo` project that uses Wavefold requires a build with this shape.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated-section:v1:813721a04930d3bb17943fc6f1d70603aaf87b871f0a0d5fd33721693ced1375 -->
 
-- The top tabs switch among the full-width **Pads** surface, **Sample** editing, and **Sequence**. The selected pad, transport and bank controls stay available.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:21c5bf09f03fac0a6a41670f61b80a9230b5d68e5576d35c2ba68521d5c38823 -->
+
+- The top tabs switch among **Pads**, **Sequence**, **Mixer**, and **Effects**. Sample editing is in the waveform panel on **Pads**. The selected pad, transport and bank controls stay available.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - Bank buttons **A–D** address 16 independent pads each. New projects start with the factory kit in A and empty banks B–D. The kit selector applies to the current bank only; imported pads are preserved when switching kits.
 <!-- coderabbit-ai-generated:v1 -->
 
@@ -121,19 +201,59 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:18d3c749cfdc925ed996f2b02eb2b5eb1fc118ba887ef1f13d500005613baf6c -->
 
-- **Steps** shows the current bank. **Piano Roll** uses the selected pad as its instrument. **Song** arranges patterns A–D across four tracks per bank and eight bars. Playback and WAV export include the other banks even while editing the visible bank.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:115aa86abd32d7d8f57dd1208df0ff51ead8c41189a2212e3754e21d73c3fe6f -->
+
+- **Steps** shows the current bank. Choose a pattern length of 1, 2, or 4 bars and use **Bar 1–4** to edit each bar in Steps or Piano Roll. Shortening a pattern hides later bars without erasing them; extending it restores them. Playback, recording, Note Repeat, copy, resampling, and export use the full pattern.
+- **Song** has 32 bars and four tracks per bank. Select A–D and tap an empty bar to place the full pattern. Choose **Move** and tap a block and destination; **Erase** removes a single bar. Adjacent bars using the same pattern play through its bars in order. Swipe sideways to reach later bars. Song playback and export include every bank.
+- **16 Levels** on Pads plays the selected pad across all 16 pads. Choose **Velocity** for 10–100% or **Pitch** for −8 to +7 semitones; arm Record to capture these one-shot variations in Piano Roll. Choose the source using the green pad display. Note Repeat and 16 Levels are separate performance modes.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:26fd4309882b379ea20c2ca9c5788db80258ea9d06646ce2d409017044b2e8fd -->
+
+- Projects saved by this version use the newer .sajo format. SAJO opens older projects; earlier releases cannot open the new format.
+
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+<!-- /coderabbit-ai-generated:v1 -->
+
 - Tap the time signature beside the metronome to choose **2/4, 3/4, 4/4, 5/4, 6/8** or **7/8**, straight sixteenths or a triplet grid, the click level, and a one- or two-bar count-in. Changing the grid keeps events at their original times. Shorter bars hide later events; lengthen the bar to restore them. Playback and WAV export use the selected meter.
 
 <!-- /coderabbit-ai-generated:v1 -->
-- **Sample** offers Pitch from −24 to +24 semitones, Reverse, note looping, four choke groups, and RePitch to 1 or 2 beats or 1 or 2 bars. RePitch changes speed and pitch together.
 <!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:be8ad57cf741a9bb33b0a0b9172b09941fa874ae65df7a2a19160c7e0f8f5f06 -->
+<!-- coderabbit-ai-generated-section:v1:cc5642e065dc57fb7d81ea66acc33b63f66e2290dd03e9234acbb2cbbd492dae -->
 
-- **Appearance** provides Porcelain light, brushed Graphite dark, Blue Slate, Smoked Pine, Dusty Plum and Warm Sand. Change each theme using color pickers or HEX codes; palettes are saved on the current device and can be reset.
-- **Mixer** provides vertical faders, left/right pan sliders, pitch, mute/solo and individual FX shortcuts. Use the arrows or the channel scroll slider to see all 16 pads while the Master fader and output meter stay visible. **Mix / Master** provides the same controls in a table.
-- **Effects** lists the inserts for the selected pad or Master. Open an insert to see its interactive graph, parameter sliders and numeric controls. WAV export uses the same effects.
-- Click the pad display in any tab to pick a pad from any bank. In **Sample**, spread or pinch two fingers over the waveform to zoom around their midpoint, including in Chop mode.
+- **Pads → Sample waveform → Edit / Chop** offers Pitch from −24 to +24 semitones, Reverse, note looping, four choke groups, and RePitch to 1 or 2 beats or 1 or 2 bars. RePitch changes speed and pitch together.
+
+<!-- /coderabbit-ai-generated:v1 -->
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:2a66d6e4159acdf9ba9ec494b6ac8b161ea0cdbfeff0b654619a17e847ed5da0 -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ac5e056065191fb3e084a50017e85faf5b9314e7907c889a2255bb7c51846d91 -->
+
+- **Mixer** provides vertical faders, left/right pan sliders, pitch, mute/solo and individual FX shortcuts. Use the arrows or horizontal slider to see the remaining channels. The fixed Master strip has a fader, a numeric level control, and a peak meter with a dBFS readout.
+
+<!-- /coderabbit-ai-generated:v1 -->
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:a3789e86902d1079fbb890485e6c548f2e38670c22be21b7be0e553ef780ae5d -->
+
+- **Effects** lists compressor, saturation (including Wavefold), delay and reverb for the selected pad or Master. Open an effect to see its interactive graph, sliders and numeric controls. WAV export uses the same effects.
+
+<!-- /coderabbit-ai-generated:v1 -->
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:545062f2e1bb1a4c6ee31c20e66bb4a1e3fb148b359df3de5b540bff46bd0f76 -->
+
+- Click the green pad display in any tab to pick a pad from any bank. On **Pads**, spread or pinch two fingers over the waveform to zoom around their midpoint, including in Chop mode.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 - **Resample to pad** renders a pattern or song using mix and effects settings. It can record before Master FX and level, and replaces the target pad’s previous sound and inserts.
@@ -177,7 +297,15 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:25780fbea3ed5ff47032d1d7b0ce40a6d24068182875b9c3c066dcb7367b65c3 -->
 
-- **Sample → Mic → Live Record** loads a microphone take directly to the selected pad. The APK records native PCM WAV after Android grants microphone access. On Android 10+, **Device audio** separately requests Android’s recording consent and captures eligible audio playing in other apps. It excludes SAJO’s built-in player and respects the other app’s capture restrictions. Choose **Stop & load** to finish, or wait for the recording to end automatically after up to a minute.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:13fee65486e77af1e1d53bef0b88c2afba70daebb7b286ee290518135f73009d -->
+
+- **Pads → Sample waveform → Mic → Live Record** loads a microphone take directly to the selected pad.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+The APK records native PCM WAV after Android grants microphone access. On Android 10+, **Device audio** separately requests Android’s recording consent and captures eligible audio playing in other apps. It excludes SAJO’s built-in player and respects the other app’s capture restrictions. Choose **Stop & load** to finish, or wait for the recording to end automatically after up to a minute.
 - The APK uses native HTTPS for library search and audio fetch. If WebView cannot decode a public remote audio file, the Android decoder can try converting it to WAV.
 
 <!-- /coderabbit-ai-generated:v1 -->

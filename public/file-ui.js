@@ -1,6 +1,11 @@
+import { encodeAiff, encodeMidi, audioEvents } from './export-formats.js';
+import { channelAudible } from './mix.js';
+import { padLabel } from './banks.js';
+import { TICKS_PER_QUARTER } from './rhythm.js';
+import { zipTracks } from './track-zip.js';
 import { encodeWav, renderAudio } from './audio.js?v=0.11.0';
 import { encodeMp3 } from './encode-mp-three.js';
-import { MAX_PROJECT_FILE, readProjectFile, writeProjectFile } from './project-file.js?v=0.11.0';
+import { MAX_PROJECT_FILE, readProjectFile, writeProjectFile } from './project-file.js?v=0.12.0';
 import { newProjectId, projectAddress } from './project-menu.js?v=0.11.0';
 import { writeProject } from './storage.js?v=0.11.0';
 
@@ -12,12 +17,12 @@ const bitrates = [128, 192, 256, 320];
 
 export function outputOptions(data = {}) {
   data ??= {};
-  const format = data.format === 'mp3' ? 'mp3' : 'wav';
-  const rate = rates.includes(data.rate) && (data.rate !== 96000 || format === 'wav') ? data.rate : defaults.rate;
-  return { format, rate, bits: data.bits === 24 ? 24 : 16, kbps: bitrates.includes(data.kbps) ? data.kbps : defaults.kbps };
+  const format = ['mp3', 'aiff', 'midi'].includes(data.format) ? data.format : 'wav';
+  const rate = rates.includes(data.rate) && (data.rate !== 96000 || format !== 'mp3') ? data.rate : defaults.rate;
+  return { format, rate, bits: data.bits === 32 && format === 'wav' ? 32 : data.bits === 24 ? 24 : 16, kbps: bitrates.includes(data.kbps) ? data.kbps : defaults.kbps };
 }
 
-function createFileTarget(dialog, link, nativeButton) {
+export function createFileTarget(dialog, link, nativeButton) {
   let url;
   let nativeGeneration = 0;
   function clear() {
@@ -127,7 +132,7 @@ export function bindFileMenu(db) {
   };
 }
 
-export function connectProjectFiles({ project, getSample, isSong, mixHasAudio, onchange, files }) {
+export function connectProjectFiles({ project, getSample, getName, isSong, mixHasAudio, onchange, files }) {
   files.attachSave(onchange.flush);
   for (const node of document.querySelectorAll('[data-project-file-action]')) node.hidden = false;
   const dialog = $('output-dialog');
@@ -142,6 +147,7 @@ export function connectProjectFiles({ project, getSample, isSong, mixHasAudio, o
   const rate = $('output-rate');
   const bits = $('output-bits');
   const kbps = $('output-kbps');
+  const track = $('output-track');
 
   function values() {
     return outputOptions({ format: format.value, rate: +rate.value, bits: +bits.value, kbps: +kbps.value });
@@ -150,7 +156,11 @@ export function connectProjectFiles({ project, getSample, isSong, mixHasAudio, o
     const options = values();
     $('output-rate-96').disabled = options.format === 'mp3';
     rate.value = options.rate;
-    $('output-bit-field').hidden = options.format === 'mp3';
+    bits.value = options.bits;
+    $('output-float').disabled = options.format !== 'wav';
+    $('output-rate-field').hidden = options.format === 'midi';
+    $('output-track-field').hidden = mode === 'settings' || !['wav', 'aiff'].includes(options.format);
+    $('output-bit-field').hidden = !['wav', 'aiff'].includes(options.format);
     $('output-kbps-field').hidden = options.format !== 'mp3';
     if (reset) {
       renderToken = null;
@@ -171,11 +181,12 @@ export function connectProjectFiles({ project, getSample, isSong, mixHasAudio, o
     $('output-title').textContent = next === 'settings' ? 'Project settings' : 'Export audio';
     $('output-scope-field').hidden = next === 'settings';
     $('output-scope').value = song ? 'song' : 'pattern';
+    track.value = 'mix';
     exportButton.textContent = next === 'settings' ? 'Save settings' : 'Render audio';
     sync(true);
     dialog.showModal();
   }
-  for (const node of [format, rate, bits, kbps, $('output-scope')]) node.addEventListener('change', () => sync(true));
+  for (const node of [format, rate, bits, kbps, track, $('output-scope')]) node.addEventListener('change', () => sync(true));
   $('file-project-settings').addEventListener('click', () => openOutput('settings'));
   $('file-export').addEventListener('click', () => openOutput('export'));
   $('export').addEventListener('click', () => openOutput('export'));
@@ -191,30 +202,63 @@ export function connectProjectFiles({ project, getSample, isSong, mixHasAudio, o
       return;
     }
     const song = $('output-scope').value === 'song';
-    if (!mixHasAudio(song)) {
+    const sequence = structuredClone({ ...project, samples: {} });
+    const pads = new Set();
+    const solo = sequence.settings.some((settings) => settings.solo);
+    let hasNotes = false;
+    const duration = audioEvents(sequence, song, (pad) => {
+      hasNotes = true;
+      if (getSample(pad) && channelAudible(sequence.settings, pad, solo)) pads.add(pad);
+    });
+    if (options.format === 'midi' ? !hasNotes : !mixHasAudio(song) && !(track.value === 'tracks' && pads.size)) {
       outputStatus.textContent = song ? 'Add audible clips in Sequence → Song, or choose Current pattern.'
         : 'Add a hit in Sequence → Steps, or open a template to export a beat.';
       return;
     }
     const scope = song ? 'song' : 'pattern-' + 'ABCD'[project.active];
-    const filename = baseName(project.name) + '-' + scope + '.' + options.format;
+    const filename = baseName(project.name) + '-' + scope;
+    const ext = options.format === 'midi' ? 'mid' : options.format;
+    const encodePcm = options.format === 'aiff' ? encodeAiff : encodeWav;
     const token = {};
     renderToken = token;
     exportButton.disabled = true;
     out.clear();
     outputStatus.textContent = 'Rendering audio…';
     try {
-      const audio = await renderAudio(project, getSample, { song, rate: options.rate });
+      if (options.format === 'midi') {
+        out.set(new Blob([encodeMidi(sequence, song, getName)], { type: 'audio/midi' }), filename + '.mid', 'midi');
+        outputStatus.textContent = 'MIDI ready · tempo, meter and pad tracks.';
+        return;
+      }
+      const samples = Array.from({ length: sequence.settings.length }, (_, pad) => getSample(pad));
+      if (['wav', 'aiff'].includes(options.format) && track.value === 'tracks') {
+        const bytes = Math.ceil(duration / TICKS_PER_QUARTER * 60 / sequence.bpm * options.rate) * 2 * (options.bits / 8);
+        if (!pads.size || (bytes + 1024) * pads.size > 60 * 1024 * 1024) {
+          outputStatus.textContent = 'Use a shorter range or a lower sample rate to keep the track ZIP below 60 MB.';
+          return;
+        }
+        const entries = [];
+        for (const pad of [...pads].sort((a, b) => a - b)) {
+          outputStatus.textContent = 'Rendering track ' + (entries.length + 1) + ' of ' + pads.size + '…';
+          const audio = await renderAudio(sequence, samples, { song, rate: options.rate, preMaster: true, isolatedPad: pad });
+          if (renderToken !== token) return;
+          entries.push({ name: padLabel(pad) + '-' + baseName(getName(pad)) + '.' + ext, buffer: encodePcm(audio.channels, audio.rate, options.bits) });
+        }
+        out.set(zipTracks(entries), filename + '-tracks.zip', 'zip');
+        outputStatus.textContent = entries.length + ' aligned stereo tracks · pad FX included · before Master.';
+        return;
+      }
+      const audio = await renderAudio(sequence, samples, { song, rate: options.rate });
       if (renderToken !== token) return;
       const blob = options.format === 'mp3'
         ? await encodeMp3(audio.channels, audio.rate, options.kbps, (fraction) => {
           if (renderToken === token) outputStatus.textContent = 'Encoding MP3… ' + Math.round(fraction * 100) + '%';
         }, () => renderToken !== token)
-        : new Blob([encodeWav(audio.channels, audio.rate, options.bits)], { type: 'audio/wav' });
+        : new Blob([encodePcm(audio.channels, audio.rate, options.bits)], { type: 'audio/' + ext });
       if (renderToken !== token) return;
       outputStatus.textContent = 'Ready to save · ' + options.rate.toLocaleString() + ' Hz · ' +
-        (options.format === 'mp3' ? options.kbps + ' kbps MP3' : options.bits + ' bit WAV') + ' · Stereo';
-      out.set(blob, filename, options.format);
+        (options.format === 'mp3' ? options.kbps + ' kbps MP3' : options.bits + ' bit ' + ext.toUpperCase()) + ' · Stereo';
+      out.set(blob, filename + '.' + ext, options.format);
     } catch (error) {
       if (renderToken === token) outputStatus.textContent = 'Audio export failed. ' + (error.message || 'Try again.');
     } finally {
@@ -232,7 +276,7 @@ export function connectProjectFiles({ project, getSample, isSong, mixHasAudio, o
     try {
       const blob = writeProjectFile(project);
       saveTarget.set(blob, baseName(project.name) + '.sajo', 'project');
-      message.textContent = 'Includes the beat, settings and imported samples.';
+      message.textContent = 'Includes the beat, settings and imported samples. Saved files require this version of SAJO or newer.';
     } catch (error) {
       message.textContent = error.message || 'Could not prepare the project file.';
     }

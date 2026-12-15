@@ -1,13 +1,14 @@
 import { rhythmFor, noteTicks } from './rhythm.js';
 import { padSlots, padLabel } from './banks.js';
-import { BARS, LANES, blankNotes, notesAt } from './song.js';
+import { BARS, LANES, blankNotes, notesAt, patternLength } from './song.js';
 import { clamp, PATTERNS } from './audio.js?v=0.11.0';
 
 const KEYS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const labels = Array.from({ length: 4 }, (_, index) => 'var(--pad-' + (index + 1) + ')');
+const patternColors = ['#d7a05c', '#83b7a0', '#8e9bc5', '#c994a7'];
 const noteLabel = (note) => KEYS[note % 12] + (Math.floor(note / 12) - 1);
 
-export function connectArranger({ project, getName, selectedPad, activeBank, selectPad, onChange, onMode, listen }) {
+export function connectArranger({ project, getName, selectedPad, activeBank, selectPad, onChange, onMode, listen, editBar, announce }) {
   const $ = (id) => document.getElementById(id);
   const tabs = [...document.querySelectorAll('[data-mode]')];
   let mode = 'steps';
@@ -15,17 +16,34 @@ export function connectArranger({ project, getName, selectedPad, activeBank, sel
   let pointer = -1;
   let lastMarked = null;
   let pianoMark = null;
+  let paintPattern = 0;
+  let moveSource = null;
+  const songPalette = $('song-palette');
+  for (const [index, label] of [...PATTERNS, 'Erase', 'Move'].entries()) {
+    const node = document.createElement('button');
+    node.type = 'button';
+    node.className = 'secondary';
+    node.textContent = label;
+    node.setAttribute('aria-label', index === 4 ? 'Erase a song bar' : index === 5 ? 'Move a song block' : 'Place pattern ' + label);
+    node.setAttribute('aria-pressed', index === 0);
+    node.addEventListener('click', () => {
+      paintPattern = index >= 4 ? 3 - index : index;
+      moveSource = null;
+      [...songPalette.children].forEach((item, i) => item.setAttribute('aria-pressed', i === index));
+    });
+    songPalette.append(node);
+  }
   function render() {
     const rhythm = rhythmFor(project);
-    $('sequence-caption').textContent = mode === 'song' ? rhythm.meter + ' · 4 tracks per bank · 8 bars' :
-      rhythm.meter + ' · ' + rhythm.steps.length + ' steps' + (mode === 'piano' ? ' · Chromatic notes' : ' · 1 bar');
+    $('sequence-caption').textContent = mode === 'song' ? rhythm.meter + ' · 4 tracks per bank · 32 bars' :
+      rhythm.meter + ' · bar ' + (editBar() + 1) + ' / ' + patternLength(project, project.active);
     if (mode === 'piano') renderPiano();
     else if (mode === 'song') renderSong();
   }
-  function mark(bar, step) {
+  function mark(bar, step, patternBar = 0) {
     if (mode === 'piano') {
       pianoMark?.classList.remove('current');
-      pianoMark = $('piano-grid').querySelector('[data-piano-step="' + step + '"]');
+      pianoMark = patternBar === editBar() ? $('piano-grid').querySelector('[data-piano-step="' + step + '"]') : null;
       pianoMark?.classList.add('current');
     }
     if (mode !== 'song' || pointer === bar) return;
@@ -53,22 +71,55 @@ export function connectArranger({ project, getName, selectedPad, activeBank, sel
       const lane = bank * 4 + group;
       const track = document.createElement('span');
       track.className = 'song-track';
-      track.style.color = labels[group];
+      track.style.borderLeft = '4px solid ' + labels[group];
       track.textContent = label;
       fragment.append(track);
       for (let bar = 0; bar < BARS; bar++) {
-        const clip = document.createElement('select');
+        const clip = document.createElement('button');
+        clip.type = 'button';
         clip.className = 'song-clip';
-        clip.style.setProperty('--clip-color', labels[group]);
-        clip.setAttribute('aria-label', label + ', bar ' + (bar + 1));
-        clip.add(new Option('—', -1));
-        PATTERNS.forEach((letter, index) => clip.add(new Option('Pattern ' + letter, index)));
-        clip.value = project.song[lane][bar];
-        clip.classList.toggle('populated', Number(clip.value) >= 0);
-        clip.addEventListener('change', () => {
-          project.song[lane][bar] = Number(clip.value);
-          clip.classList.toggle('populated', Number(clip.value) >= 0);
-          onChange();
+        const current = project.song[lane][bar];
+        clip.style.setProperty('--clip-color', current < 0 ? labels[group] : patternColors[current]);
+        clip.setAttribute('aria-label', label + ', bar ' + (bar + 1) + ', ' + (current < 0 ? 'empty' : 'pattern ' + PATTERNS[current]));
+        clip.textContent = current < 0 ? '+' : PATTERNS[current];
+        clip.classList.toggle('populated', current >= 0);
+        clip.classList.toggle('moving', Boolean(moveSource && moveSource.lane === lane && bar >= moveSource.start && bar < moveSource.start + moveSource.length));
+        clip.addEventListener('click', () => {
+          if (paintPattern === -2) {
+            if (!moveSource) {
+              if (current < 0) { announce('Choose a block to move.'); return; }
+              let run = bar;
+              while (run > 0 && project.song[lane][run - 1] === current) run--;
+              const size = patternLength(project, current);
+              const start = run + Math.floor((bar - run) / size) * size;
+              let length = 0;
+              while (length < size && project.song[lane][start + length] === current) length++;
+              moveSource = { lane, start, length, pattern: current };
+              announce('Tap an empty destination for pattern ' + PATTERNS[current] + '.');
+            } else {
+              const source = moveSource;
+              const destination = project.song[lane];
+              if (bar + source.length > BARS || destination.slice(bar, bar + source.length).some((value, i) =>
+                value !== -1 && !(lane === source.lane && bar + i >= source.start && bar + i < source.start + source.length))) {
+                announce('Choose a destination with enough empty bars.');
+                return;
+              }
+              project.song[source.lane].fill(-1, source.start, source.start + source.length);
+              destination.fill(source.pattern, bar, bar + source.length);
+              moveSource = null;
+              onChange();
+            }
+          } else if (paintPattern < 0) project.song[lane][bar] = -1;
+          else {
+            const length = patternLength(project, paintPattern);
+            if (bar + length > BARS || project.song[lane].slice(bar, bar + length).some((value) => value !== -1)) {
+              announce('Not enough empty bars. Erase a bar first or choose another position.');
+              return;
+            }
+            project.song[lane].fill(paintPattern, bar, bar + length);
+          }
+          if (paintPattern !== -2) onChange();
+          renderSong();
         });
         fragment.append(clip);
       }
@@ -111,7 +162,7 @@ export function connectArranger({ project, getName, selectedPad, activeBank, sel
         paintCell(cell, rhythm, pattern, pad, key, step);
         cell.addEventListener('click', () => {
           const tick = rhythm.steps[step].tick;
-          const notes = notesAt(project, pattern, tick);
+          const notes = notesAt(project, pattern, tick, editBar());
           const index = notes.findIndex((note) => note.pad === pad && note.key === key);
           if (erase && index === -1) return;
           if (erase) notes.splice(index, 1);
@@ -138,11 +189,11 @@ export function connectArranger({ project, getName, selectedPad, activeBank, sel
   }
   function paintCell(cell, rhythm, pattern, pad, key, step) {
     const tick = rhythm.steps[step].tick;
-    const note = notesAt(project, pattern, tick).find((entry) => entry.pad === pad && entry.key === key);
+    const note = notesAt(project, pattern, tick, editBar()).find((entry) => entry.pad === pad && entry.key === key);
     let tail = false;
     if (!note) for (const event of rhythm.events) {
       if (event.tick >= tick || tail) break;
-      tail = notesAt(project, pattern, event.tick)
+      tail = notesAt(project, pattern, event.tick, editBar())
         .some((entry) => entry.pad === pad && entry.key === key && event.tick + noteTicks(entry) > tick);
     }
     cell.classList.toggle('tail', tail);
@@ -159,6 +210,8 @@ export function connectArranger({ project, getName, selectedPad, activeBank, sel
     ['steps', 'piano', 'song'].forEach((view) => { $(view + '-view').hidden = view !== mode; });
     $('clear').hidden = mode === 'song';
     $('patterns').hidden = mode === 'song';
+    $('copy-pattern').hidden = mode === 'song';
+    $('pattern-bar-controls').hidden = mode === 'song';
     render();
   }));
   $('piano-pad').addEventListener('change', () => selectPad(Number($('piano-pad').value)));

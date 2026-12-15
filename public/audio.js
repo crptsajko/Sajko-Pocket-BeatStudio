@@ -1,7 +1,7 @@
 import { rhythmFor, tickTime } from './rhythm.js';
 import { createMixGraph } from './mix.js';
 import { PAD_COUNT, defaultPadSettings } from './banks.js';
-import { eachEvent, noteSettings, songBars } from './song.js';
+import { eachEvent, noteSettings, songBars, patternLength } from './song.js';
 
 export const STEPS = 16;
 export const PATTERNS = ['A', 'B', 'C', 'D'];
@@ -139,6 +139,13 @@ function startVoice(context, destination, sample, settings, at) {
   let stopsAt = end;
   return {
     source: voice,
+    progress(now = context.currentTime) {
+      if (now < at || now >= stopsAt) return null;
+      const elapsed = (now - at) * speed / cycle;
+      const position = looping ? elapsed % 1 : Math.min(1, elapsed);
+      return settings.reverse ? settings.end - position * (settings.end - settings.start) :
+        settings.start + position * (settings.end - settings.start);
+    },
     get end() { return stopsAt; },
     cut(when) {
       if (when >= stopsAt) return;
@@ -214,21 +221,21 @@ export function click(context, destination, at, downbeat, volume = 80) {
   return source;
 }
 
-export async function renderAudio(project, samples, { song = false, preMaster = false, rate = 44100 } = {}) {
-  const bars = song ? songBars(project) : 1;
+export async function renderAudio(project, samples, { song = false, preMaster = false, rate = 44100, isolatedPad } = {}) {
+  const bars = song ? songBars(project) : patternLength(project, project.active);
   const rhythm = rhythmFor(project);
   const barSeconds = tickTime(rhythm.ticks, project.bpm);
   const frames = Math.round(barSeconds * bars * rate);
   const context = new OfflineAudioContext(2, frames * (song ? 1 : 2), rate);
-  const graph = createMixGraph(context, context.destination, project, preMaster);
+  const graph = createMixGraph(context, context.destination, project, preMaster, isolatedPad);
   const player = createPadPlayer(context, graph);
-  for (let bar = 0; bar < (song ? bars : 2); bar++) {
+  for (let bar = 0; bar < (song ? bars : bars * 2); bar++) {
     for (const { tick } of rhythm.events) {
       const time = bar * barSeconds + tickTime(tick, project.bpm, project.swing);
       eachEvent(project, song ? bar : -1, 0, (pad, note) => {
         const sample = typeof samples === 'function' ? samples(pad) : samples[pad];
         player.play(pad, sample, project.settings[pad], note, project.bpm, time);
-      }, tick);
+      }, tick, bar % bars);
     }
   }
   const rendered = await context.startRendering();
@@ -244,20 +251,27 @@ export async function renderPattern(project, samples, song = false, preMaster = 
 export function encodeWav(channels, rate, bits = 16) {
   const count = channels.length;
   const frames = channels[0].length;
-  const bytes = bits === 24 ? 3 : 2;
+  const bytes = bits === 32 ? 4 : bits === 24 ? 3 : 2;
   const size = frames * count * bytes;
-  const view = new DataView(new ArrayBuffer(44 + size));
+  const float = bits === 32;
+  const header = float ? 58 : 44;
+  const padding = size % 2;
+  const view = new DataView(new ArrayBuffer(header + size + padding));
   const write = (offset, string) => [...string].forEach((letter, index) => view.setUint8(offset + index, letter.charCodeAt(0)));
-  write(0, 'RIFF'); view.setUint32(4, 36 + size, true);
-  write(8, 'WAVE'); write(12, 'fmt '); view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true); view.setUint16(22, count, true);
+  write(0, 'RIFF'); view.setUint32(4, header - 8 + size + padding, true);
+  write(8, 'WAVE'); write(12, 'fmt '); view.setUint32(16, float ? 18 : 16, true);
+  view.setUint16(20, bits === 32 ? 3 : 1, true); view.setUint16(22, count, true);
   view.setUint32(24, rate, true); view.setUint32(28, rate * count * bytes, true);
   view.setUint16(32, count * bytes, true); view.setUint16(34, bytes * 8, true);
-  write(36, 'data'); view.setUint32(40, size, true);
-  for (let frame = 0, offset = 44; frame < frames; frame++) {
+  if (float) {
+    write(38, 'fact'); view.setUint32(42, 4, true); view.setUint32(46, frames, true);
+  }
+  write(header - 8, 'data'); view.setUint32(header - 4, size, true);
+  for (let frame = 0, offset = header; frame < frames; frame++) {
     for (const channel of channels) {
       const signal = clamp(channel[frame], -1, 1);
-      if (bytes === 3) {
+      if (bytes === 4) view.setFloat32(offset, channel[frame], true);
+      else if (bytes === 3) {
         const value = Math.round(signal * (signal < 0 ? 8388608 : 8388607));
         view.setUint16(offset, value & 65535, true);
         view.setInt8(offset + 2, value >> 16);

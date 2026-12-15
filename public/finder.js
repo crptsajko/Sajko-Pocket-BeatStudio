@@ -23,6 +23,34 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
   const native = globalThis.SajoFiles;
   const status = $('live-status');
   const live = $('live-start');
+  const input = $('mic-input');
+  const sourceType = $('record-source');
+  const check = $('mic-check');
+  const meter = $('mic-level');
+  let inputId = '';
+  try { inputId = localStorage.getItem('sajo-mic-input') || ''; } catch { /* session only */ }
+  function syncMic() {
+    const visible = !videoMode && sourceType.value === 'mic';
+    $('mic-input-field').hidden = check.hidden = !visible;
+    if (!visible) meter.hidden = true;
+    input.disabled = Boolean(session);
+    check.disabled = Boolean(session && !session.check);
+    check.textContent = session?.check ? 'Stop check' : 'Check level';
+  }
+  async function refreshInputs() {
+    const devices = native?.micInputs ? JSON.parse(native.micInputs()) :
+      (await navigator.mediaDevices?.enumerateDevices() ?? [])
+        .filter((device) => device.kind === 'audioinput' && device.deviceId && device.deviceId !== 'default')
+        .map((device, i) => ({ id: device.deviceId, name: device.label || 'Microphone ' + (i + 1) }));
+    input.replaceChildren(new Option('System default', ''), ...devices.map(({ id, name }) => new Option(name, id)));
+    input.value = devices.some(({ id }) => id === inputId) ? inputId : '';
+  }
+  input.addEventListener('change', () => {
+    inputId = input.value;
+    try { localStorage.setItem('sajo-mic-input', inputId); } catch { /* session only */ }
+  });
+  const requestInputs = () => void refreshInputs().catch(() => {});
+  navigator.mediaDevices?.addEventListener('devicechange', requestInputs);
   let session;
   let search;
   let videoPoll;
@@ -127,6 +155,7 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
 
   if (native?.deviceAudioAvailable()) $('record-source').add(new Option('Device audio · Android', 'device'));
   $('record-source').addEventListener('change', () => {
+    syncMic();
     if (!session) status.textContent = $('record-source').value === 'device'
       ? 'Records audio from other Android apps that allow capture. The built-in YouTube player is for listening.'
       : 'Saves a microphone recording to this pad. Up to 60 seconds.';
@@ -147,6 +176,7 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
       live.disabled = youtube;
       live.textContent = youtube ? 'Device Record' : '● Live Record';
       $('record-source').value = youtube && native?.deviceAudioAvailable() ? 'device' : 'mic';
+      syncMic();
       status.textContent = youtube
         ? native ? 'Set IN and OUT in the Android video window to record from an external player.' : 'Play a link to preview it and set a recording range.'
         : 'Saves a recording to this pad. Up to 60 seconds.';
@@ -259,21 +289,41 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
     clearTimeout(current.timer);
     clearInterval(current.poll);
     if (current.stream) current.stream.getTracks().forEach((track) => track.stop());
+    if (current.meterContext) void current.meterContext.close().catch(() => {});
     if (session !== current) return false;
     session = undefined;
     live.textContent = videoMode ? 'Device Record' : '● Live Record';
     $('record-source').disabled = videoMode;
     live.disabled = videoMode;
     live.setAttribute('aria-pressed', 'false');
+    meter.hidden = true;
+    syncMic();
     return !current.cancelled;
   }
 
   async function startMic(current) {
     try {
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error();
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false } });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+        ...(input.value ? { deviceId: { exact: input.value } } : {}) } });
       current.stream = stream;
       if (current.cancelled || session !== current) { complete(current); return; }
+      requestInputs();
+      if (current.check) {
+        const context = current.meterContext = new AudioContext();
+        await context.resume();
+        if (session !== current) return;
+        const analyser = context.createAnalyser();
+        context.createMediaStreamSource(stream).connect(analyser);
+        const values = new Float32Array(analyser.fftSize);
+        meter.hidden = false;
+        current.poll = setInterval(() => {
+          analyser.getFloatTimeDomainData(values);
+          meter.value = values.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
+        }, 70);
+        status.textContent = 'Checking input level. No audio is being saved.';
+        return;
+      }
       const recorder = new MediaRecorder(stream);
       const chunks = [];
       current.recorder = recorder;
@@ -300,13 +350,18 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
 
   function startNative(current) {
     const mic = current.source === 'mic';
-    if (mic) native.startMic();
+    if (mic && native.startMicInput) native.startMicInput(Number(input.value), Boolean(current.check));
+    else if (mic) native.startMic();
     else native.startDeviceAudio();
     current.poll = setInterval(() => {
       const state = mic ? native.micStatus() : native.deviceAudioStatus();
       if (!mic && state === 'armed') {
         live.textContent = '■ Stop waiting';
         status.textContent = 'Waiting for permitted audio. Start playback in the external app.';
+      } else if (state === 'recording' && current.check) {
+        meter.value = native.micPeak();
+        meter.hidden = false;
+        status.textContent = 'Checking input level. No audio is being saved.';
       } else if (state === 'recording') {
         live.textContent = '■ Stop & load';
         status.textContent = mic ? 'Recording microphone…' : 'Recording permitted device audio. Return here to stop.';
@@ -321,6 +376,25 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
     }, 250);
   }
 
+  check.addEventListener('click', () => {
+    if (session?.check) {
+      const current = session;
+      current.cancelled = true;
+      native?.stopMic(true);
+      complete(current);
+      status.textContent = 'Input check stopped.';
+      return;
+    }
+    if (session) return;
+    const current = { pad: getPad(), source: 'mic', check: true };
+    session = current;
+    sourceType.disabled = live.disabled = true;
+    syncMic();
+    status.textContent = 'Waiting for microphone…';
+    if (native?.startMicInput) startNative(current);
+    else void startMic(current);
+  });
+
   live.addEventListener('click', () => {
     if (session) {
       if (session.recorder?.state === 'recording') session.recorder.stop();
@@ -332,6 +406,8 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
     const current = { pad: getPad(), source: $('record-source').value };
     session = current;
     $('record-source').disabled = true;
+    syncMic();
+    check.disabled = true;
     status.textContent = 'Waiting for permission…';
     live.setAttribute('aria-pressed', 'true');
     if (native) startNative(current);
@@ -342,6 +418,8 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
     reset() {
       changeView(false);
       $('record-source').value = 'mic';
+      syncMic();
+      requestInputs();
       status.textContent = 'Saves a recording to this pad. Up to 60 seconds.';
     },
     close() {

@@ -26,7 +26,7 @@ export function createLivePads(play, onToggle = () => {}) {
   }
 
   return {
-    async press(pad, mode, token) {
+    async press(pad, mode, token, note) {
       const toggle = mode === 'toggle';
       const map = toggle ? toggles : mode === 'hold' ? held : null;
       const key = toggle ? pad : token;
@@ -40,7 +40,7 @@ export function createLivePads(play, onToggle = () => {}) {
       const currentGeneration = generation;
       const current = () => !entry.cancelled && generation === currentGeneration;
       try {
-        const voice = await play(pad, toggle, current);
+        const voice = await play(pad, toggle, current, note);
         if (!voice || !current()) {
           voice?.release();
           forget(entry);

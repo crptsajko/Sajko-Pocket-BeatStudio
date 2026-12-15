@@ -16,9 +16,9 @@ const externalEncoder = {
     builder.onResolve({ filter: /^\.\/lame-encoder\.js$/ }, (args) => ({ path: args.path, external: true }));
   },
 };
-const [template, style, icon, app, worklet, encoder, license, lgpl, gpl] = await Promise.all([
+const [template, style, icon, app, worklet, stemWorker, encoder, license, lgpl, gpl] = await Promise.all([
   read('public/index.html'), read('public/studio.css'), read('public/mark.svg'),
-  bundle('public/studio.js', { plugins: [externalEncoder] }), bundle('public/take-worklet.js'),
+  bundle('public/studio.js', { plugins: [externalEncoder] }), bundle('public/take-worklet.js'), bundle('public/stem-worker.js'),
   read('public/lame-encoder.js'), read('public/licenses/lamejs-license.txt'), read('public/licenses/lamejs-lgpl-v3.txt'), read('public/licenses/lamejs-gpl-v3.txt'),
 ]);
 const base64 = (content) => Buffer.from(content).toString('base64');
@@ -29,9 +29,10 @@ const makeModules = `(() => {
     const bytes = Uint8Array.from(atob(document.getElementById(id).textContent.trim()), (c) => c.charCodeAt(0));
     return URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' }));
   };
-  let mp3Url, workletUrl;
+  let mp3Url, workletUrl, stemWorkerUrl;
   window.SajoPortable = {
     get mp3Url() { return mp3Url ||= toModule('portable-lame-module'); },
+    get stemWorkerUrl() { return stemWorkerUrl ||= toModule('portable-stem-worker'); },
     get workletUrl() { return workletUrl ||= toModule('portable-take-worklet'); },
   };
 })();`;
@@ -45,6 +46,7 @@ const offline = template
        Corresponding source: https://github.com/shijinyu/lamejs/tree/1fb0ef5fa177413107e2e107d054a9b994e3f79c
 ${[license, lgpl, gpl].join('\n\n').replace(/--/g, '—')} -->
   <script type="application/octet-stream" id="portable-lame-module">${base64(encoder)}</script>
+  <script type="application/octet-stream" id="portable-stem-worker">${base64(stemWorker)}</script>
   <script type="application/octet-stream" id="portable-take-worklet">${base64(worklet)}</script>
   <script>${safeScript(makeModules)}</script>
   <script>${safeScript(app)}</script>

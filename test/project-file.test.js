@@ -4,7 +4,7 @@ import { encodeWav } from '../public/audio.js';
 import { outputOptions } from '../public/file-ui.js';
 import { makeProject, templates } from '../public/project-menu.js';
 import { readProjectFile, writeProjectFile } from '../public/project-file.js';
-import { upgradeProject } from '../public/song.js';
+import { hasHit, notesAt, upgradeProject, writeHit } from '../public/song.js';
 
 test('project file preserves stereo sample data, effects, chop settings and export options', async () => {
   const project = upgradeProject(makeProject(templates[0]));
@@ -17,7 +17,7 @@ test('project file preserves stereo sample data, effects, chop settings and expo
   project.settings[63].playMode = 'hold';
   project.settings[63].pitch = -5;
   project.settings[63].reverse = true;
-  project.mix = { master: { compressor: 'custom', comp: { ratio: 4.3 } }, pads: { 63: { reverbTail: 500 } } };
+  project.mix = { master: { compressor: 'custom', comp: { ratio: 4.3 } }, pads: { 63: { reverbTail: 500, satShape: 'fold', saturation: 50 } } };
   project.song[15][6] = 1;
   project.output = { format: 'wav', rate: 96000, bits: 24 };
   const file = await writeProjectFile(project).arrayBuffer();
@@ -40,6 +40,31 @@ test('project loading rejects truncation, excess bytes, malformed patterns and i
   project.samples[2] = { name: 'Sample', rate: 44100, channels: [new Float32Array([1, NaN])] };
   const invalidAudio = await writeProjectFile(project).arrayBuffer();
   assert.throws(() => readProjectFile(invalidAudio), /valid SAJO project/);
+});
+
+test('legacy projects open with their original events and new files preserve hidden bars and full song', async () => {
+  const legacy = upgradeProject(makeProject(templates[0]));
+  delete legacy.patternLengths;
+  delete legacy.extraBars;
+  legacy.song = legacy.song.map((lane) => lane.slice(0, 8));
+  legacy.song[0][7] = 0;
+  const oldFile = await writeProjectFile(legacy).arrayBuffer();
+  assert.equal(new Uint8Array(oldFile)[4], 1);
+  const restored = upgradeProject(readProjectFile(oldFile));
+  assert.deepEqual(restored.patterns, legacy.patterns);
+  assert.equal(restored.song[0][7], 0);
+  assert.equal(restored.song[0][8], -1);
+  restored.patternLengths[0] = 4;
+  writeHit(restored, 0, 2, 3, true, 3);
+  notesAt(restored, 0, 6, 3).push({ pad: 2, key: 53, velocity: 40, ticks: 3, oneShot: true });
+  restored.song[0][31] = 0;
+  const saved = await writeProjectFile(restored).arrayBuffer();
+  assert.equal(new Uint8Array(saved)[4], 2);
+  const reopened = readProjectFile(saved);
+  assert.equal(hasHit(reopened, 0, 2, 3, 3), true);
+  assert.equal(notesAt(reopened, 0, 6, 3)[0].oneShot, true);
+  assert.equal(reopened.song[0][31], 0);
+  assert.deepEqual(reopened.patterns, legacy.patterns);
 });
 
 test('24-bit stereo WAV writes chosen rate, interleaving and signed PCM range', () => {

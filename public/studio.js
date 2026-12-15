@@ -1,3 +1,8 @@
+import { connectAppearance, padInk, themeColors } from './appearance.js';
+import { connectMidi } from './midi.js';
+import { connectSoundPacks } from './sound-packs.js';
+import { connectStems } from './stem-ui.js';
+import { connectPreferences } from './studio-preferences.js';
 import { BANKS, BANK_SIZE, bankOf, padSlots, padLabel } from './banks.js';
 import {
   PATTERNS, KEYS, DEFAULT_TRACKS, clamp, duration, emptyPattern,
@@ -7,26 +12,28 @@ import { icon } from './icons.js';
 import { bindScrub } from './scrub.js';
 import { makeProject, projectAddress, showProjectMenu } from './project-menu.js?v=0.11.0';
 import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=0.11.0';
-import { createTransport } from './transport.js?v=0.11.0';
+import { createTransport } from './transport.js?v=0.12.0';
 import { createTapTempo } from './tap-tempo.js';
 import { connectImporter } from './import-dialog.js?v=0.11.0';
 import { connectChopper } from './chop-editor.js';
 import { connectArranger } from './arranger.js';
 import { createKitLibrary, kits } from './kits.js';
-import { blankNotes, hasEvents, hasHit, upgradeProject, writeHit } from './song.js';
-import { MAX_TRIPLET_STEPS, rhythmFor } from './rhythm.js';
+import { blankNotes, copyPattern, emptyBar, hasEvents, hasHit, notesAt, patternHasData, patternLength, upgradeProject, writeHit } from './song.js';
+import { MAX_TRIPLET_STEPS, TICKS_PER_QUARTER, rhythmFor } from './rhythm.js';
 import { createWaveView, editWave } from './wave-edit.js';
 import { channelAudible } from './mix.js';
 import { PAD_PLAY_MODES, padPlayMode } from './live-pads.js';
+import { REPEAT_RATES } from './note-repeat.js';
+import { connectPadKnobs } from './pad-knobs.js';
 import { connectMixer } from './mixer-ui.js';
-import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=0.11.0';
-import { connectAppearance, padInk, themeColors } from './appearance.js';
+import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=0.12.0';
 import { decodeSample } from './sample-import.js';
 
 async function initializeStudio() {
   const $ = (id) => document.getElementById(id);
   for (const item of document.querySelectorAll('[data-icon]')) item.innerHTML = icon(item.dataset.icon);
   connectAppearance();
+  const preferences = connectPreferences($);
   $('tutorial-open').addEventListener('click', () => $('tutorial').showModal());
 
   const projectId = new URLSearchParams(location.search).get('project');
@@ -69,6 +76,10 @@ async function initializeStudio() {
   const empty = { name: 'Empty pad', rate: 32000, channels: [new Float32Array(3200)] };
   let showTracks = false;
   let recording = false;
+  let repeating = false;
+  let levels = 'off';
+  let editBar = 0;
+  let playingBar = 0;
   let running = false;
   let starting = false;
   let transportRequest = 0;
@@ -83,13 +94,24 @@ async function initializeStudio() {
   const getSample = (pad) => project.samples[pad] ?? (hasSound(pad) ? library.sample(project.kits[bankOf(pad)], pad % BANK_SIZE) : null);
   const getName = (pad) => project.samples[pad]?.name ?? (hasSound(pad) ? library.title(project.kits[bankOf(pad)], pad % BANK_SIZE) : 'Empty pad');
   const settings = () => project.settings[selected];
-  const transport = createTransport(project, getSample, (step, bar, count) => {
+  const transport = createTransport(project, getSample, (step, bar, count, patternBar = 0) => {
     playhead = step;
+    playingBar = patternBar;
     $('count-status').textContent = count ? 'Count-in · ' + count : '';
     markPlayhead();
-    arranger.mark(bar, step);
+    paintPadPlayhead();
+    arranger.mark(bar, step, patternBar);
   }, (pad, active) => {
     if (bankOf(pad) === bank) padButtons[pad % BANK_SIZE].classList.toggle('sustaining', active);
+  }, {
+    isRecording: () => recording,
+    latency: preferences.latency,
+    countIn: () => !preferences.recordCountIn || recording,
+    onVoice: trackVoice,
+    onRepeat: ({ pad, tick, pattern, bar }) => {
+      if (pattern !== null) setHitAt(pattern, pad, tick, true, bar);
+      flashPad(pad);
+    },
   });
 
   function announce(message) {
@@ -143,17 +165,18 @@ async function initializeStudio() {
   });
   const pageButtons = [...document.querySelectorAll('[data-page]')];
   function showPage(next) {
-    if (page === 'sample' && next !== page) chopper.stopPreview();
+    if (page === 'pads' && next !== page) transport.releaseRepeat();
+    if (next !== 'pads') chopper.stopPlayback();
     page = next;
     $('pads-page').hidden = page !== 'pads';
-    $('editor').hidden = page !== 'sample';
     $('sequence-page').hidden = page !== 'sequence';
-    $('mix-page').hidden = page !== 'mix';
     $('faders-page').hidden = page !== 'mixer';
     $('effects-page').hidden = page !== 'effects';
     pageButtons.forEach((node) => node.setAttribute('aria-pressed', node.dataset.page === page));
-    if (page === 'pads') renderPadPerformance();
-    if (page === 'sample') updateEditor();
+    if (page === 'pads') {
+      updatePads();
+      updateEditor();
+    }
     if (page === 'sequence') {
       renderGrid();
       arranger.render();
@@ -161,19 +184,69 @@ async function initializeStudio() {
     mixer.show(page);
   }
   pageButtons.forEach((node) => node.addEventListener('click', () => showPage(node.dataset.page)));
-  $('edit-pad').addEventListener('click', () => showPage('sample'));
+  $('edit-pad').addEventListener('click', () => {
+    $('sample-panel').open = true;
+    $('sample-edit').open = true;
+    $('sample-edit').scrollIntoView({ block: 'nearest' });
+    $('sample-edit').querySelector('summary').focus({ preventScroll: true });
+  });
 
   const padPitch = $('pad-pitch');
+  const repeatButton = $('note-repeat');
+  const rateSelect = $('repeat-rate');
+  const repeatHint = $('repeat-hint');
+  function renderRepeat() {
+    repeatButton.setAttribute('aria-pressed', repeating);
+    repeatHint.hidden = !repeating;
+    const offGrid = REPEAT_RATES[rateSelect.value] % rhythmFor(project).division !== 0;
+    repeatHint.textContent = 'Hold a pad or its key to repeat. Arm Record to capture the hits.' +
+      (offGrid ? ' Some hits play between the visible steps. Switch grids to edit them.' : '');
+  }
+  repeatButton.addEventListener('click', () => {
+    if (levels !== 'off') {
+      levels = 'off';
+      $('levels-mode').value = 'off';
+      updatePads();
+    }
+    repeating = !repeating;
+    if (!repeating) transport.releaseRepeat();
+    renderRepeat();
+  });
+  rateSelect.addEventListener('change', () => {
+    transport.setRepeatRate(rateSelect.value);
+    renderRepeat();
+  });
+  $('levels-mode').addEventListener('change', () => {
+    levels = $('levels-mode').value;
+    if (levels !== 'off' && repeating) {
+      repeating = false;
+      transport.releaseRepeat();
+      renderRepeat();
+    }
+    updatePads();
+    if (levels !== 'off') announce('16 Levels uses ' + padLabel(selected) + '. Choose another source with the pad display.');
+  });
   const modeButtons = [...document.querySelectorAll('[data-pad-mode]')];
   const semitones = (value) => (value > 0 ? '+' : '') + value + ' st';
+  const refreshPadKnobs = connectPadKnobs({
+    container: $('pad-fx-knobs'), project, getPad: () => selected,
+    onChange(pad, key) {
+      if (key === 'pitch') renderPadPerformance();
+      else transport.updateMix(pad);
+      queueSave();
+    },
+  });
   function renderPadPerformance() {
+    $('pad-fx-target').textContent = padLabel(selected);
+    refreshPadKnobs();
     const mode = padPlayMode(settings().playMode);
     $('tune-pad').textContent = padLabel(selected);
     padPitch.value = settings().pitch;
     $('pad-pitch-value').value = semitones(settings().pitch);
     padPitch.setAttribute('aria-valuetext', settings().pitch + ' semitones');
     for (const node of modeButtons) node.setAttribute('aria-pressed', node.dataset.padMode === mode);
-    $('pad-mode-hint').textContent = PAD_PLAY_MODES[mode];
+    $('pad-mode-hint').textContent = levels === 'off' ? PAD_PLAY_MODES[mode] :
+      '16 Levels plays one-shot variations of ' + padLabel(selected) + '. Use the pad display to choose the source.';
   }
 
   padPitch.addEventListener('input', () => {
@@ -184,7 +257,7 @@ async function initializeStudio() {
   for (const node of modeButtons) node.addEventListener('click', () => {
     const mode = node.dataset.padMode;
     if (mode === padPlayMode(settings().playMode)) return;
-    transport.live.stopPad(selected);
+    transport.stopPad(selected);
     settings().playMode = mode;
     renderPadPerformance();
     queueSave();
@@ -201,7 +274,7 @@ async function initializeStudio() {
       strike(bank * BANK_SIZE + slot, event.pointerId);
     });
     for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-      node.addEventListener(eventName, (event) => transport.live.release(event.pointerId));
+      node.addEventListener(eventName, (event) => transport.release(event.pointerId));
     }
     node.addEventListener('keydown', (event) => {
       if (event.key !== ' ' && event.key !== 'Enter') return;
@@ -216,10 +289,10 @@ async function initializeStudio() {
       // Accessibility activation has no keyup; treat it as a brief tap.
       const token = Symbol();
       const mode = strike(bank * BANK_SIZE + slot, token);
-      if (mode === 'hold') setTimeout(() => transport.live.release(token), 120);
+      if (mode === 'hold' || mode === 'repeat') setTimeout(() => transport.release(token), 120);
     });
     node.style.setProperty('--pad-color', 'var(' + padInk(slot) + ')');
-    node.innerHTML = '<span class="pad-top"><span></span><kbd>' + KEYS[slot].toUpperCase() + '</kbd></span><span class="pad-name"></span>';
+    node.innerHTML = '<span class="pad-top"><span></span><kbd>' + KEYS[slot].toUpperCase() + '</kbd></span><span class="pad-wave" aria-hidden="true"><svg viewBox="0 0 80 32" preserveAspectRatio="none"><path/></svg><span class="wave-cursor" hidden></span></span><span class="pad-name"></span>';
     $('pads').append(node);
     return node;
   });
@@ -232,13 +305,20 @@ async function initializeStudio() {
     padButtons.forEach((node, slot) => {
       const pad = bank * BANK_SIZE + slot;
       const name = getName(pad);
-      node.firstElementChild.firstElementChild.textContent = padLabel(pad);
-      node.lastElementChild.textContent = hasSound(pad) ? name : 'Empty';
-      node.classList.toggle('unloaded', !hasSound(pad));
+      node.dataset.destination = pad;
+      if (page === 'pads') {
+        const sample = getSample(levels === 'off' ? pad : selected);
+        node.querySelector('.pad-wave path').setAttribute('d', sample ? thumbnail(sample) : '');
+      }
+      const levelLabel = levels === 'velocity' ? Math.round(10 + slot * 6) + '%' :
+        ((slot - 8 > 0 ? '+' : '') + (slot - 8) + ' st');
+      node.firstElementChild.firstElementChild.textContent = levels === 'off' ? padLabel(pad) : String(slot + 1).padStart(2, '0');
+      node.lastElementChild.textContent = levels === 'off' ? (hasSound(pad) ? name : 'Empty') : levelLabel;
+      node.classList.toggle('unloaded', levels === 'off' ? !hasSound(pad) : !hasSound(selected));
       node.classList.toggle('sustaining', transport.live.toggled(pad));
-      node.title = name + ' · ' + KEYS[slot].toUpperCase();
-      node.setAttribute('aria-label', padLabel(pad) + ' · ' + name);
-      node.setAttribute('aria-pressed', pad === selected);
+      node.title = levels === 'off' ? name + ' · ' + KEYS[slot].toUpperCase() : getName(selected) + ' · ' + levelLabel;
+      node.setAttribute('aria-label', levels === 'off' ? padLabel(pad) + ' · ' + name : getName(selected) + ' · ' + levelLabel);
+      node.setAttribute('aria-pressed', levels === 'off' && pad === selected);
     });
     renderPadPerformance();
   }
@@ -261,13 +341,11 @@ async function initializeStudio() {
       queueSave();
     }
     if (selected === pad) return;
-    if (page === 'sample') chopper.stopPreview();
     selected = pad;
     selectedSlots[bank] = pad % BANK_SIZE;
     updatePads();
-    if (page === 'sample') updateEditor();
+    if (page === 'pads') updateEditor();
     if (page === 'sequence') { renderGrid(); arranger.render(); }
-    if (page === 'mix') mixer.renderMix();
     if (page === 'mixer') mixer.renderFaders();
     if (page === 'effects') mixer.renderEffects();
   }
@@ -304,7 +382,29 @@ async function initializeStudio() {
     $('picker-pads').querySelector('[aria-pressed="true"]')?.focus();
   });
 
-  function strike(pad, token) {
+  function strike(pad, token, midiVelocity) {
+    if (chopper.assignTo(pad)) return;
+    if (levels !== 'off') {
+      const slot = pad % BANK_SIZE;
+      if (!hasSound(selected)) { announce('Select a pad with a sound first.'); return; }
+      const note = { pad: selected, key: levels === 'pitch' ? 52 + slot : 60,
+        velocity: levels === 'velocity' ? Math.round(10 + slot * 6) : 100, ticks: 3, oneShot: true };
+      if (recording && running) {
+        const point = transport.recordStep();
+        if (point) {
+          const tick = rhythmFor(project).steps[point.step]?.tick;
+          if (tick !== undefined) {
+            const entries = notesAt(project, project.active, tick, point.bar);
+            const index = entries.findIndex((entry) => entry.pad === selected && entry.key === note.key);
+            if (index < 0) entries.push(note); else entries[index] = note;
+            queueSave();
+          }
+        }
+      }
+      void transport.audition(selected, settings(), note, pad).catch(audioError);
+      flashPad(pad);
+      return 'shot';
+    }
     selectPad(pad);
     if (!hasSound(pad)) {
       announce('Pad ' + padLabel(pad) + ' is empty. Open Sample or Find Sample to load it.');
@@ -312,20 +412,34 @@ async function initializeStudio() {
     }
     const mode = padPlayMode(settings().playMode);
     const stopping = mode === 'toggle' && transport.live.toggled(pad);
-    if (recording && running && !stopping) {
-      const step = transport.recordStep();
-      if (step !== null) setHit(pad, step, true);
+    if (!repeating && recording && running && !stopping) {
+      const point = transport.recordStep();
+      if (point && midiVelocity) recordMidiNote(pad, 60, midiVelocity, true, point);
+      else if (point) setHit(pad, point.step, true, point.bar);
     }
     const solo = project.settings.some((item) => item.solo);
     if (!channelAudible(project.settings, pad, solo) || project.master === 0 || project.settings[pad].volume === 0) {
       announce(padLabel(pad) + ' is muted, soloed out, or has its level at zero. Check Mixer.');
     }
-    void transport.live.press(pad, mode, token).catch(audioError);
+    if (repeating) {
+      void transport.pressRepeat(pad, token).catch(audioError);
+      return 'repeat';
+    }
+    const note = midiVelocity ? { pad, key: 60, velocity: midiVelocity, oneShot: true } : undefined;
+    void transport.live.press(pad, mode, token, note).catch(audioError);
+    flashPad(pad);
+    return mode;
+  }
+
+  function flashPad(pad) {
+    if (bankOf(pad) !== bank || page !== 'pads') return;
     const node = padButtons[pad % BANK_SIZE];
     node.classList.add('hit');
     clearTimeout(flashes.get(node));
-    flashes.set(node, setTimeout(() => node.classList.remove('hit'), 125));
-    return mode;
+    flashes.set(node, setTimeout(() => {
+      node.classList.remove('hit');
+      flashes.delete(node);
+    }, 105));
   }
 
   function audioError(error) {
@@ -379,7 +493,8 @@ async function initializeStudio() {
 
   function updateEditor() {
     const sample = getSample(selected) ?? empty;
-    $('editor').style.setProperty('--pad-color', 'var(' + padInk(selected) + ')');
+    $('sample-panel').style.setProperty('--pad-color', 'var(' + padInk(selected) + ')');
+    $('sample-panel-name').textContent = padLabel(selected) + ' · ' + sample.name;
     $('sample-pad').textContent = 'PAD ' + padLabel(selected);
     $('sample-name').textContent = sample.name;
     const source = $('sample-source');
@@ -393,7 +508,7 @@ async function initializeStudio() {
     }
     $('wave-duration').textContent = sample === empty ? 'Drop audio here' : duration(sample).toFixed(2) + ' s';
     $('audition').disabled = sample === empty;
-    $('chop-toggle').disabled = sample === empty;
+    $('chop-toggle').disabled = $('stem-open').disabled = sample === empty;
     $('trim-start').hidden = $('trim-end').hidden = sample === empty;
     for (const key of ['reverse', 'loop']) {
       $('sample-' + key).disabled = sample === empty;
@@ -407,8 +522,9 @@ async function initializeStudio() {
       input.style.setProperty('--fill-color', 'var(' + padInk(selected) + ')');
       paintRange(input, output, format);
     }
-    if (waveformSample !== sample) {
+    if (waveformSample !== sample || waveformPad !== selected) {
       waveformSample = sample;
+      waveformPad = selected;
       waveView.reset();
       chopper.change(sample);
     }
@@ -432,6 +548,7 @@ async function initializeStudio() {
 
   const waveView = createWaveView();
   let waveformSample;
+  let waveformPad;
   let waveFrame;
   let lastEdit;
   const editButtons = ['crop', 'normalize', 'fade-in', 'fade-out'];
@@ -451,6 +568,64 @@ async function initializeStudio() {
       waveforms.set(sample, peaks);
     }
     return waveforms.get(sample);
+  }
+
+  const miniWaves = new WeakMap();
+  function thumbnail(sample) {
+    if (!miniWaves.has(sample)) {
+      const peaks = peaksFor(sample);
+      const max = Math.max(.01, ...peaks);
+      let path = '';
+      for (let x = 0; x < 80; x++) {
+        let value = 0;
+        for (let j = x * 9; j < (x + 1) * 9; j++) value = Math.max(value, peaks[j]);
+        const h = Math.max(.4, value / max * 15);
+        path += 'M' + (x + .5) + ' ' + (16 - h).toFixed(1) + 'V' + (16 + h).toFixed(1);
+      }
+      miniWaves.set(sample, path);
+    }
+    return miniWaves.get(sample);
+  }
+
+  const playVoices = new Map();
+  let playbackFrame;
+  function trackVoice(pad, sample, voice, context, at) {
+    const active = playVoices.get(pad) ?? [];
+    playVoices.set(pad, [...active.slice(-3), { sample, voice, context, at }]);
+    if (playbackFrame === undefined) playbackFrame = requestAnimationFrame(paintPlayback);
+  }
+
+  function putCursor(node, position, inset = 0) {
+    node.hidden = position == null || position < 0 || position > 1;
+    if (!node.hidden) node.style.left = 'calc(' + position * 100 + '% + ' + (inset * (1 - 2 * position)) + 'px)';
+  }
+
+  function paintPlayback() {
+    playbackFrame = undefined;
+    const positions = new Map();
+    for (const [pad, entries] of playVoices) {
+      const alive = entries.filter(({ voice, context }) => context.currentTime < voice.end);
+      if (alive.length) playVoices.set(pad, alive);
+      else playVoices.delete(pad);
+      for (const entry of alive) {
+        const progress = entry.voice.progress(entry.context.currentTime);
+        if (progress !== null) positions.set(pad, { ...entry, progress });
+      }
+    }
+    let timeline;
+    if (page === 'pads') {
+      const source = levels === 'off' ? null : getSample(selected);
+      padButtons.forEach((node, slot) => {
+        const pad = bank * BANK_SIZE + slot;
+        const position = positions.get(pad);
+        const matches = position && position.sample === (source ?? getSample(pad));
+        putCursor(node.querySelector('.wave-cursor'), matches ? position.progress : null);
+        if (levels !== 'off' && matches && (!timeline || timeline.at <= position.at)) timeline = position;
+      });
+    }
+    timeline ??= positions.get(selected);
+    putCursor($('wave-play-position'), timeline?.sample === waveformSample ? waveView.toView(timeline.progress) : null, WAVE_INSET);
+    if (playVoices.size) playbackFrame = requestAnimationFrame(paintPlayback);
   }
 
   function waveformFraction(clientX) {
@@ -697,22 +872,29 @@ async function initializeStudio() {
   const grid = $('step-grid');
   let renderedTracks = [];
   function visibleTracks() {
-    const pattern = project.patterns[project.active];
     const pads = padSlots(bank);
     return showTracks ? pads : pads.filter((pad) =>
-      DEFAULT_TRACKS.includes(pad % BANK_SIZE) || pattern[pad] || project.tripletPatterns[project.active][pad] || pad === selected);
+      DEFAULT_TRACKS.includes(pad % BANK_SIZE) || rhythmFor(project).events.some(({ tick }) =>
+        hasHit(project, project.active, pad, tick, editBar) || notesAt(project, project.active, tick, editBar).some((note) => note.pad === pad)) || pad === selected);
   }
   function markPlayhead() {
     if ($('sequence-page').hidden || $('steps-view').hidden) return;
     grid.querySelectorAll('.current').forEach((cell) => cell.classList.remove('current'));
-    if (playhead >= 0) grid.querySelectorAll('[data-step="' + playhead + '"]').forEach((cell) => cell.classList.add('current'));
+    if (playhead >= 0 && playingBar === editBar) grid.querySelectorAll('[data-step="' + playhead + '"]').forEach((cell) => cell.classList.add('current'));
   }
-  function setHit(pad, step, on) {
+  function setHit(pad, step, on, bar = editBar) {
     const tick = rhythmFor(project).steps[step]?.tick;
     if (tick === undefined) return;
-    writeHit(project, project.active, pad, tick, on);
-    const cell = grid.querySelector('[data-pad="' + pad + '"][data-step="' + step + '"]');
-    cell?.setAttribute('aria-pressed', on);
+    setHitAt(project.active, pad, tick, on, bar);
+  }
+  function setHitAt(pattern, pad, tick, on, bar = editBar) {
+    if (hasHit(project, pattern, pad, tick, bar) === on) return;
+    writeHit(project, pattern, pad, tick, on, bar);
+    if (pattern === project.active && bar === editBar) {
+      const step = rhythmFor(project).steps.findIndex((cell) => cell.tick === tick);
+      const cell = grid.querySelector('[data-pad="' + pad + '"][data-step="' + step + '"]');
+      cell?.setAttribute('aria-pressed', on);
+    }
     queueSave();
   }
   function renderGrid(force = false) {
@@ -722,7 +904,7 @@ async function initializeStudio() {
     grid.style.minWidth = Math.max(510, 118 + rhythm.steps.length * 28) + 'px';
     if (!force && String(tracks) === String(renderedTracks)) {
       grid.querySelectorAll('.step').forEach((cell) => {
-        cell.setAttribute('aria-pressed', hasHit(project, project.active, Number(cell.dataset.pad), rhythm.steps[Number(cell.dataset.step)].tick));
+        cell.setAttribute('aria-pressed', hasHit(project, project.active, Number(cell.dataset.pad), rhythm.steps[Number(cell.dataset.step)].tick, editBar));
       });
       return;
     }
@@ -749,12 +931,14 @@ async function initializeStudio() {
       content.append(label);
       for (let step = 0; step < rhythm.steps.length; step++) {
         const stepButton = button('step' + (rhythm.steps[step].group % 2 ? ' alt' : ''), getName(pad) + ' step ' + (step + 1), () => {
-          setHit(pad, step, !hasHit(project, project.active, pad, rhythm.steps[step].tick));
+          const on = !hasHit(project, project.active, pad, rhythm.steps[step].tick, editBar);
+          setHit(pad, step, on);
+          if (on && preferences.previewSteps && !running && !starting && hasSound(pad)) void transport.audition(pad).catch(audioError);
         });
         stepButton.dataset.step = step;
         stepButton.dataset.pad = pad;
         stepButton.style.setProperty('--pad-color', 'var(' + padInk(pad) + ')');
-        stepButton.setAttribute('aria-pressed', hasHit(project, project.active, pad, rhythm.steps[step].tick));
+        stepButton.setAttribute('aria-pressed', hasHit(project, project.active, pad, rhythm.steps[step].tick, editBar));
         content.append(stepButton);
       }
     }
@@ -763,21 +947,94 @@ async function initializeStudio() {
     markPlayhead();
   }
 
-  const patternButtons = PATTERNS.map((name, index) => {
-    const node = button('pattern', 'Pattern ' + name, () => {
-      project.active = index;
-      renderPatterns();
-      renderGrid();
-      arranger.render();
-      queueSave();
-    });
-    node.textContent = name;
-    $('patterns').append(node);
-    return node;
-  });
-  function renderPatterns() {
-    patternButtons.forEach((node, index) => node.setAttribute('aria-pressed', index === project.active));
+  function selectPattern(index) {
+    project.active = index;
+    editBar = Math.min(editBar, patternLength(project, index) - 1);
+    renderPatterns();
+    renderBarControls();
+    renderGrid();
+    arranger.render();
+    queueSave();
   }
+  const patternButtons = ['patterns', 'pad-patterns'].flatMap((id) => PATTERNS.map((name, index) => {
+    const node = button('pattern', 'Pattern ' + name, () => selectPattern(index));
+    node.dataset.pattern = index;
+    node.textContent = name;
+    $(id).append(node);
+    return node;
+  }));
+  function renderPatterns() {
+    patternButtons.forEach((node) => node.setAttribute('aria-pressed', Number(node.dataset.pattern) === project.active));
+  }
+  function renderBarControls() {
+    const length = patternLength(project, project.active);
+    $('pattern-length').value = length;
+    $('pattern-bars').replaceChildren(...Array.from({ length }, (_, index) => {
+      const node = button('secondary', 'Edit bar ' + (index + 1), () => {
+        editBar = index;
+        renderBarControls();
+        renderGrid();
+        arranger.render();
+      });
+      node.textContent = 'Bar ' + (index + 1);
+      node.setAttribute('aria-pressed', index === editBar);
+      return node;
+    }));
+  }
+  $('pattern-length').addEventListener('change', () => {
+    halt(true);
+    project.patternLengths[project.active] = Number($('pattern-length').value);
+    editBar = Math.min(editBar, patternLength(project, project.active) - 1);
+    renderBarControls();
+    renderGrid();
+    arranger.render();
+    queueSave();
+  });
+  const padPlayhead = $('pad-playhead');
+  function buildPadPlayhead() {
+    const { steps } = rhythmFor(project);
+    padPlayhead.replaceChildren(...steps.map(({ beat }) => {
+      const light = document.createElement('span');
+      if (beat) light.className = 'beat';
+      return light;
+    }));
+    paintPadPlayhead();
+  }
+  function paintPadPlayhead() {
+    for (const [index, light] of [...padPlayhead.children].entries()) light.classList.toggle('current', index === playhead);
+  }
+
+  const copyDialog = $('copy-pattern-dialog');
+  const copyTarget = $('copy-pattern-target');
+  let copySource;
+  function describeCopy() {
+    const occupied = patternHasData(project, Number(copyTarget.value));
+    $('copy-pattern-description').textContent = occupied
+      ? 'Replace the steps and Piano Roll notes in pattern ' + PATTERNS[Number(copyTarget.value)] + ' across all banks. Song clips using it will play the copy.'
+      : 'Copy steps and Piano Roll notes across all banks. Any Song clips using this pattern will play the copy.';
+    $('confirm-copy-pattern').textContent = occupied ? 'Replace pattern' : 'Copy pattern';
+  }
+  $('copy-pattern').addEventListener('click', () => {
+    copySource = project.active;
+    $('copy-pattern-source').textContent = PATTERNS[copySource];
+    const options = PATTERNS.flatMap((name, index) => index === copySource ? [] : [new Option(
+      'Pattern ' + name + (patternHasData(project, index) ? ' · has events' : ' · empty'), index,
+    )]);
+    copyTarget.replaceChildren(...options);
+    copyTarget.value = (options.find(({ value }) => !patternHasData(project, Number(value))) ?? options[0]).value;
+    describeCopy();
+    copyDialog.returnValue = '';
+    copyDialog.showModal();
+    copyTarget.focus();
+  });
+  copyTarget.addEventListener('change', describeCopy);
+  copyDialog.addEventListener('close', () => {
+    if (copyDialog.returnValue !== 'copy') return;
+    const target = Number(copyTarget.value);
+    copyPattern(project, copySource, target);
+    selectPattern(target);
+    announce('Pattern ' + PATTERNS[copySource] + ' copied to ' + PATTERNS[target] + '.');
+  });
   $('show-tracks').addEventListener('click', () => {
     showTracks = !showTracks;
     $('show-tracks').setAttribute('aria-pressed', showTracks);
@@ -797,6 +1054,7 @@ async function initializeStudio() {
     project.patterns[clearTarget] = emptyPattern();
     project.tripletPatterns[clearTarget] = emptyPattern();
     project.tripletNotes[clearTarget] = blankNotes(MAX_TRIPLET_STEPS);
+    project.extraBars[clearTarget] = project.extraBars[clearTarget].map(() => emptyBar());
     arranger.clearNotes(clearTarget);
     renderGrid();
     queueSave();
@@ -826,7 +1084,7 @@ async function initializeStudio() {
   function halt(reset) {
     transportRequest++;
     starting = false;
-    chopper.stopPreview();
+    chopper.stopPlayback();
     transport.halt(reset);
     running = false;
     updatePlay();
@@ -846,7 +1104,7 @@ async function initializeStudio() {
   $('stop').addEventListener('click', () => halt(true));
   $('record').addEventListener('click', toggleRecord);
   $('audition').addEventListener('click', () => {
-    chopper.stopPreview();
+    chopper.stopPlayback();
     void transport.audition(selected).catch(audioError);
   });
   $('help').addEventListener('click', () => $('shortcuts').showModal());
@@ -866,12 +1124,17 @@ async function initializeStudio() {
     rhythmLabel.textContent = rhythm.meter;
   };
   pullRhythm();
+  transport.setRepeatRate(rateSelect.value);
+  buildPadPlayhead();
+  renderRepeat();
   rhythmLabel.addEventListener('click', () => $('rhythm-dialog').showModal());
   for (const [id, field] of [['rhythm-meter', 'meter'], ['rhythm-grid', 'grid']]) {
     $(id).addEventListener('change', () => {
       halt(true);
       project[field] = $(id).value;
       pullRhythm();
+      buildPadPlayhead();
+      renderRepeat();
       renderGrid(true);
       arranger.render();
       queueSave();
@@ -934,7 +1197,7 @@ async function initializeStudio() {
     if (!$('master').value || !$('master').validity.valid) return;
     project.master = Number($('master').value);
     transport.setMaster();
-    mixer.setMasterValue(project.master);
+    mixer.setMasterValue();
     paintRange($('master'), $('master-value'), formatPercent);
     queueSave();
   });
@@ -942,7 +1205,7 @@ async function initializeStudio() {
     if ($('master').value) project.master = clamp(Math.round(Number($('master').value)), 0, 100);
     $('master').value = project.master;
     transport.setMaster();
-    mixer.setMasterValue(project.master);
+    mixer.setMasterValue();
     paintRange($('master'), $('master-value'), formatPercent);
     queueSave();
   });
@@ -955,9 +1218,9 @@ async function initializeStudio() {
   $('project-name').addEventListener('change', () => { $('project-name').value = project.name; });
   document.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.repeat || event.metaKey || event.altKey || event.ctrlKey ||
-      event.target.closest('input, textarea, select, [contenteditable], dialog')) return;
+      event.target.closest?.('input, textarea, select, [contenteditable], dialog')) return;
     if (event.code === 'Space') {
-      if (event.target.closest('button')) return;
+      if (event.target.closest?.('button, summary')) return;
       event.preventDefault();
       togglePlay();
     } else if (!event.shiftKey) {
@@ -967,10 +1230,10 @@ async function initializeStudio() {
     }
   });
 
-  document.addEventListener('keyup', (event) => transport.live.release(keyToken(event)));
-  window.addEventListener('blur', () => transport.live.releaseHeld());
+  document.addEventListener('keyup', (event) => transport.release(keyToken(event)));
+  window.addEventListener('blur', () => transport.releaseHeld());
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) transport.live.releaseHeld();
+    if (document.hidden) transport.releaseHeld();
   });
 
   const arranger = connectArranger({
@@ -980,6 +1243,8 @@ async function initializeStudio() {
     activeBank: () => bank,
     selectPad,
     onChange: queueSave,
+    editBar: () => editBar,
+    announce,
     onMode: (next, previous) => {
       if (next === 'song' || previous === 'song') halt(true);
     },
@@ -1006,15 +1271,14 @@ async function initializeStudio() {
 
   $('kit-select').replaceChildren(new Option('Empty bank', 'empty'), ...kits.map((kit) => new Option(kit.name, kit.id)));
   $('kit-select').addEventListener('change', () => {
-    for (const pad of padSlots(bank)) if (!project.samples[pad]) transport.live.stopPad(pad);
+    for (const pad of padSlots(bank)) if (!project.samples[pad]) transport.stopPad(pad);
     project.kits[bank] = $('kit-select').value;
     if (lastEdit && bankOf(lastEdit.pad) === bank && !lastEdit.stored) lastEdit = undefined;
     updatePads();
-    if (page === 'sample') updateEditor();
+    if (page === 'pads') updateEditor();
     renderGrid(true);
     arranger.render();
     queueSave();
-    if (page === 'mix') mixer.renderMix();
     if (page === 'mixer') mixer.renderFaders();
     if (page === 'effects') mixer.renderEffects();
     const kit = kits.find((item) => item.id === project.kits[bank]);
@@ -1027,12 +1291,17 @@ async function initializeStudio() {
     inset: WAVE_INSET,
     toView: waveView.toView,
     waveformFraction,
-    audition: (region, loop, ended) => {
-      void transport.auditionSlice(selected, region, loop, ended).catch((error) => {
-        ended();
-        audioError(error);
-      });
+    tempo: () => project.bpm,
+    beatsPerBar: () => rhythmFor(project).ticks / TICKS_PER_QUARTER,
+    playTrim: () => transport.audition(selected, { ...settings(), reverse: false, pitch: 0, fitBeats: 0 }),
+    onAudioError: audioError,
+    onAssignMode: () => {
+      if (levels === 'off') return;
+      levels = 'off';
+      $('levels-mode').value = 'off';
+      updatePads();
     },
+    audition: (region, loop, ended) => transport.auditionSlice(selected, region, loop, ended),
     stopAudition: transport.stopSlice,
     applyTempo: (bpm) => {
       tapTempo.reset();
@@ -1041,7 +1310,7 @@ async function initializeStudio() {
     transfer: (slices) => {
       slices.forEach(({ pad, sample, settings }) => {
         if (lastEdit?.pad === pad) lastEdit = undefined;
-        transport.live.stopPad(pad);
+        transport.stopPad(pad);
         const { mute, solo, playMode } = project.settings[pad];
         project.samples[pad] = sample;
         project.settings[pad] = { ...settings, mute, solo, playMode };
@@ -1051,30 +1320,124 @@ async function initializeStudio() {
       updatePads();
       renderGrid(true);
       arranger.render();
-      if (page === 'mix') mixer.renderMix();
     if (page === 'mixer') mixer.renderFaders();
       if (page === 'effects') mixer.renderEffects();
       announce('Loaded ' + slices.length + ' slices onto pads.');
     },
   });
 
-  function loadOnPad(pad, sample) {
-    if (lastEdit?.pad === pad) lastEdit = undefined;
-    transport.live.stopPad(pad);
-    const { mute, solo, playMode } = project.settings[pad];
-    project.samples[pad] = sample;
-    project.settings[pad] = { ...defaultSettings(), mute, solo, playMode };
-    transport.updateMix(pad);
+  for (const panel of [$('sample-panel'), $('sample-edit')]) {
+    panel.addEventListener('toggle', () => {
+      if (!panel.open) chopper.close();
+      else requestAnimationFrame(paintTrim);
+    });
+  }
+
+  function installSamples(entries) {
+    for (const { pad, sample } of entries) {
+      if (lastEdit?.pad === pad) lastEdit = undefined;
+      transport.stopPad(pad);
+      const { mute, solo, playMode } = project.settings[pad];
+      project.samples[pad] = sample;
+      project.settings[pad] = { ...defaultSettings(), mute, solo, playMode };
+      transport.updateMix(pad);
+    }
     queueSave();
     updatePads();
-    if (page === 'sample') updateEditor();
+    if (page === 'pads') updateEditor();
     renderGrid(true);
     arranger.render();
-    if (page === 'mix') mixer.renderMix();
     if (page === 'mixer') mixer.renderFaders();
     if (page === 'effects') mixer.renderEffects();
+  }
+
+  function loadOnPad(pad, sample) {
+    installSamples([{ pad, sample }]);
     announce('Loaded ' + sample.name + ' on pad ' + padLabel(pad) + '.');
   }
+
+  async function previewSample(sample) {
+    const context = await transport.ready();
+    const buffer = context.createBuffer(sample.channels.length, sample.channels[0].length, sample.rate);
+    sample.channels.forEach((channel, index) => buffer.copyToChannel(channel, index));
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    source.buffer = buffer;
+    gain.gain.value = project.master / 160;
+    source.connect(gain).connect(context.destination);
+    source.onended = () => { source.disconnect(); gain.disconnect(); };
+    source.start();
+    return { release() { source.stop(); } };
+  }
+
+  connectStems({ $, getSample, getPad: () => selected, getTrim: settings, preview: previewSample,
+    emptyPads: (source) => [bankOf(source), ...BANKS.map((_, i) => i).filter((i) => i !== bankOf(source))]
+      .flatMap(padSlots).filter((pad) => !hasSound(pad)),
+    install(entries) {
+      installSamples(entries);
+      announce('Loaded stems onto ' + entries.map(({ pad }) => padLabel(pad)).join(', ') + '.');
+    },
+  });
+  connectSoundPacks({ $, preview: previewSample, bankLabel: () => BANKS[bank],
+    factory: kits.map((kit) => ({ ...kit, sample: () => library.sample(kit.id, kit.bpm ? 12 : 0) })),
+    install(pack) {
+      if (!pack.samples) {
+        $('kit-select').value = pack.id;
+        $('kit-select').dispatchEvent(new Event('change'));
+        return;
+      }
+      const available = padSlots(bank).filter((pad) => !hasSound(pad));
+      if (available.length < pack.samples.length) return 'Choose a bank with at least ' + pack.samples.length + ' empty pads.';
+      installSamples(pack.samples.map((sample, i) => ({ sample, pad: available[i] })));
+      announce('Loaded ' + pack.name + ' into bank ' + BANKS[bank] + '.');
+    },
+  });
+
+  function recordMidiNote(pad, key, velocity, oneShot, point = transport.recordStep()) {
+    if (!running || !recording || !point) return;
+    const tick = rhythmFor(project).steps[point.step]?.tick;
+    if (tick === undefined) return;
+    const row = notesAt(project, project.active, tick, point.bar);
+    const note = { pad, key, velocity, ticks: 3, ...(oneShot ? { oneShot } : {}) };
+    const old = row.findIndex((item) => item.pad === pad && item.key === key);
+    if (old >= 0) row[old] = note;
+    else row.push(note);
+    queueSave();
+    return note;
+  }
+
+  connectMidi({ $,
+    onPad(slot, velocity) {
+      const token = Symbol();
+      strike(bank * BANK_SIZE + slot, token, velocity);
+      return () => transport.release(token);
+    },
+    onKey(key, velocity) {
+      const pad = selected;
+      if (!hasSound(pad)) return;
+      const note = recordMidiNote(pad, key, velocity, false);
+      const start = performance.now();
+      const token = Symbol();
+      void transport.live.press(pad, 'hold', token, { pad, key, velocity, oneShot: true }).catch(audioError);
+      flashPad(pad);
+      return () => {
+        transport.release(token);
+        if (note) {
+          note.ticks = clamp(Math.round((performance.now() - start) * project.bpm * TICKS_PER_QUARTER / 60000), 1, 64);
+          queueSave();
+        }
+      };
+    },
+    onControl(name, fraction) {
+      const input = name === 'master' ? $('master') : $('pad-fx-knobs').querySelector('input[name="' + name + '"]');
+      if (!input) return;
+      input.value = Math.round(Number(input.min) + fraction * (Number(input.max) - Number(input.min)));
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    },
+    onTempo(bpm) {
+      if (project.bpm !== bpm) applyProjectTempo(bpm);
+    },
+  });
 
   connectImporter({ currentPad: () => selected, announce, onLoad: loadOnPad });
 
@@ -1113,11 +1476,13 @@ async function initializeStudio() {
   });
 
   connectProjectFiles({
-    project, getSample, files, mixHasAudio, isSong: arranger.isSong, onchange: { queue: queueSave, flush: save },
+    project, getSample, getName, files, mixHasAudio, isSong: arranger.isSong, onchange: { queue: queueSave, flush: save },
   });
 
   updatePads();
+  updateEditor();
   renderPatterns();
+  renderBarControls();
   renderGrid();
   arranger.render();
 }

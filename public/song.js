@@ -3,9 +3,15 @@ import { BANKS, PAD_COUNT, defaultPadSettings } from './banks.js';
 
 const groups = ['Drums · 01–04', 'Percussion · 05–08', 'Tones · 09–12', 'Bass & loops · 13–16'];
 export const LANES = BANKS.flatMap((bank) => groups.map((group) => bank + ' · ' + group));
-export const BARS = 8;
+export const BARS = 32;
+export const PATTERN_BARS = 4;
 export const blankNotes = (length = MAX_STRAIGHT_STEPS) => Array.from({ length }, () => []);
 export const emptySong = () => Array.from({ length: LANES.length }, () => Array(BARS).fill(-1));
+export const emptyBar = () => ({
+  patterns: Array(PAD_COUNT).fill(0), tripletPatterns: Array(PAD_COUNT).fill(0),
+  notes: blankNotes(), tripletNotes: blankNotes(MAX_TRIPLET_STEPS),
+});
+export const patternLength = (project, pattern) => project.patternLengths?.[pattern] ?? 1;
 
 export function upgradeProject(project) {
   project.notes ??= project.patterns.map(() => blankNotes());
@@ -14,6 +20,9 @@ export function upgradeProject(project) {
   project.tripletPatterns ??= project.patterns.map(() => Array(PAD_COUNT).fill(0));
   project.song ??= emptySong();
   while (project.song.length < LANES.length) project.song.push(Array(BARS).fill(-1));
+  for (const lane of project.song) while (lane.length < BARS) lane.push(-1);
+  project.patternLengths ??= Array(4).fill(1);
+  project.extraBars ??= Array.from({ length: 4 }, () => Array.from({ length: PATTERN_BARS - 1 }, emptyBar));
   for (const pattern of project.patterns) {
     while (pattern.length < PAD_COUNT) pattern.push(0);
   }
@@ -32,56 +41,92 @@ export function songBars(project) {
   }));
 }
 
-export function hitsAt(project, pattern, tick) {
+function barData(project, pattern, bar) {
+  return bar === 0 ? null : project.extraBars?.[pattern]?.[bar - 1];
+}
+
+export function hitsAt(project, pattern, tick, bar = 0) {
   const slot = storageSlot(tick);
-  const bank = slot.triplet ? project.tripletPatterns?.[pattern] : project.patterns[pattern];
+  const extra = barData(project, pattern, bar);
+  const bank = bar ? extra?.[slot.triplet ? 'tripletPatterns' : 'patterns'] :
+    slot.triplet ? project.tripletPatterns?.[pattern] : project.patterns[pattern];
   return { bank, bit: 1 << slot.index };
 }
 
-export function notesAt(project, pattern, tick) {
+export function notesAt(project, pattern, tick, bar = 0) {
   const slot = storageSlot(tick);
-  return (slot.triplet ? project.tripletNotes : project.notes)?.[pattern]?.[slot.index] ?? [];
+  const extra = barData(project, pattern, bar);
+  return (bar ? extra?.[slot.triplet ? 'tripletNotes' : 'notes'] :
+    (slot.triplet ? project.tripletNotes : project.notes)?.[pattern])?.[slot.index] ?? [];
 }
 
-export function hasHit(project, pattern, pad, tick) {
-  const { bank, bit } = hitsAt(project, pattern, tick);
+export function hasHit(project, pattern, pad, tick, bar = 0) {
+  const { bank, bit } = hitsAt(project, pattern, tick, bar);
   return Boolean(bank?.[pad] & bit);
 }
 
-export function writeHit(project, pattern, pad, tick, enabled) {
-  const { bank, bit } = hitsAt(project, pattern, tick);
+export function writeHit(project, pattern, pad, tick, enabled, bar = 0) {
+  const { bank, bit } = hitsAt(project, pattern, tick, bar);
   bank[pad] = enabled ? bank[pad] | bit : bank[pad] & ~bit;
 }
 
-export function eachEvent(project, bar, step, callback, ticks = step * STRAIGHT) {
+export function patternHasData(project, pattern) {
+  return project.patterns[pattern].some(Boolean) || project.tripletPatterns[pattern].some(Boolean) ||
+    project.notes[pattern].some((row) => row.length) || project.tripletNotes[pattern].some((row) => row.length) ||
+    project.extraBars?.[pattern]?.some((bar) => bar.patterns.some(Boolean) || bar.tripletPatterns.some(Boolean) ||
+      bar.notes.some((row) => row.length) || bar.tripletNotes.some((row) => row.length));
+}
+
+export function copyPattern(project, source, target) {
+  for (const field of ['patterns', 'tripletPatterns']) project[field][target] = [...project[field][source]];
+  for (const field of ['notes', 'tripletNotes']) {
+    project[field][target] = project[field][source].map((row) => row.map((note) => ({ ...note })));
+  }
+  project.patternLengths[target] = patternLength(project, source);
+  project.extraBars[target] = project.extraBars[source].map((bar) => ({
+    patterns: [...bar.patterns], tripletPatterns: [...bar.tripletPatterns],
+    notes: bar.notes.map((row) => row.map((note) => ({ ...note }))),
+    tripletNotes: bar.tripletNotes.map((row) => row.map((note) => ({ ...note }))),
+  }));
+}
+
+export function songPatternBar(project, lane, bar) {
+  const pattern = project.song[lane][bar];
+  let start = bar;
+  while (start > 0 && project.song[lane][start - 1] === pattern) start--;
+  return (bar - start) % patternLength(project, pattern);
+}
+
+export function eachEvent(project, bar, step, callback, ticks = step * STRAIGHT, patternBar = 0) {
   if (bar < 0) {
     const pattern = project.active;
-    const { bank, bit } = hitsAt(project, pattern, ticks);
+    const { bank, bit } = hitsAt(project, pattern, ticks, patternBar);
     bank?.forEach((mask, pad) => {
       if (mask & bit) callback(pad, null);
     });
-    for (const note of notesAt(project, pattern, ticks)) callback(note.pad, note);
+    for (const note of notesAt(project, pattern, ticks, patternBar)) callback(note.pad, note);
     return;
   }
   for (let lane = 0; lane < LANES.length; lane++) {
     const pattern = project.song[lane][bar];
     if (pattern < 0 || pattern === undefined) continue;
     const first = lane * 4;
-    const { bank, bit } = hitsAt(project, pattern, ticks);
+    const part = songPatternBar(project, lane, bar);
+    const { bank, bit } = hitsAt(project, pattern, ticks, part);
     for (let pad = first; pad < first + 4; pad++) {
       if (bank?.[pad] & bit) callback(pad, null);
     }
-    for (const note of notesAt(project, pattern, ticks)) {
+    for (const note of notesAt(project, pattern, ticks, part)) {
       if (note.pad >= first && note.pad < first + 4) callback(note.pad, note);
     }
   }
 }
 
 export function hasEvents(project, song, loaded = () => true) {
-  for (let bar = 0; bar < (song ? songBars(project) : 1); bar++) {
+  for (let bar = 0; bar < (song ? songBars(project) : patternLength(project, project.active)); bar++) {
     for (const { tick } of rhythmFor(project).events) {
       let hit = false;
-      eachEvent(project, song ? bar : -1, 0, (pad) => { if (loaded(pad)) hit = true; }, tick);
+      eachEvent(project, song ? bar : -1, 0, (pad) => { if (loaded(pad)) hit = true; }, tick, bar);
       if (hit) return true;
     }
   }
@@ -92,6 +137,6 @@ export function noteSettings(settings, note, bpm) {
   return note ? {
     ...settings, pitch: settings.pitch + note.key - 60,
     volume: settings.volume * note.velocity / 100,
-    gate: noteTicks(note) * 60 / (TICKS_PER_QUARTER * bpm),
+    ...(note.oneShot ? {} : { gate: noteTicks(note) * 60 / (TICKS_PER_QUARTER * bpm) }),
   } : settings;
 }

@@ -9,6 +9,7 @@ export const ROOMS = {
   plate: { name: 'Plate', length: .92, decay: 3.1 },
   hall: { name: 'Hall', length: 1.6, decay: 2.5 },
 };
+export const SATURATION_SHAPES = Object.freeze(['soft', 'hard', 'tape', 'fold']);
 export const DEFAULT_FX = Object.freeze({
   compressor: 'off', saturation: 0, satBias: 0, satMix: 100, satShape: 'soft', delayMix: 0, delayTime: 250,
   delayFeedback: 35, delayTone: 4200, reverb: 'room', reverbMix: 0, reverbPre: 0,
@@ -52,12 +53,21 @@ export function saturationCurve(x, fx) {
   const shape = fx.satShape;
   const drive = 1 + bounded(fx.saturation, 0, 100, 0) * .055;
   const bias = bounded(fx.satBias, -50, 50, 0) / 100;
+  const mix = bounded(fx.satMix, 0, 100, 100) / 100;
+  if (shape === 'fold') {
+    const fold = (value) => {
+      const phase = value - 4 * Math.floor((value + 1) / 4);
+      return phase <= 1 ? phase : 2 - phase;
+    };
+    const zero = fold(bias * drive);
+    const wet = (fold((x + bias) * drive) - zero) / (1 + Math.abs(zero));
+    return x * (1 - mix) + wet * mix;
+  }
   const shapeValue = (value) => shape === 'hard' ? bounded(value, -1, 1, 0)
     : shape === 'tape' ? value / (1 + Math.abs(value)) : Math.tanh(value);
   const zero = shapeValue(bias * drive);
   const output = (shapeValue((x + bias) * drive) - zero) / Math.max(.001,
     Math.abs(shapeValue((1 + bias) * drive) - zero), Math.abs(shapeValue((-1 + bias) * drive) - zero));
-  const mix = bounded(fx.satMix, 0, 100, 100) / 100;
   return x * (1 - mix) + output * mix;
 }
 
@@ -123,7 +133,8 @@ function makeStage(context, key) {
       const next = [fx.saturation, fx.satShape, fx.satBias, fx.satMix].join(':');
       if (last === next) return;
       last = next;
-      const curve = new Float32Array(512);
+      // Include an exact center sample to preserve silence even at the fold's corners.
+      const curve = new Float32Array(fx.satShape === 'fold' ? 513 : 512);
       for (let i = 0; i < curve.length; i++) curve[i] = saturationCurve(i * 2 / (curve.length - 1) - 1, fx);
       input.curve = curve;
     } };
@@ -201,7 +212,7 @@ function makeRack(context) {
   return { input, output, update };
 }
 
-export function createMixGraph(context, destination, project, preMaster = false) {
+export function createMixGraph(context, destination, project, preMaster = false, isolatedPad) {
   const rack = makeRack(context);
   const master = context.createGain();
   rack.output.connect(master).connect(destination);
@@ -233,7 +244,8 @@ export function createMixGraph(context, destination, project, preMaster = false)
         const cut = context.createGain();
         const effects = makeRack(context);
         trim.connect(pan).connect(effects.input);
-        effects.output.connect(cut).connect(rack.input);
+        effects.output.connect(cut);
+        if (isolatedPad === undefined || pad === isolatedPad) cut.connect(rack.input);
         const channel = { trim, pan, rack: effects, cut };
         channels.set(pad, channel);
         updateChannel(pad, channel, true);
