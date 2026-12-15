@@ -764,9 +764,9 @@ footer strong { color: var(--text); }
 .video-take-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 
 .file-bar { flex-wrap: nowrap; }
-#file-menu { position: relative; z-index: 20; }
-#file-menu summary { cursor: pointer; list-style: none; white-space: nowrap; }
-#file-menu summary::-webkit-details-marker { display: none; }
+#file-menu, #settings-menu { position: relative; z-index: 20; }
+#file-menu summary, #settings-menu summary { cursor: pointer; list-style: none; white-space: nowrap; }
+#file-menu summary::-webkit-details-marker, #settings-menu summary::-webkit-details-marker { display: none; }
 .file-menu-panel { position: absolute; top: calc(100% + 4px); left: 0; width: 180px; z-index: 1; display: grid; padding: 4px; border: 1px solid var(--line); background: var(--panel); border-radius: 5px; box-shadow: 0 8px 20px #30281b35; }
 .file-menu-panel button { color: var(--text); background: transparent; border: 0; border-radius: 3px; padding: 9px; font: inherit; font-size: 12px; text-align: start; cursor: pointer; }
 .file-menu-panel button:hover, .file-menu-panel button:focus-visible { background: var(--selected); }
@@ -785,6 +785,23 @@ footer strong { color: var(--text); }
   .top-inner { position: relative; }
   #file-menu { position: static; }
   .file-menu-panel { left: 14px; top: calc(100% + 4px); }
+}
+
+#tutorial { width: min(850px, calc(100% - 28px)); max-width: none; max-height: min(88vh, 900px); overflow-y: auto; }
+#tutorial h2 { margin: 0; font-size: clamp(19px, 3vw, 25px); }
+#tutorial .guide-kicker { margin: 0 0 4px; color: var(--muted); font: 10px var(--mono); letter-spacing: .12em; }
+#tutorial .guide-intro { color: var(--muted); margin: 10px 0 16px; }
+.guide-sections { display: grid; gap: 7px; }
+.guide-sections details { border: 1px solid var(--line); border-radius: 8px; background: var(--inset); }
+.guide-sections summary { cursor: pointer; padding: 12px; font-size: 14px; font-weight: 700; }
+.guide-sections details[open] summary { border-bottom: 1px solid var(--line); color: var(--accent-edge); }
+.guide-sections details p, .guide-sections details ol { margin: 10px 14px; font-size: 13px; line-height: 1.6; }
+.guide-sections details ol { padding-left: 23px; }
+.guide-sections li + li { margin-top: 8px; }
+#tutorial .dialog-actions { margin-top: 14px; }
+@media (max-width: 920px) {
+  #studio-actions { flex: 0 1 auto; }
+  .top-inner { justify-content: flex-start; }
 }
 
 @media (min-width: 921px) {

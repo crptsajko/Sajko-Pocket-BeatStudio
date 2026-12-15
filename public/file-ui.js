@@ -8,6 +8,7 @@ import { encodeMp3 } from './encode-mp-three.js';
 import { MAX_PROJECT_FILE, readProjectFile, writeProjectFile } from './project-file.js?v=mixer.2';
 import { newProjectId, projectAddress } from './project-menu.js?v=0.11.0';
 import { writeProject } from './storage.js?v=0.11.0';
+import { icon } from './icons.js?v=menu.1';
 
 const $ = (id) => document.getElementById(id);
 const bridge = globalThis.SajoFiles;
@@ -124,7 +125,10 @@ export function bindFileMenu(db) {
     }
   });
   document.addEventListener('fullscreenchange', () => {
-    $('fullscreen').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+    const label = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+    $('fullscreen').innerHTML = icon(document.fullscreenElement ? 'unfullscreen' : 'fullscreen');
+    $('fullscreen').setAttribute('aria-label', label);
+    $('fullscreen').title = label;
   });
   return {
     closeMenu,

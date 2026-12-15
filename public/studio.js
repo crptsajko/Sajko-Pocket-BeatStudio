@@ -1,18 +1,18 @@
-import { connectAppearance, padInk, themeColors } from './appearance.js';
+import { connectAppearance, padInk, themeColors } from './appearance.js?v=menu.1';
 import { connectMidi } from './midi.js';
 import { connectSoundPacks } from './sound-packs.js';
 import { connectStems } from './stem-ui.js';
-import { connectPreferences } from './studio-preferences.js';
+import { connectPreferences } from './studio-preferences.js?v=menu.1';
 import { BANKS, BANK_SIZE, bankOf, padSlots, padLabel } from './banks.js';
 import {
   PATTERNS, KEYS, DEFAULT_TRACKS, clamp, duration, emptyPattern,
   defaultSettings, renderPattern,
 } from './audio.js?v=mixer.2';
-import { icon } from './icons.js';
+import { icon } from './icons.js?v=menu.1';
 import { bindScrub } from './scrub.js';
 import { makeProject, projectAddress, showProjectMenu } from './project-menu.js?v=0.11.0';
 import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=0.11.0';
-import { createTransport } from './transport.js?v=mixer.2';
+import { createTransport } from './transport.js?v=menu.1';
 import { createTapTempo } from './tap-tempo.js';
 import { connectImporter } from './import-dialog.js?v=0.11.0';
 import { connectChopper } from './chop-editor.js';
@@ -26,9 +26,9 @@ import { channelAudible } from './mix.js?v=mixer.2';
 import { PAD_PLAY_MODES, padPlayMode } from './live-pads.js';
 import { REPEAT_RATES } from './note-repeat.js';
 import { connectPadKnobs } from './pad-knobs.js?v=mixer.2';
-import { connectMixer } from './mixer-ui.js?v=mixer.2';
+import { connectMixer } from './mixer-ui.js?v=menu.1';
 import { connectRangeReset } from './range-reset.js?v=mixer.2';
-import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=mixer.2';
+import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=menu.1';
 import { decodeSample } from './sample-import.js';
 
 async function initializeStudio() {
@@ -154,6 +154,11 @@ async function initializeStudio() {
   $('back-projects').addEventListener('click', async () => {
     if (await save()) location.assign(projectAddress());
     else announce('Could not save your changes. Free some storage and try again.');
+  });
+  $('file-save-now').disabled = !db;
+  $('file-save-now').addEventListener('click', async () => {
+    files.closeMenu();
+    announce(await save() ? 'Project saved on this device.' : 'Could not save your changes on this device.');
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') void save();
@@ -453,14 +458,8 @@ async function initializeStudio() {
   }
 
   function audioError(error) {
-    announce(error?.message || 'Audio could not start. Try Test sound.');
+    announce(error?.message || 'Audio could not start. Check device volume and try again.');
   }
-  $('test-sound').addEventListener('click', async () => {
-    try {
-      await transport.testOutput();
-      announce('Two test beeps sent. If you hear nothing, check the tab and system volume or open the PC file.');
-    } catch (error) { audioError(error); }
-  });
 
   const controls = [
     ['volume', 'LEVEL', 0, 100, (value) => value + '%'],
@@ -1156,7 +1155,6 @@ async function initializeStudio() {
     chopper.stopPlayback();
     void transport.audition(selected).catch(audioError);
   });
-  $('help').addEventListener('click', () => $('shortcuts').showModal());
   $('metronome').setAttribute('aria-pressed', project.metronome);
   $('metronome').addEventListener('click', () => {
     project.metronome = !project.metronome;
@@ -1177,6 +1175,7 @@ async function initializeStudio() {
   buildPadPlayhead();
   renderRepeat();
   rhythmLabel.addEventListener('click', () => $('rhythm-dialog').showModal());
+  $('settings-rhythm').addEventListener('click', () => { $('settings-menu').open = false; rhythmLabel.click(); });
   for (const [id, field] of [['rhythm-meter', 'meter'], ['rhythm-grid', 'grid']]) {
     $(id).addEventListener('change', () => {
       halt(true);
@@ -1272,7 +1271,7 @@ async function initializeStudio() {
       if (event.target.closest?.('button, summary')) return;
       event.preventDefault();
       togglePlay();
-    } else if (!event.shiftKey) {
+    } else if (!event.shiftKey && preferences.keyboardPads) {
       const key = event.key.toLowerCase();
       const pad = key.length === 1 ? KEYS.indexOf(key) : -1;
       if (pad >= 0 && page === 'pads') strike(bank * BANK_SIZE + pad, keyToken(event));
@@ -1282,7 +1281,10 @@ async function initializeStudio() {
   document.addEventListener('keyup', (event) => transport.release(keyToken(event)));
   window.addEventListener('blur', () => transport.releaseHeld());
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) transport.releaseHeld();
+    if (document.hidden) {
+      transport.releaseHeld();
+      if (preferences.stopOnHide) halt(true);
+    }
   });
 
   const arranger = connectArranger({
@@ -1302,7 +1304,7 @@ async function initializeStudio() {
   });
 
   const mixer = connectMixer({
-    project, transport, getName,
+    project, transport, getName, preferences,
     getBank: () => bank,
     getPad: () => selected, selectPad,
     openEffects: (target, effect) => {

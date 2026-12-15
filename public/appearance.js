@@ -1,3 +1,5 @@
+import { icon } from './icons.js?v=menu.1';
+
 const themes = {
   system: 'System',
   light: 'Light · Porcelain', dark: 'Dark · Graphite',
@@ -53,7 +55,10 @@ export function connectAppearance() {
       else root.style.removeProperty('--' + key);
     }
     select.value = preset;
-    quick.textContent = effectivePreset() === 'dark' ? 'Light mode' : 'Dark mode';
+    const label = effectivePreset() === 'dark' ? 'Light mode' : 'Dark mode';
+    quick.innerHTML = icon(effectivePreset() === 'dark' ? 'sun' : 'moon');
+    quick.setAttribute('aria-label', label);
+    quick.title = label;
     quick.setAttribute('aria-pressed', effectivePreset() === 'dark');
     document.querySelector('meta[name="theme-color"]').content = themeColors()('background');
     document.dispatchEvent(new Event('sajo:appearance'));
@@ -120,7 +125,11 @@ export function connectAppearance() {
   select.addEventListener('change', () => { preset = select.value; apply(); syncFields(); save(); });
   quick.addEventListener('click', () => { preset = effectivePreset() === 'dark' ? 'light' : 'dark'; apply(); save(); });
   $('appearance-reset').addEventListener('click', () => { delete overrides[effectivePreset()]; apply(); syncFields(); save(); });
-  $('appearance-open').addEventListener('click', () => { syncFields(); dialog.showModal(); });
+  $('settings-theme').addEventListener('click', () => {
+    $('settings-menu').open = false;
+    syncFields();
+    dialog.showModal();
+  });
   $('settings-appearance').addEventListener('click', () => {
     $('studio-settings-dialog').close();
     syncFields();

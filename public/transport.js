@@ -48,7 +48,7 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
       let timer;
       try {
         await Promise.race([was.resume(), new Promise((_, reject) => {
-          timer = setTimeout(() => reject(new Error('Audio output is paused. Click Test sound or try again in a separate browser window.')), 2000);
+          timer = setTimeout(() => reject(new Error('Audio output is paused. Try again in a separate browser window.')), 2000);
         })]);
       } finally { clearTimeout(timer); }
     }
@@ -221,12 +221,6 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
         ended();
       });
       else ended();
-    },
-    testOutput: async () => {
-      await ready();
-      // Bypass project mutes and faders to isolate the browser/device output.
-      click(context, context.destination, context.currentTime + .015, true, 45);
-      click(context, context.destination, context.currentTime + .19, false, 45);
     },
     start: (mode = false) => {
       stopFreeRepeat();

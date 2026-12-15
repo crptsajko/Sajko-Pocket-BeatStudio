@@ -8,7 +8,7 @@ import { makeExtraEffects, drawExtraEffects } from './extra-fx-ui.js?v=mixer.2';
 
 const numericFx = ['saturation', 'satBias', 'satMix', 'delayMix', 'delayTime', 'delayFeedback', 'delayTone', 'reverbMix', 'reverbTail', 'reverbPre'];
 const compKeys = ['threshold', 'ratio', 'knee', 'attack', 'release', 'makeup'];
-export function connectMixer({ project, getBank, getPad, getName, selectPad, openEffects, onchange, transport }) {
+export function connectMixer({ project, getBank, getPad, getName, selectPad, openEffects, onchange, transport, preferences }) {
   const $ = (id) => document.getElementById(id);
   let master = false;
   let mixerMaster = false;
@@ -62,7 +62,7 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
 
   function renderFaders() {
     if (lastMixerPad !== getPad()) { mixerMaster = false; lastMixerPad = getPad(); }
-    if (visiblePage === 'mixer') transport.meter(true, padSlots(getBank()));
+    if (visiblePage === 'mixer' && preferences.mixerMeters) transport.meter(true, padSlots(getBank()));
     $('fader-bank').textContent = 'Bank ' + BANKS[getBank()] + ' · 16 pad channels';
     const scroll = channels.scrollLeft;
     const fragments = document.createDocumentFragment();
@@ -412,9 +412,11 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
     if (page === 'effects' && visiblePage !== page) openEffect();
     visiblePage = page;
     clearInterval(interval);
-    transport.meter(page === 'mixer', page === 'mixer' ? padSlots(getBank()) : undefined);
+    const meters = page === 'mixer' && preferences.mixerMeters;
+    transport.meter(meters, meters ? padSlots(getBank()) : undefined);
     if (page === 'mixer') {
       renderFaders();
+      if (!meters) return;
       interval = setInterval(() => {
         const levels = transport.levels();
         const show = (strip, peaks) => {
@@ -431,6 +433,9 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
     }
     if (page === 'effects') renderEffects();
   }
+  document.addEventListener('sajo:preferences', (event) => {
+    if (event.detail === 'mixerMeters' && visiblePage === 'mixer') show('mixer');
+  });
 
   return { show, setScope, openEffect, renderFaders, renderEffects, setMasterValue: () => {
     if (visiblePage === 'mixer') buildStrip($('fader-master'), 'master');

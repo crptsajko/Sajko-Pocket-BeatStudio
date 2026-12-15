@@ -18,7 +18,13 @@ A browser beat maker with 16 playable pads, sample editing, and four patterns of
 
 Open the downloaded **SAJO-PC.html** file in Chrome. Use **Full screen** or F11 to leave browser chrome behind. The pads, sequencer, local samples and export work offline. Windows 7 supports Chrome up to version 109; the portable build targets Chrome 109. Streaming and online library features depend on browser and website support.
 
-Start with the **Dusty Break** template, then click a pad. **Test sound** plays two beeps independently of the mixer. Download a **.sajo** project file from an existing browser session to move the project and its samples between Preview, the portable version, and Android.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:1b446510e0001599a372cb5cbe2e454af912219aeb3c01306b02d922c85c8ac3 -->
+
+Start with the **Dusty Break** template, then click a pad. Use **Guide** for the first beat tutorial and feature reference. Download a **.sajo** project file from an existing browser session to move the project and its samples between Preview, the portable version, and Android.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 Build the portable HTML with Node.js 18 or newer: run `npm ci` then `npm run build:portable -- SAJO-PC.html`. The HTML contains all runtime assets.
 
@@ -65,7 +71,13 @@ For the web development server, run `npm start` and open [http://localhost:3000]
 
 <!-- coderabbit-ai-generated-section:v1:4e36083bac68c30b18587e3a7148703e0a354ee0ada3fe4b110f69c2c0c06ae0 -->
 
-- Open a saved project, make a blank project, or start from a template on the **Projects** screen. The previous single project is migrated with its samples. Use **Projects** to return to the menu and **Quick guide** for a short tutorial.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:9279dd02a5b8d6a646275e6fce88a7553af505aed11a46e77b0a37a6f7b5cc55 -->
+
+- Open a saved project, make a blank project, or start from a template on the **Projects** screen. The previous single project is migrated with its samples. Use **File → Projects** to return to the menu and **Guide** for tutorials and the feature reference.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - Tap **TAP** beside BPM at least three times in rhythm to set the project tempo. Pause briefly to start a fresh measurement. Tap a numeric control to type a value, or hold and drag up/down to change it step by step.
 
 <!-- /coderabbit-ai-generated:v1 -->

@@ -7,8 +7,8 @@
   <meta name="description" content="SAJO Pocket Studio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJO — Pocket Studio</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.13.0-mixer.2">
-  <script type="module" src="studio.js?v=0.13.0-mixer.2"></script>
+  <link rel="stylesheet" href="studio.css?v=0.13.2-menu.1">
+  <script type="module" src="studio.js?v=0.13.2-menu.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -19,23 +19,25 @@
           <div class="file-menu-panel">
             <button type="button" id="open-project-file">Open project file…</button>
             <button type="button" data-project-file-action id="save-project-file" hidden>Save project file…</button>
+            <button type="button" data-project-file-action id="file-save-now" hidden>Save on this device</button>
             <button type="button" data-project-file-action id="file-project-settings" hidden>Project settings…</button>
             <button type="button" data-project-file-action id="file-export" hidden>Export audio…</button>
+            <button type="button" data-project-file-action id="back-projects" hidden>Projects…</button>
           </div>
         </details>
-        <button type="button" class="secondary" id="fullscreen">Full screen</button>
+        <details id="settings-menu"><summary class="secondary">Settings ▾</summary>
+          <div class="file-menu-panel">
+            <button type="button" id="studio-settings">Studio settings…</button>
+            <button type="button" id="settings-theme">Theme &amp; colors…</button>
+            <button type="button" id="settings-rhythm" data-project-file-action hidden>Rhythm &amp; metronome…</button>
+          </div>
+        </details>
+        <button type="button" class="secondary" id="tutorial-open">Guide</button>
+        <button type="button" class="icon-button" id="theme-toggle" aria-pressed="false" aria-label="Dark mode" title="Dark mode"></button>
+        <button type="button" class="icon-button" id="fullscreen" aria-label="Full screen" title="Full screen" data-icon="fullscreen"></button>
       </nav>
-      <div class="header-actions">
-        <button type="button" class="secondary" id="appearance-open">Appearance</button>
-        <button type="button" class="secondary" id="theme-toggle" aria-pressed="false">Dark mode</button>
-        <button type="button" class="secondary" id="studio-settings">Settings</button>
-        <button type="button" class="secondary" id="tutorial-open">Quick guide</button>
-      </div>
       <div class="header-actions" id="studio-actions" hidden>
-        <button type="button" class="secondary" id="test-sound">Test sound</button>
-        <button type="button" class="secondary" id="back-projects">Projects</button>
         <button type="button" id="find-sample" class="secondary"><span data-icon="wave"></span> Find Sample</button>
-        <button type="button" class="icon-button help" id="help" title="Keyboard shortcuts" aria-label="Keyboard shortcuts" data-icon="keyboard"></button>
         <button type="button" class="export" id="export"><span data-icon="download"></span> Export audio</button>
       </div>
     </div>
@@ -450,8 +452,14 @@
       <fieldset><legend>Playing</legend>
         <label><input type="checkbox" id="pref-previewSteps"> Audition newly added steps</label>
         <label><input type="checkbox" id="pref-recordCountIn"> Count-in only when recording</label>
+        <label><input type="checkbox" id="pref-keyboardPads"> Play pads from the computer keyboard</label>
+        <label><input type="checkbox" id="pref-stopOnHide"> Stop playback when the app is hidden</label>
         <label>Pad response <select id="pref-latency"><option value="interactive">Fast</option><option value="balanced">Balanced</option><option value="playback">Stable</option></select></label>
         <small>Applies when the studio is reopened. Actual latency depends on the tablet and audio output.</small>
+      </fieldset>
+      <fieldset><legend>Mixer</legend>
+        <label><input type="checkbox" id="pref-mixerMeters"> Show live stereo meters</label>
+        <small>Turn off the meters to reduce work on slower devices. Audio and export stay the same.</small>
       </fieldset>
       <fieldset id="midi-controls" hidden><legend>MIDI</legend>
         <div class="file-button-row"><button type="button" class="secondary" id="midi-connect">Connect MIDI</button><button type="button" class="secondary" id="midi-bluetooth" hidden>Scan Bluetooth</button></div>
@@ -504,22 +512,69 @@
     <div id="appearance-palette" class="appearance-palette"></div>
   </dialog>
   <dialog id="tutorial" aria-labelledby="tutorial-title">
-    <div class="dialog-heading"><h2 id="tutorial-title">Make a beat in four steps</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close guide" data-icon="close"></button></form></div>
-    <ol class="guide-list">
-      <li><strong>Play the pads.</strong> Choose a kit or switch banks with A–D. Tap a pad to play or select it.</li>
-      <li><strong>Load or record.</strong> On Pads, open Sample waveform, then use Import or Mic for the selected pad.</li>
-      <li><strong>Set the tempo.</strong> Tap a number to type it. Hold and drag up or down to change it. Or tap TAP to the beat.</li>
-      <li><strong>Make the loop.</strong> Open Sequence to place steps or notes. Press Play to listen and Export WAV when ready.</li>
-    </ol>
-    <form method="dialog" class="dialog-actions"><button type="submit" class="export">Got it</button></form>
-  </dialog>
-  <dialog id="shortcuts">
-    <div class="dialog-heading"><h2>Keyboard shortcuts</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close" data-icon="close"></button></form></div>
-    <p>Play the pads with these keys, from top left to bottom right:</p>
-    <p class="key-line"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> <kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><kbd>F</kbd> <kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd><kbd>V</kbd></p>
-    <p><kbd>Space</kbd> starts or pauses the sequencer.</p>
-    <p>Select a pad and choose <strong>Import</strong> to load a file from your device, paste a link, or search for a sample. Drag the waveform handles to trim it. Arm record to write your pad hits into the current pattern.</p>
-    <p>Turn on <strong>Note Repeat</strong>, choose a rate and hold a pad or its key. Record captures the roll as individual hits.</p>
+    <div class="dialog-heading"><div><p class="guide-kicker">SAJO POCKET STUDIO</p><h2 id="tutorial-title">Guide · instrukcja i tutoriale</h2></div><form method="dialog"><button type="submit" class="icon-button" aria-label="Close guide" data-icon="close"></button></form></div>
+    <p class="guide-intro">Nazwy przycisków podajemy tak, jak są widoczne w aplikacji. Rozwiń temat, który Cię interesuje.</p>
+    <div class="guide-sections">
+      <details open><summary>01 · Pierwszy beat od początku do eksportu</summary>
+        <ol>
+          <li>Na ekranie <strong>Projects</strong> wybierz <strong>New project</strong>, a potem zestaw <strong>Factory Kit</strong> w polu nad padami. Możesz też wybrać gotowy szablon Dusty Break.</li>
+          <li>Ustaw tempo <strong>BPM</strong>, np. 92. Wybierz <strong>Sequence → Steps</strong> i pattern A. Jeżeli nie widzisz wszystkich padów, naciśnij <strong>Show all 16 pads</strong>.</li>
+          <li>W pustym patternie wstaw Kick na krokach 1, 5, 9 i 13; Snare na 5 i 13; Closed Hat na co drugim kroku. Kliknięcie kratki dodaje lub usuwa uderzenie.</li>
+          <li>Naciśnij <strong>Play</strong>. Zmieniaj kroki podczas odsłuchu. <strong>Swing</strong> przesuwa co drugą część rytmu; metronom włączysz przyciskiem przy transporcie.</li>
+          <li>W <strong>Mixer</strong> ustaw poziomy i panoramę. Wybierz kanał i jego insert, np. Filter, a następnie preset w <strong>Effects</strong>.</li>
+          <li>Wejdź w <strong>Export audio</strong>, wybierz Current pattern i WAV, naciśnij <strong>Render audio</strong>, a następnie pobierz lub zapisz plik. Użyj <strong>File → Save project file</strong>, aby zachować także edytowalny projekt z samplami.</li>
+        </ol>
+      </details>
+      <details><summary>02 · Pady, banki i granie na żywo</summary>
+        <p>Banki A–D zawierają po 16 padów. Wybierz bank, zestaw lub <strong>Sound packs</strong>; możesz też załadować własne dźwięki na poszczególne pady. Na padach widać miniaturę fali i pozycję odtwarzania. Duża fala dotyczy wybranego pada.</p>
+        <p><strong>One Shot</strong> odtwarza fragment raz, <strong>Hold</strong> gra do zwolnienia lub końca, a <strong>Toggle</strong> zapętla do ponownego naciśnięcia. <strong>Pitch</strong> stroi pad. <strong>Pad FX</strong> udostępnia szybkie regulatory poziomu, panoramy i efektów.</p>
+        <p><strong>Note Repeat</strong> powtarza trzymany pad w wybranym podziale; Record zapisuje uderzenia. <strong>16 Levels</strong> rozkłada wybrany sampel na pady z różną głośnością albo wysokością. Wyłącz tę opcję, aby wrócić do normalnego grania.</p>
+      </details>
+      <details><summary>03 · Tempo, rytm i nagrywanie</summary>
+        <p>Wpisz <strong>BPM</strong> lub stuknij <strong>TAP</strong> co najmniej trzy razy. <strong>Swing</strong> zmienia puls; Play, Stop i Record sterują odtwarzaniem i zapisem uderzeń. Zmiana patternu wybiera, co edytujesz i nagrywasz.</p>
+        <p>Przycisk metrum obok metronomu otwiera <strong>Rhythm &amp; metronome</strong>: metrum, siatka prosta lub triolowa, głośność kliku i count-in. W Settings możesz ograniczyć count-in do nagrywania. Zmiana siatki nie usuwa nut spoza widocznych pozycji.</p>
+      </details>
+      <details><summary>04 · Sample: import, nagranie i edycja</summary>
+        <p>Wybierz pad, otwórz <strong>Sample waveform</strong> i użyj importu albo <strong>Mic</strong>. Import przyjmuje pliki z urządzenia, bezpośrednie linki audio oraz wyniki Commons i Openverse. Find Sample udostępnia też wyszukiwanie YouTube i nagrywanie udostępnionej karty; dostępność zależy od systemu i uprawnień.</p>
+        <p>Przeciągnij uchwyty <strong>IN/OUT</strong>, aby ustalić fragment. Powiększaj i przesuwaj falę narzędziami nad nią. W <strong>Edit / Chop</strong> są Crop, Normalize, Fade in/out i Undo edit; Reverse, Note loop, RePitch fit oraz Choke group zmieniają sposób grania sampla.</p>
+        <p><strong>Separate stems</strong> dzieli zaznaczony fragment na drums, bass, vocals i other. Pierwsze uruchomienie pobiera model; można przygotować WAV-y lub wysłać stemsy na cztery wolne pady.</p>
+      </details>
+      <details><summary>05 · Tutorial: potnij sampel i wyślij fragment</summary>
+        <ol>
+          <li>Wybierz pad z samplem, ustaw IN/OUT, otwórz <strong>Edit / Chop → Chop</strong>.</li>
+          <li>Wybierz Chop style: <strong>By attacks</strong>, <strong>Beat grid</strong> (1/4–1/32), <strong>Bars &amp; loops</strong>, <strong>Equal slices</strong>, <strong>Tap along</strong> albo <strong>Manual</strong>. Auto Chop tworzy markery według wybranego trybu.</li>
+          <li><strong>Mark</strong> służy do edycji markerów, <strong>Listen</strong> do odsłuchu fragmentów, a <strong>To pad</strong> do przypisania wybranego fragmentu. W Listen kliknij falę między markerami; Loop preview zapętla odsłuch.</li>
+          <li>Użyj <strong>To pad</strong>, aby wybrać fragment i pad docelowy, albo <strong>Send to pads</strong> dla całej serii. Przed zastąpieniem istniejących dźwięków pojawi się potwierdzenie.</li>
+        </ol>
+      </details>
+      <details><summary>06 · Steps, Piano Roll i Song</summary>
+        <p>Patterny A–D mają długość 1, 2 lub 4 taktów; <strong>Edit bar</strong> wybiera edytowany takt. <strong>Copy pattern</strong> kopiuje kroki i nuty wszystkich banków; <strong>Clear pattern</strong> usuwa dane patternu. Jeśli kopia nadpisze pattern używany w Song, jego klipy też się zmienią.</p>
+        <p>W <strong>Steps</strong> tryb Tap przełącza pojedyncze uderzenia, a Paint dodaje lub usuwa je przeciągnięciem. <strong>Piano Roll</strong> używa sampla wybranego pada: Draw rysuje nuty, Select wybiera je do edycji długości i Velocity, Erase usuwa.</p>
+        <p>W <strong>Song</strong> układaj patterny jako bloki na osi do 32 taktów. Move przesuwa blok przeciągnięciem lub dwoma stuknięciami; Erase bar usuwa jeden takt. Follow playback przewija widok wraz z odtwarzaniem.</p>
+      </details>
+      <details><summary>07 · Tutorial: melodia z sampla</summary>
+        <ol><li>Wczytaj dźwięk na pad i wybierz go w <strong>Sequence → Piano Roll → Sound</strong>.</li><li>Wybierz oktawę, długość i Velocity, a w trybie <strong>Draw</strong> wstaw kilka nut na siatce.</li><li>Odsłuchaj, wybierz nutę w <strong>Select</strong>, zmień długość lub Velocity i naciśnij Apply to note. Erase usuwa nuty.</li><li>Jeśli nuta ma zapętlać długi sampel, w Sample waveform włącz <strong>Note loop</strong>. Dodaj pattern do Song albo wyeksportuj go jako audio.</li></ol>
+      </details>
+      <details><summary>08 · Mixer i Effects</summary>
+        <p>Mixer pokazuje kanały bieżącego banku oraz stały Master. Strzałki i suwak nad kanałami przewijają konsoletę. Kanał ma poziom, panoramę, Pitch, Mute, Solo i FX. Mierniki L/R pokazują sygnał podczas grania; w Settings można je wyłączyć.</p>
+        <p>Zaznacz kanał lub Master i wybierz insert po prawej albo użyj przycisku FX. Zakładka <strong>Effects</strong> zawiera EQ, Filter, Bitcrusher, Compressor, Saturation/Wavefold, Chorus, Phaser, Tremolo, Delay, Reverb i Limiter. Kliknij efekt, wybierz preset i reguluj parametry. Limiter to szybki kompresor, nie miernik true peak.</p>
+        <p>Dwuklik albo podwójne stuknięcie suwaka przywraca jego wartość początkową. <strong>Resample to pad</strong> renderuje pattern lub Song na pad; opcja pre-Master pomija efekty i poziom Mastera.</p>
+      </details>
+      <details><summary>09 · Projekty, pliki i eksport</summary>
+        <p>Projekt zapisuje się lokalnie na urządzeniu. <strong>File → Save on this device</strong> zapisuje oczekujące zmiany, a <strong>Save project file</strong> przygotowuje przenośny plik .sajo. <strong>Open project file</strong> otwiera kopię na tym urządzeniu; Projects wraca do listy projektów.</p>
+        <p><strong>Project settings</strong> ustawia format, częstotliwość i jakość eksportu. Export audio obsługuje WAV, AIFF, MP3 i MIDI; dostępny jest również ZIP z wyrównanymi ścieżkami padów przed Masterem. MIDI zawiera dane nut i tempa, nie nagranie audio.</p>
+        <p>Plik .sajo zawiera projekt i użyte sample, lecz nie całą lokalną bibliotekę Sound packs. Zrób jego kopię przed usunięciem aplikacji lub danych przeglądarki.</p>
+      </details>
+      <details><summary>10 · MIDI, ustawienia i skróty klawiatury</summary>
+        <p><strong>Settings → Studio settings</strong> zawiera wygląd, odsłuch nowych kroków, count-in, reakcję padów, klawisze padów, zatrzymanie po ukryciu i mierniki. Zmiana Pad response działa po ponownym otwarciu studia. Motywy i własne kolory są w <strong>Settings → Theme &amp; colors</strong>.</p>
+        <p>W sekcji MIDI połącz kontroler, wybierz bank padów lub nuty wybranego pada i opcjonalnie śledzenie zegara BPM. MIDI Learn przypisuje kontroler CC do poziomu, panoramy, wysokości, efektów lub Mastera. Android obsługuje również skanowanie Bluetooth MIDI.</p>
+        <p>Na ekranie Pads klawisze <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> / <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> / <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> / <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd> grają pady; <kbd>Space</kbd> uruchamia lub wstrzymuje sekwencer. Pisanie w polach nie uruchamia padów.</p>
+      </details>
+      <details><summary>11 · Gdy nie słychać dźwięku</summary>
+        <p>Sprawdź poziom Mastera, Mute/Solo w mikserze, wyjście i głośność urządzenia oraz czy wybrany pad ma sampel. W przeglądarce kliknij pad, by odblokować audio. Jeżeli dźwięk przerywa, wybierz Stable w Pad response i otwórz studio ponownie; wyłączenie mierników też zmniejsza obciążenie.</p>
+      </details>
+    </div>
+    <form method="dialog" class="dialog-actions"><button type="submit" class="export">Zamknij</button></form>
   </dialog>
   <dialog id="copy-pattern-dialog" aria-labelledby="copy-pattern-title" aria-describedby="copy-pattern-description">
     <div class="dialog-heading"><h2 id="copy-pattern-title">Copy pattern <span id="copy-pattern-source"></span></h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close" data-icon="close"></button></form></div>
