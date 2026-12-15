@@ -790,6 +790,9 @@ footer strong { color: var(--text); }
 #tutorial { width: min(850px, calc(100% - 28px)); max-width: none; max-height: min(88vh, 900px); overflow-y: auto; }
 #tutorial h2 { margin: 0; font-size: clamp(19px, 3vw, 25px); }
 #tutorial .guide-kicker { margin: 0 0 4px; color: var(--muted); font: 10px var(--mono); letter-spacing: .12em; }
+#tutorial .guide-language { display: flex; align-items: center; gap: 4px; margin-top: 12px; color: var(--muted); font: 11px var(--mono); }
+.guide-language button { min-width: 43px; min-height: 36px; padding-inline: 8px; }
+.guide-language button[aria-pressed="true"] { color: var(--text); background: var(--selected); border-color: var(--accent-edge); }
 #tutorial .guide-intro { color: var(--muted); margin: 10px 0 16px; }
 .guide-sections { display: grid; gap: 7px; }
 .guide-sections details { border: 1px solid var(--line); border-radius: 8px; background: var(--inset); }

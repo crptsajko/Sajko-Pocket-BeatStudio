@@ -3,6 +3,7 @@ import { connectMidi } from './midi.js';
 import { connectSoundPacks } from './sound-packs.js';
 import { connectStems } from './stem-ui.js';
 import { connectPreferences } from './studio-preferences.js?v=menu.1';
+import { connectGuide } from './guide.js?v=guide.1';
 import { BANKS, BANK_SIZE, bankOf, padSlots, padLabel } from './banks.js';
 import {
   PATTERNS, KEYS, DEFAULT_TRACKS, clamp, duration, emptyPattern,
@@ -37,7 +38,7 @@ async function initializeStudio() {
   for (const item of document.querySelectorAll('[data-icon]')) item.innerHTML = icon(item.dataset.icon);
   connectAppearance();
   const preferences = connectPreferences($);
-  $('tutorial-open').addEventListener('click', () => $('tutorial').showModal());
+  connectGuide();
 
   const projectId = new URLSearchParams(location.search).get('project');
   let db;
