@@ -101,7 +101,7 @@ public final class YoutubeActivity extends Activity {
         record.setOnClickListener(view -> toggleRecord());
         layout.addView(record);
         status = new TextView(this);
-        status.setText(Build.VERSION.SDK_INT >= 29 ? "Preview the video, then choose IN and OUT. After Android grants capture, SAJO opens the external player at IN and saves the take to this pad automatically. Press Play there if needed." : "Device audio capture requires Android 10 or later.");
+        status.setText(Build.VERSION.SDK_INT >= 29 ? "Preview the video, then choose IN and OUT. After Android grants capture, SAJKO Pocket BeatStudio opens the external player at IN and saves the take to this pad automatically. Press Play there if needed." : "Device audio capture requires Android 10 or later.");
         record.setEnabled(Build.VERSION.SDK_INT >= 29);
         layout.addView(status);
         LinearLayout actions = new LinearLayout(this);

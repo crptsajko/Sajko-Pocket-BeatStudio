@@ -1,4 +1,4 @@
-import { outputOptions } from './file-ui.js?v=menu.1';
+import { outputOptions } from './file-ui.js?v=sajko.1';
 
 export function connectProjectSetup() {
   const $ = (id) => document.getElementById(id);

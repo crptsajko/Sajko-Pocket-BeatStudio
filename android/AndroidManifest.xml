@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="ai.sajo.studio" android:versionCode="26" android:versionName="0.14.1">
+    package="ai.sajo.studio" android:versionCode="27" android:versionName="0.14.2">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -15,7 +15,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
-    <application android:label="SAJO Pocket Studio" android:icon="@drawable/icon"
+    <application android:label="SAJKO Pocket BeatStudio" android:icon="@drawable/icon"
         android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false"
         android:usesCleartextTraffic="false" android:supportsRtl="true">
         <meta-data android:name="ai.coderabbit.generated" android:value="coderabbit-ai-generated:v1" />

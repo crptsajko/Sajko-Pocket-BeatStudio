@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#eae1cf">
-  <meta name="description" content="SAJO Pocket Studio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
-  <title>SAJO — Pocket Studio</title>
-  <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.0-fx.1">
-  <script type="module" src="studio.js?v=0.14.0-fx.1"></script>
+  <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
+  <title>SAJKO Pocket BeatStudio</title>
+  <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
+  <link rel="stylesheet" href="studio.css?v=0.14.2-brand.1">
+  <script type="module" src="studio.js?v=0.14.2-brand.1"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="top-inner">
-      <div class="brand"><img src="mark.svg" width="36" height="36" alt=""><span>SAJO<small>POCKET STUDIO</small></span></div>
+      <div class="brand"><img src="mark.svg?v=sajko.1" width="36" height="36" alt=""><span>SAJKO <small>Pocket BeatStudio</small></span></div>
       <nav class="header-actions file-bar" aria-label="Application menu">
         <details id="file-menu"><summary class="secondary">File ▾</summary>
           <div class="file-menu-panel">
@@ -49,7 +49,7 @@
 
   <main class="workspace project-menu" id="project-menu" hidden>
     <section class="menu-hero panel">
-      <div><span class="menu-kicker">SAJO POCKET STUDIO</span><h1>Projects</h1><p>Start fresh, pick a groove, or pick up where you left off.</p></div>
+      <div><span class="menu-kicker">SAJKO Pocket BeatStudio</span><h1>Projects</h1><p>Start fresh, pick a groove, or pick up where you left off.</p></div>
       <div class="file-button-row"><button type="button" class="secondary" id="menu-open-file">Open .sajo file</button><button type="button" class="export" id="new-project">+ New project</button></div>
     </section>
     <p id="menu-status" role="status"></p>
@@ -257,7 +257,7 @@
 
     <section class="sample-editor panel" id="sample-editor-page" aria-labelledby="sample-editor-title" hidden>
       <header class="sample-editor-header">
-        <div><span class="sample-editor-kicker">SAJO / SAMPLE WORKSTATION</span><h2 id="sample-editor-title">Sample Editor</h2><p>Trim, chop and assign slices to pads.</p></div>
+        <div><span class="sample-editor-kicker">SAJKO Pocket BeatStudio / SAMPLE WORKSTATION</span><h2 id="sample-editor-title">Sample Editor</h2><p>Trim, chop and assign slices to pads.</p></div>
         <span class="sample-editor-badge">WAVEFORM / EDIT</span>
       </header>
       <div class="sample-editor-layout">
@@ -383,7 +383,7 @@
       </div>
       <p class="panel-foot">Choose a preset and adjust its controls. Effects are included in playback, export and resampling.</p>
     </section>
-    <footer><span><strong>SAJO</strong> / POCKET STUDIO</span><span id="save-status">Saved on this device</span></footer>
+    <footer><span><strong>SAJKO</strong> Pocket BeatStudio</span><span id="save-status">Saved on this device</span></footer>
   </main>
   <div id="notice" class="notice" role="status"></div>
   <input type="file" id="project-file-input" accept=".sajo,application/octet-stream" hidden>
@@ -454,7 +454,7 @@
         <form id="video-search">
           <label for="video-query">Search YouTube</label>
           <div class="import-field"><input id="video-query" type="search" required maxlength="120" placeholder="Find a video" autocomplete="off"><button class="secondary" type="submit">Search</button></div>
-          <label for="video-key">YouTube Data API key <small>(optional; only for search inside SAJO)</small></label>
+          <label for="video-key">YouTube Data API key <small>(optional; only for search inside SAJKO Pocket BeatStudio)</small></label>
           <div class="import-field"><input id="video-key" type="password" autocomplete="off" placeholder="Leave empty to open YouTube search"></div>
         </form>
         <form id="video-open">
@@ -466,7 +466,7 @@
         <div id="video-player" hidden></div>
         <div id="video-take" hidden>
           <div class="clip-markers"><label>IN <input type="number" id="video-in" aria-label="Video IN seconds" min="0" step="1" value="0"> s</label><label>OUT <input type="number" id="video-out" aria-label="Video OUT seconds" min="0" step=".001" value="5"> s</label></div>
-          <p class="import-message">Open the video at IN and pause it. Share that video tab with audio, then press Play there. SAJO stops and loads the take after OUT − IN seconds of audio.</p>
+          <p class="import-message">Open the video at IN and pause it. Share that video tab with audio, then press Play there. SAJKO Pocket BeatStudio stops and loads the take after OUT − IN seconds of audio.</p>
           <div class="video-take-actions"><a class="sample-source" id="video-at-in" target="_blank" rel="noopener noreferrer">Open at IN ↗</a><button class="secondary" id="video-capture" type="button">Share tab &amp; record</button></div>
           <p class="import-message" id="video-take-status" role="status"></p>
         </div>
@@ -582,7 +582,7 @@
     <div id="appearance-palette" class="appearance-palette"></div>
   </dialog>
   <dialog id="tutorial" aria-labelledby="tutorial-title">
-    <div class="dialog-heading"><div><p class="guide-kicker">SAJO POCKET STUDIO</p><h2 id="tutorial-title">Guide</h2></div><form method="dialog"><button type="submit" class="icon-button" id="guide-close-icon" aria-label="Close guide" data-icon="close"></button></form></div>
+    <div class="dialog-heading"><div><p class="guide-kicker">SAJKO Pocket BeatStudio</p><h2 id="tutorial-title">Guide</h2></div><form method="dialog"><button type="submit" class="icon-button" id="guide-close-icon" aria-label="Close guide" data-icon="close"></button></form></div>
     <div class="guide-language" role="group" aria-label="Guide language">
       <button type="button" class="secondary" id="guide-language-en" lang="en" aria-label="English" aria-pressed="true">EN</button>
       <span aria-hidden="true">|</span>
@@ -667,7 +667,7 @@
           <p><strong>Compressor</strong> offers threshold, ratio, knee, attack, release, makeup and parallel mix; GR shows gain reduction. <strong>Saturation</strong> has Soft, Hard, Tape and Wavefold shapes, bias, mix, output trim and oversampling. Start with modest settings and check the level.</p>
           <p><strong>Chorus</strong> adds a moving delayed voice with rate, depth, delay and stereo spread. <strong>Phaser</strong> controls sweep center, resonance, rate, depth and mix. <strong>Tremolo</strong> modulates volume with a choice of LFO wave, rate, depth and mix.</p>
           <p><strong>Delay</strong> has feedback, filtering and cross feedback. Choose <strong>Free (ms)</strong> for manual time or a <strong>Tempo sync</strong> division to follow project BPM. <strong>Reverb</strong> offers room, plate or hall, tail, pre-delay, wet filters and mix.</p>
-          <p><strong>Limiter</strong> provides fast peak compression, input gain, release and optional sample clipping. Its clip ceiling limits sample peaks; it does not measure true peak. Projects using the new FX settings need the current SAJO version to reopen.</p>
+          <p><strong>Limiter</strong> provides fast peak compression, input gain, release and optional sample clipping. Its clip ceiling limits sample peaks; it does not measure true peak. Projects using the new FX settings need the current SAJKO Pocket BeatStudio version to reopen.</p>
         </details>
       </div>
     </div>
@@ -750,7 +750,7 @@
         <p><strong>Compressor</strong> ma threshold, ratio, knee, attack, release, makeup i parallel mix; GR pokazuje redukcję wzmocnienia. <strong>Saturation</strong> oferuje kształty Soft, Hard, Tape i Wavefold, bias, mix, output trim i oversampling. Zacznij od niewielkich wartości i kontroluj poziom.</p>
         <p><strong>Chorus</strong> dodaje modulowany opóźniony głos z regulacją rate, depth, delay i stereo spread. <strong>Phaser</strong> ma sweep center, resonance, rate, depth i mix. <strong>Tremolo</strong> moduluje głośność, oferując wybór fali LFO, rate, depth i mix.</p>
         <p><strong>Delay</strong> ma feedback, filtry i cross feedback. Wybierz <strong>Free (ms)</strong>, by ustawić czas ręcznie, albo podział w <strong>Tempo sync</strong>, aby śledzić BPM projektu. <strong>Reverb</strong> oferuje room, plate lub hall, tail, pre-delay, filtry wet i mix.</p>
-        <p><strong>Limiter</strong> zapewnia szybką kompresję szczytów, input gain, release i opcjonalne obcinanie próbek. Clip ceiling ogranicza szczyty próbek; nie mierzy true peak. Projekty używające nowych ustawień FX wymagają aktualnej wersji SAJO.</p>
+        <p><strong>Limiter</strong> zapewnia szybką kompresję szczytów, input gain, release i opcjonalne obcinanie próbek. Clip ceiling ogranicza szczyty próbek; nie mierzy true peak. Projekty używające nowych ustawień FX wymagają aktualnej wersji SAJKO Pocket BeatStudio.</p>
       </details>
     </div>
     </div>

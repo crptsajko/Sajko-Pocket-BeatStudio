@@ -127,7 +127,7 @@ public final class DeviceRecorder extends Service {
     private Notification notification(boolean audible) {
         return new Notification.Builder(this, "device-audio")
                 .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-                .setContentTitle(audible ? "SAJO is recording device audio" : "SAJO is waiting for device audio")
+                .setContentTitle(audible ? "SAJKO Pocket BeatStudio is recording device audio" : "SAJKO Pocket BeatStudio is waiting for device audio")
                 .setContentText(audible ? (timedTake ? "The take will load automatically at OUT." : "Stop & load saves the take to your pad.")
                         : "Start playback in an app that allows audio capture.")
                 .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(returnToStudio)
@@ -191,7 +191,7 @@ public final class DeviceRecorder extends Service {
             CaptureGate take = new CaptureGate(input.rate, input.channels, durationMs > 0 ? durationMs : 59000, durationMs == 0);
             byte[] block = new byte[4096];
             long deadline = SystemClock.elapsedRealtime() + WAIT_MS;
-            failure = "error:No recordable audio reached SAJO. The built-in preview is for listening; an external player can also block Android capture. Try a file from Find Sample.";
+            failure = "error:No recordable audio reached SAJKO Pocket BeatStudio. The built-in preview is for listening; an external player can also block Android capture. Try a file from Find Sample.";
             while (!stopRequested && !take.full() && SystemClock.elapsedRealtime() < deadline) {
                 int count = source.read(block, 0, block.length, AudioRecord.READ_NON_BLOCKING);
                 if (count < 0) {

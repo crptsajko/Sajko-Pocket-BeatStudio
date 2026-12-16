@@ -34,7 +34,7 @@ test('advanced settings round trip in v4, keeping bypass without losing settings
   assert.deepEqual(activeEffects(mix.master), ['eq', 'delay']);
   bands[0].q = 0;
   const invalid = await writeProjectFile(project).arrayBuffer();
-  assert.throws(() => readProjectFile(invalid), /valid SAJO project/);
+  assert.throws(() => readProjectFile(invalid), /valid SAJKO Pocket BeatStudio project/);
 });
 
 test('synced delays derive actual time from tempo while free mode uses milliseconds', () => {

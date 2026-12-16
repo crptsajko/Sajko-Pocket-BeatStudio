@@ -1,7 +1,7 @@
 import { connectAppearance, padInk, themeColors } from './appearance.js?v=menu.1';
 import { connectMidi } from './midi.js';
 import { connectSoundPacks } from './sound-packs.js';
-import { connectStems } from './stem-ui.js';
+import { connectStems } from './stem-ui.js?v=sajko.1';
 import { connectPreferences } from './studio-preferences.js?v=menu.1';
 import { connectGuide } from './guide.js?v=guide.1';
 import { BANKS, BANK_SIZE, bankOf, padSlots, padLabel } from './banks.js';
@@ -12,17 +12,17 @@ import {
 import { icon } from './icons.js?v=history.1';
 import { bindScrub } from './scrub.js';
 import { makeProject, newProjectId, projectAddress, showProjectMenu } from './project-menu.js?v=setup.1';
-import { connectProjectSetup } from './project-setup.js';
+import { connectProjectSetup } from './project-setup.js?v=sajko.1';
 import { createProjectHistory } from './project-history.js';
 import { serializeSaves } from './save-queue.js';
 import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=0.11.0';
 import { createTransport } from './transport.js?v=fx.1';
 import { createTapTempo } from './tap-tempo.js';
-import { connectImporter } from './import-dialog.js?v=0.11.0';
+import { connectImporter } from './import-dialog.js?v=sajko.1';
 import { connectChopper } from './chop-editor.js?v=history.1';
 import { connectArranger } from './arranger.js?v=sequence.1';
 import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
-import { createKitLibrary, kits } from './kits.js';
+import { createKitLibrary, kits } from './kits.js?v=sajko.1';
 import { blankNotes, copyPattern, emptyBar, hasEvents, hasHit, notesAt, patternHasData, patternLength, upgradeProject, writeHit } from './song.js';
 import { MAX_TRIPLET_STEPS, TICKS_PER_QUARTER, rhythmFor } from './rhythm.js';
 import { createWaveView, editWave } from './wave-edit.js';
@@ -32,7 +32,7 @@ import { REPEAT_RATES } from './note-repeat.js';
 import { connectPadKnobs } from './pad-knobs.js?v=fx.1';
 import { connectMixer } from './mixer-ui.js?v=fx.1';
 import { connectRangeReset } from './range-reset.js?v=mixer.2';
-import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=fx.1';
+import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=sajko.1';
 import { decodeSample } from './sample-import.js';
 
 async function initializeStudio() {

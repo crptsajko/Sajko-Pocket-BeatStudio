@@ -1,5 +1,5 @@
 import { PAD_COUNT } from './banks.js';
-import { kits } from './kits.js';
+import { kits } from './kits.js?v=sajko.1';
 import { BARS, LANES, PATTERN_BARS } from './song.js';
 import { PAD_PLAY_MODES } from './live-pads.js';
 import { MAX_STRAIGHT_STEPS, MAX_TRIPLET_STEPS } from './rhythm.js';
@@ -103,7 +103,7 @@ function sourceDetails(source) {
   } catch { /* An invalid source URL isn't restored as a link. */ }
 }
 
-const bad = () => new Error('That file is not a valid SAJO project, or uses a newer format.');
+const bad = () => new Error('That file is not a valid SAJKO Pocket BeatStudio project, or uses a newer format.');
 function channelBytes(channel) {
   if (littleEndian) return new Uint8Array(channel.buffer, channel.byteOffset, channel.byteLength);
   const view = new DataView(new ArrayBuffer(channel.byteLength));

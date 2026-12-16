@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const dest = process.argv[2] ?? 'SAJO.html';
+const dest = process.argv[2] ?? 'SAJKO-Pocket-BeatStudio.html';
 const read = (path) => readFile(resolve(root, path), 'utf8');
 const bundle = async (entry, options = {}) => (await build({
   absWorkingDir: root, target: ['chrome109'], platform: 'browser', entryPoints: [entry],
@@ -39,7 +39,7 @@ const makeModules = `(() => {
   };
 })();`;
 const offline = template
-  .replaceAll('"mark.svg"', '"' + iconUrl + '"')
+  .replaceAll('"mark.svg?v=sajko.1"', '"' + iconUrl + '"')
   .replace(/<link rel="stylesheet" href="studio\.css(?:\?[^"]*)?">/, () => '<style>\n' + style + '\n</style>')
   .replace(/  <script type="module" src="studio\.js(?:\?[^"]*)?"><\/script>/, '')
   .replace('</body>', () => `

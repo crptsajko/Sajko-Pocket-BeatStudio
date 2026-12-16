@@ -1,6 +1,12 @@
 <!-- coderabbit-ai-generated:v1 -->
 
-# SAJO Pocket Studio
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:0c4667b387b4d0057e2361deb5b6772cc47a4473fde8e8d6d36d6ef48413f6f2 -->
+
+# SAJKO Pocket BeatStudio
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated:v1 -->
 
@@ -16,7 +22,13 @@ A browser beat maker with 16 playable pads, sample editing, and four patterns of
 
 ## Run on a PC
 
-Open the downloaded **SAJO-PC.html** file in Chrome. Use **Full screen** or F11 to leave browser chrome behind. The pads, sequencer, local samples and export work offline. Windows 7 supports Chrome up to version 109; the portable build targets Chrome 109. Streaming and online library features depend on browser and website support.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:48fc6d8394c101f8fc1d265c0fd055aa9193f4e574700a92d115efe2568b6a2e -->
+
+Open the downloaded **SAJKO-PC.html** file in Chrome. Use **Full screen** or F11 to leave browser chrome behind. The pads, sequencer, local samples and export work offline. Windows 7 supports Chrome up to version 109; the portable build targets Chrome 109. Streaming and online library features depend on browser and website support.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated:v1 -->
 
@@ -26,7 +38,13 @@ Start with the **Dusty Break** template, then click a pad. Use **Guide** for the
 
 <!-- /coderabbit-ai-generated:v1 -->
 
-Build the portable HTML with Node.js 18 or newer: run `npm ci` then `npm run build:portable -- SAJO-PC.html`. The HTML contains all runtime assets.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:9261a34d2c4d6e01935f6266544bb6b6ef991dbb70a6e6771da17d29e44dbc18 -->
+
+Build the portable HTML with Node.js 18 or newer: run `npm ci` then `npm run build:portable -- SAJKO-PC.html`. The HTML contains all runtime assets.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Run locally
 
@@ -258,7 +276,13 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:26fd4309882b379ea20c2ca9c5788db80258ea9d06646ce2d409017044b2e8fd -->
 
-- Projects saved by this version use the newer .sajo format. SAJO opens older projects; earlier releases cannot open the new format.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:5a2477809ce8cca25d9882ba7e9d89e0a2fa71e1ecbfb291e2b9751da535c31b -->
+
+- Projects saved by this version use the newer .sajo format. SAJKO Pocket BeatStudio opens older projects; earlier releases cannot open the new format.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 
 <!-- /coderabbit-ai-generated:v1 -->
@@ -306,7 +330,13 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 - **Effects** contains 11 inserts per pad and on Master. Each has presets, bypass, A/B comparison and reset. **Parametric EQ** has eight draggable bands, editable filter types, frequency, gain, Q and 12/24 dB/oct cut slopes. Its graph shows the calculated response and an optional input spectrum.
 - The rack includes parallel compression, saturation oversampling, Bitcrusher bit depth and sample-rate reduction, stereo chorus, adjustable phaser sweep, tremolo waves, tempo-synced cross-feedback delay, reverb filtering and optional sample peak clipping. Limiter does not measure true peak. Sample-rate reduction requires AudioWorklet support. The same processing is used for playback and audio export.
-- Existing projects keep their original EQ settings and effect defaults. Portable project files that use the expanded settings or bypass use format version 4 and require this version of SAJO.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:55b12216c743c51be57e7d4712878e057f5f932a190931da3d6d7669c60200f7 -->
+
+- Existing projects keep their original EQ settings and effect defaults. Portable project files that use the expanded settings or bypass use format version 4 and require this version of SAJKO Pocket BeatStudio.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 
@@ -354,15 +384,39 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 - In **Find Sample**, use a Commons or Openverse result’s **Preview** to listen, mark IN and OUT, and load only that clip into your pad. The loaded clip retains its source and license.
 - On Android 10+, open **Find Sample → YouTube**, load a link with **Play**, and audition it in the small player. Set IN in whole seconds and OUT up to 59 seconds later. **Use preview position as IN** copies the current second and sets a default five-second take.
-- Tap **Play & record to [pad]** and approve Android capture. SAJO opens the external player at IN; press Play there if autoplay is unavailable. The recorder listens for the first audible signal, then stops after OUT minus IN and queues the take for the original pad. The external player may keep playing. If it blocks capture, no silent take is saved. This mode uses device playback audio and excludes SAJO's own player.
-- In desktop Chrome or Edge, set the range, choose **Open at IN** and pause the new video tab. Back in SAJO click **Share tab & record**, pick that tab, and enable **Share tab audio**. Press Play in the shared tab once SAJO is ready. SAJO measures the capture from audible playback, so the external player's seek precision, autoplay, and ads affect which audio is recorded. If an embedded Preview blocks screen sharing, open SAJO directly in the browser.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:8a1a9b7903523dbd0f1966ed7ed750bb7fee53fb853c3fadad2ca40261de5c12 -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:10a35d6d19e18f36b643b849f67e751b705a7f3b74844d9b57662214508efed3 -->
+
+- Tap **Play & record to [pad]** and approve Android capture. SAJKO Pocket BeatStudio opens the external player at IN; press Play there if autoplay is unavailable. The recorder listens for the first audible signal, then stops after OUT minus IN and queues the take for the original pad. The external player may keep playing. If it blocks capture, no silent take is saved. This mode uses device playback audio and excludes the app's own player.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+<!-- /coderabbit-ai-generated:v1 -->
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:fe6a6cc4999c060973af9a5d2cef983059392ae6d93c10f6618362f6e609abb3 -->
+
+- In desktop Chrome or Edge, set the range, choose **Open at IN** and pause the new video tab. Back in SAJKO Pocket BeatStudio click **Share tab & record**, pick that tab, and enable **Share tab audio**. Press Play in the shared tab once SAJKO Pocket BeatStudio is ready. SAJKO Pocket BeatStudio measures the capture from audible playback, so the external player's seek precision, autoplay, and ads affect which audio is recorded. If an embedded Preview blocks screen sharing, open SAJKO Pocket BeatStudio directly in the browser.
 
 <!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
-- Without a YouTube Data API key, searches open YouTube results. A key enables search inside SAJO and is cleared when you close the dialog.
+
+<!-- /coderabbit-ai-generated:v1 -->
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:0d18c403c5127550155521ed2e2173a18be3872e196582496c82e27c48a9d351 -->
+
+- Without a YouTube Data API key, searches open YouTube results. A key enables search inside SAJKO Pocket BeatStudio and is cleared when you close the dialog.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 <!-- coderabbit-ai-generated:v1 -->
@@ -377,13 +431,25 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- /coderabbit-ai-generated:v1 -->
 
-The APK records native PCM WAV after Android grants microphone access. On Android 10+, **Device audio** separately requests Android’s recording consent and captures eligible audio playing in other apps. It excludes SAJO’s built-in player and respects the other app’s capture restrictions. Choose **Stop & load** to finish, or wait for the recording to end automatically after up to a minute.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ed4c41db49a6529ba03384a7b343ccb03470835a1200aee35d3d7926313034ec -->
+
+The APK records native PCM WAV after Android grants microphone access. On Android 10+, **Device audio** separately requests Android’s recording consent and captures eligible audio playing in other apps. It excludes SAJKO Pocket BeatStudio’s built-in player and respects the other app’s capture restrictions. Choose **Stop & load** to finish, or wait for the recording to end automatically after up to a minute.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - The APK uses native HTTPS for library search and audio fetch. If WebView cannot decode a public remote audio file, the Android decoder can try converting it to WAV.
 
 <!-- /coderabbit-ai-generated:v1 -->
 - Projects from v0.2.0 open normally. Audio files are saved separately from the pattern data so editing clips and notes does not copy all the project audio to storage.
 
-To build locally, use a JDK (verified with OpenJDK 17), Android SDK Platform 35 and Build Tools 35.0.0. Set `ANDROID_HOME`, `SAJO_KEYSTORE`, `SAJO_KEY_PASSWORD`, and optionally `SAJO_KEY_ALIAS` (defaults to `sajo`). Run `bash android/build-apk.sh /path/to/sajo-pocket-studio.apk`. Use the same signing key to install updates over a previous build.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:c297a8fd667b7c61936a8c69add97432415e515d193397da199bfaf6c1374628 -->
+
+To build locally, use a JDK (verified with OpenJDK 17), Android SDK Platform 35 and Build Tools 35.0.0. Set `ANDROID_HOME`, `SAJO_KEYSTORE`, `SAJO_KEY_PASSWORD`, and optionally `SAJO_KEY_ALIAS` (defaults to `sajo`). Run `bash android/build-apk.sh /path/to/sajko-pocket-beatstudio.apk`. Use the same signing key to install updates over a previous build.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 

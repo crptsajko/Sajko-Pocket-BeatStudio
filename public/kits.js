@@ -1,7 +1,7 @@
 import { makeKit, clamp } from './audio.js?v=0.11.0';
 
 const descriptions = [
-  { id: 'factory', name: 'Factory Kit', desc: 'The original SAJO sounds' },
+  { id: 'factory', name: 'Factory Kit', desc: 'The original SAJKO Pocket BeatStudio sounds' },
   { id: 'jazz', name: 'After Hours Jazz', desc: 'Brushes, walking bass and minor ninths', bpm: 104, tune: [-3,-2,-2,-3], grit: .05, swing: .16, root: 49, chord: [0,3,7,10,14], drums: [[0,9],[4,12],[2,6,10,14],[0,4,8,12]] },
   { id: 'soul', name: 'Velvet Soul', desc: 'Warm drums, bass and lush sevenths', bpm: 84, tune: [-2,-4,-1,-2], grit: .12, swing: .10, root: 46, chord: [0,4,7,11], drums: [[0,6,10],[4,12],[2,6,10,14],[12]] },
   { id: 'funk', name: 'Pocket Funk', desc: 'Tight breaks, plucked bass and keys', bpm: 108, tune: [1,3,2,1], grit: .16, swing: .04, root: 45, chord: [0,4,7,10,14], drums: [[0,3,7,8,11],[4,12,15],[0,2,4,6,8,10,12,14],[11]] },

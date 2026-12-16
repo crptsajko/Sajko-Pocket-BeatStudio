@@ -1,7 +1,7 @@
 import { encodeWav } from './audio.js?v=0.11.0';
 import { clipRange, cutPreview, MIN_PREVIEW_CLIP } from './preview-clip.js';
 import { padLabel } from './banks.js';
-import { connectFinder } from './finder.js?v=0.11.0';
+import { connectFinder } from './finder.js?v=sajko.1';
 import { MAX_BYTES, decodeRemote, downloadSample, searchCommons, searchOpenverse } from './sample-import.js';
 
 export function connectImporter({ currentPad, onLoad, announce }) {

@@ -456,7 +456,7 @@ public final class MainActivity extends Activity {
                     connection.setInstanceFollowRedirects(false);
                     connection.setConnectTimeout(5000);
                     connection.setReadTimeout(5000);
-                    connection.setRequestProperty("User-Agent", "SAJOPocketStudio/0.8.0 (https://github.com/crptsajko/Sajo)");
+                    connection.setRequestProperty("User-Agent", "SAJKOPocketBeatStudio/0.14.2 (https://github.com/crptsajko/Sajo)");
                     connection.setRequestProperty("Accept", catalog ? "application/json" : "audio/*, application/ogg, application/octet-stream");
                     connection.setRequestProperty("Accept-Encoding", "identity");
                     int status = connection.getResponseCode();

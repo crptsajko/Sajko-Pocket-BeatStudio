@@ -5,7 +5,7 @@ import { TICKS_PER_QUARTER } from './rhythm.js';
 import { zipTracks } from './track-zip.js';
 import { encodeWav, renderAudio } from './audio.js?v=fx.1';
 import { encodeMp3 } from './encode-mp-three.js';
-import { MAX_PROJECT_FILE, readProjectFile, writeProjectFile } from './project-file.js?v=fx.1';
+import { MAX_PROJECT_FILE, readProjectFile, writeProjectFile } from './project-file.js?v=sajko.1';
 import { newProjectId, projectAddress } from './project-menu.js?v=0.11.0';
 import { writeProject } from './storage.js?v=0.11.0';
 import { icon } from './icons.js?v=menu.1';
@@ -101,8 +101,8 @@ export function bindFileMenu(db) {
     dialog.showModal();
     message.textContent = 'Reading project…';
     try {
-      if (file.size > MAX_PROJECT_FILE) throw new Error('A SAJO project file can be up to 64 MB.');
-      if (!db) throw new Error('Project storage is unavailable in this browser. Open SAJO directly in Chrome.');
+      if (file.size > MAX_PROJECT_FILE) throw new Error('A SAJKO Pocket BeatStudio project file can be up to 64 MB.');
+      if (!db) throw new Error('Project storage is unavailable in this browser. Open SAJKO Pocket BeatStudio directly in Chrome.');
       const imported = readProjectFile(await file.arrayBuffer());
       if (!dialog.open) return;
       if (!await beforeOpen()) throw new Error('Could not save the current project before switching.');
@@ -119,7 +119,7 @@ export function bindFileMenu(db) {
       if (document.fullscreenElement) await document.exitFullscreen();
       else await document.documentElement.requestFullscreen();
     } catch {
-      const message = 'For full screen, open SAJO in your Chrome and press F11.';
+      const message = 'For full screen, open SAJKO Pocket BeatStudio in your Chrome and press F11.';
       if ($('studio-workspace').hidden) $('menu-status').textContent = message;
       else $('notice').textContent = message;
     }
@@ -280,7 +280,7 @@ export function connectProjectFiles({ project, getSample, getName, isSong, mixHa
     try {
       const blob = writeProjectFile(project);
       saveTarget.set(blob, baseName(project.name) + '.sajo', 'project');
-      message.textContent = 'Includes the beat, settings and imported samples. Saved files require this version of SAJO or newer.';
+      message.textContent = 'Includes the beat, settings and imported samples. Saved files require this version of SAJKO Pocket BeatStudio or newer.';
     } catch (error) {
       message.textContent = error.message || 'Could not prepare the project file.';
     }

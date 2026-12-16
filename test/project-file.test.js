@@ -29,17 +29,17 @@ test('project file preserves stereo sample data, effects, chop settings and expo
 test('project loading rejects truncation, excess bytes, malformed patterns and invalid PCM', async () => {
   const project = upgradeProject(makeProject());
   const out = await writeProjectFile(project).arrayBuffer();
-  assert.throws(() => readProjectFile(out.slice(0, out.byteLength - 1)), /valid SAJO project/);
+  assert.throws(() => readProjectFile(out.slice(0, out.byteLength - 1)), /valid SAJKO Pocket BeatStudio project/);
   const extra = new Uint8Array(out.byteLength + 5);
   extra.set(new Uint8Array(out));
-  assert.throws(() => readProjectFile(extra.buffer), /valid SAJO project/);
+  assert.throws(() => readProjectFile(extra.buffer), /valid SAJKO Pocket BeatStudio project/);
   project.patterns[0].pop();
   const malformed = await writeProjectFile(project).arrayBuffer();
-  assert.throws(() => readProjectFile(malformed), /valid SAJO project/);
+  assert.throws(() => readProjectFile(malformed), /valid SAJKO Pocket BeatStudio project/);
   project.patterns[0].push(0);
   project.samples[2] = { name: 'Sample', rate: 44100, channels: [new Float32Array([1, NaN])] };
   const invalidAudio = await writeProjectFile(project).arrayBuffer();
-  assert.throws(() => readProjectFile(invalidAudio), /valid SAJO project/);
+  assert.throws(() => readProjectFile(invalidAudio), /valid SAJKO Pocket BeatStudio project/);
 });
 
 test('legacy projects open with their original events and new files preserve hidden bars and full song', async () => {
@@ -77,7 +77,7 @@ test('24-bit stereo WAV writes chosen rate, interleaving and signed PCM range', 
   assert.equal(outputOptions({ format: 'mp3', rate: 96000, kbps: 320 }).rate, 44100);
 });
 
-test('new effects round-trip with a version that older SAJO cannot silently ignore', async () => {
+test('new effects round-trip with a version that older SAJKO Pocket BeatStudio versions cannot silently ignore', async () => {
   const project = upgradeProject(makeProject());
   project.mix = { master: { limiterOn: 1, limiterThreshold: -3, limiterRelease: 60 },
     pads: { 5: { filterType: 'bandpass', filterMix: 90, filterQ: 2.5, crushBits: 8, crushMix: 40 } } };

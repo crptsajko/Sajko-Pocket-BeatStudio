@@ -1,5 +1,5 @@
 import { encodeWav } from './audio.js?v=0.11.0';
-import { createFileTarget } from './file-ui.js?v=0.12.0';
+import { createFileTarget } from './file-ui.js?v=sajko.1';
 import { zipTracks } from './track-zip.js';
 
 const RATE = 44100;
@@ -91,7 +91,7 @@ export function connectStems({ $, getSample, getPad, getTrim, preview, install, 
       const audio = stems.map((stem, i) => ({
         name: names[i] + '.wav', buffer: encodeWav(stem.channels, stem.rate, 24),
       }));
-      out.set(zipTracks(audio), 'sajo-stems.zip', 'zip');
+      out.set(zipTracks(audio), 'SAJKO-stems.zip', 'zip');
       status.textContent = 'Four 24-bit stem WAVs are ready to save.';
     } catch (error) { status.textContent = error.message || 'Could not prepare the stem WAVs.'; }
   });

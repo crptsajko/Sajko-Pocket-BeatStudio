@@ -98,7 +98,7 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
     if (webTake) { resetWebTake('Recording cancelled.'); return; }
     const range = videoRange();
     if (!range) { webStatus.textContent = 'Choose IN in whole seconds and OUT 0.25 to 59 seconds later.'; return; }
-    if (!canShareTab()) { webStatus.textContent = 'Tab capture is unavailable here. Open SAJO directly in Chrome or Edge.'; return; }
+    if (!canShareTab()) { webStatus.textContent = 'Tab capture is unavailable here. Open SAJKO Pocket BeatStudio directly in Chrome or Edge.'; return; }
     let context;
     try { context = new AudioContext(); } catch { webStatus.textContent = 'The browser audio engine is unavailable.'; return; }
     const take = { context };
@@ -140,7 +140,7 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
         else if (data.state === 'ready') {
           resetWebTake('Loading take to ' + padLabel(pad) + '…');
           void loadLive(pad, async () => ({ bytes: encodeWav(data.tracks, data.rate), name: 'Tab audio take' }));
-        } else resetWebTake('No audio reached SAJO. Check the tab audio setting and press Play in the shared tab.');
+        } else resetWebTake('No audio reached SAJKO Pocket BeatStudio. Check the tab audio setting and press Play in the shared tab.');
       };
       node.onprocessorerror = () => { if (webTake === take) resetWebTake('The audio recorder stopped unexpectedly.'); };
       take.deadline = setTimeout(() => {
@@ -149,7 +149,7 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
       await context.resume();
       if (webTake === take && !take.started) webStatus.textContent = 'Ready. Press Play in the shared tab.';
     } catch {
-      if (webTake === take) resetWebTake('Could not share audio. Choose a tab with audio, or open SAJO directly if Preview blocks sharing.');
+      if (webTake === take) resetWebTake('Could not share audio. Choose a tab with audio, or open SAJKO Pocket BeatStudio directly if Preview blocks sharing.');
     }
   });
 
