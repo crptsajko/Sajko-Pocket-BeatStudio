@@ -1,6 +1,7 @@
-import { createMixGraph } from './mix.js?v=mixer.2';
+import { prepareEffects, rateCrusherReady } from './fx-worklet.js';
+import { createMixGraph } from './mix.js?v=fx.1';
 import { eachEvent, songBars, patternLength } from './song.js';
-import { click, createPadPlayer } from './audio.js?v=preview.1';
+import { click, createPadPlayer } from './audio.js?v=fx.1';
 import { rhythmFor, tickTime } from './rhythm.js';
 import { createLivePads } from './live-pads.js';
 import { createNoteRepeat, REPEAT_RATES } from './note-repeat.js';
@@ -52,6 +53,7 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
         })]);
       } finally { clearTimeout(timer); }
     }
+    if (!graph) await prepareEffects(context);
     if (!graph) {
       graph = createMixGraph(context, context.destination, project);
       graph.meter(showMeter, meterPads);
@@ -285,6 +287,9 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
       meterPads = pads;
       graph?.meter(enabled, pads);
     },
+    rateCrusherAvailable: () => !context || rateCrusherReady(context),
+    reduction: (scope, key) => graph?.reduction(scope, key) ?? 0,
+    spectrum: (scope) => graph?.spectrum(scope),
     peak: () => graph?.peak() ?? 0,
     levels: () => graph?.levels() ?? { master: [0, 0], pads: {} },
   };

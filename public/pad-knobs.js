@@ -1,4 +1,4 @@
-import { DEFAULT_FX, editFx, fxReader } from './mix.js?v=mixer.2';
+import { DEFAULT_FX, editFx, fxReader } from './mix.js?v=fx.1';
 import { defaultPadSettings } from './banks.js';
 
 const controls = [

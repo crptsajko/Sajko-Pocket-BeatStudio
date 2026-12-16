@@ -3,7 +3,9 @@ import { kits } from './kits.js';
 import { BARS, LANES, PATTERN_BARS } from './song.js';
 import { PAD_PLAY_MODES } from './live-pads.js';
 import { MAX_STRAIGHT_STEPS, MAX_TRIPLET_STEPS } from './rhythm.js';
-import { SATURATION_SHAPES } from './mix.js';
+import { SATURATION_SHAPES } from './mix.js?v=fx.1';
+import { EQ_BANDS, EQ_TYPES } from './eq.js';
+import { ADVANCED_FX, FILTER_TYPES, FX_CONTROLS, FX_SELECTS } from './fx-options.js';
 
 export const MAX_PROJECT_FILE = 64 * 1024 * 1024;
 const MAX_HEADER = 2 * 1024 * 1024;
@@ -29,11 +31,22 @@ const fxNumbers = {
   limiterThreshold: [-24, 0], limiterRelease: [20, 500],
 };
 
+const advancedNumbers = Object.values(FX_CONTROLS).flat();
+const advancedSelects = Object.values(FX_SELECTS).flat();
+const effectNames = ['eq', 'filter', 'bitcrusher', 'compressor', 'saturation', 'chorus', 'phaser', 'tremolo', 'delay', 'reverb', 'limiter'];
+const validBand = (band) => object(band) && EQ_TYPES.includes(band.type) &&
+  between(band.frequency, 20, 20000) && between(band.gain, -18, 18) &&
+  between(band.q, .1, 18) && [12, 24].includes(band.slope) && bool(band.enabled);
 function validFx(fx) {
   return object(fx) && optional(fx.compressor, (name) => scopes.has(name)) &&
     optional(fx.reverb, (name) => ['room', 'hall', 'plate'].includes(name)) &&
     optional(fx.satShape, (name) => SATURATION_SHAPES.includes(name)) &&
-    optional(fx.filterType, (name) => ['lowpass', 'highpass', 'bandpass'].includes(name)) &&
+    optional(fx.filterType, (name) => FILTER_TYPES.includes(name)) &&
+    optional(fx.eqBands, (bands) => sized(bands, EQ_BANDS, validBand)) &&
+    optional(fx.bypassed, (map) => object(map) && Object.entries(map).every(([key, value]) => effectNames.includes(key) && bool(value))) &&
+    optional(fx.filterSlope, (n) => [12, 24].includes(n)) &&
+    advancedNumbers.every(([key, , min, max]) => optional(fx[key], (n) => between(n, min, max))) &&
+    advancedSelects.every(([key, , values]) => optional(fx[key], (v) => values.some(([id]) => id === v))) &&
     optional(fx.crushBits, (n) => integer(n, 4, 16)) && optional(fx.limiterOn, (n) => n === 0 || n === 1) &&
     optional(fx.comp, (comp) => object(comp) && Object.entries(compressors).every(([key, [min, max]]) => optional(comp[key], (n) => between(n, min, max)))) &&
     Object.entries(fxNumbers).every(([key, [min, max]]) => optional(fx[key], (n) => between(n, min, max)));
@@ -101,6 +114,13 @@ function channelBytes(channel) {
 const newerFxFields = ['eqLow', 'eqMid', 'eqHigh', 'filterMix', 'filterFrequency', 'filterQ', 'filterType',
   'crushMix', 'crushBits', 'chorusMix', 'chorusRate', 'chorusDepth', 'phaserMix', 'phaserRate', 'phaserDepth',
   'tremoloDepth', 'tremoloRate', 'limiterOn', 'limiterThreshold', 'limiterRelease'];
+function needsProFxVersion(project) {
+  const mix = project.mix;
+  if (!mix) return false;
+  return [mix.master, ...Object.values(mix.pads ?? {})].some((fx) => fx &&
+    (fx.eqBands || fx.bypassed || ['notch', 'allpass'].includes(fx.filterType) ||
+      Object.keys(ADVANCED_FX).some((field) => fx[field] !== undefined)));
+}
 function needsFxVersion(project) {
   const mix = project.mix;
   if (!mix) return false;
@@ -129,7 +149,7 @@ export function writeProjectFile(project) {
     throw new Error('This project is too large for a portable file (64 MB limit).');
   }
   const prefix = new Uint8Array(12 + padded);
-  prefix.set([...MAGIC, needsFxVersion(project) ? 3 : project.patternLengths || project.extraBars || project.song?.some((lane) => lane.length > 8) ? 2 : 1, 0, 0, 0]);
+  prefix.set([...MAGIC, needsProFxVersion(project) ? 4 : needsFxVersion(project) ? 3 : project.patternLengths || project.extraBars || project.song?.some((lane) => lane.length > 8) ? 2 : 1, 0, 0, 0]);
   new DataView(prefix.buffer).setUint32(8, header.length, true);
   prefix.set(header, 12);
   return new Blob([prefix, ...parts], { type: 'application/octet-stream' });
@@ -139,7 +159,7 @@ export function readProjectFile(buffer) {
   if (buffer.byteLength < 12 || buffer.byteLength > MAX_PROJECT_FILE) throw bad();
   const view = new DataView(buffer);
   if (!MAGIC.every((value, index) => view.getUint8(index) === value) ||
-      ![1, 2, 3].includes(view.getUint8(4)) || [5, 6, 7].some((index) => view.getUint8(index) !== 0)) throw bad();
+      ![1, 2, 3, 4].includes(view.getUint8(4)) || [5, 6, 7].some((index) => view.getUint8(index) !== 0)) throw bad();
   const length = view.getUint32(8, true);
   let offset = 12 + Math.ceil(length / 4) * 4;
   if (length > MAX_HEADER || offset > buffer.byteLength) throw bad();

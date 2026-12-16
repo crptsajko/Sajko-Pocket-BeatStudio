@@ -300,7 +300,15 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:395170de85df44edaff0b2bdb487ebde3a1261072afe6f63a4d2770e1c7f5a73 -->
 
-- **Effects** offers EQ, filter, bitcrusher, compressor, saturation (including Wavefold), chorus, phaser, tremolo, delay, reverb and limiter for each pad and Master. Every effect has presets and editable controls; changing a preset displays Custom. The new effects show illustrative curves, and the limiter uses a fast compressor rather than true-peak limiting. WAV export uses the same effects. Projects using the new effect settings use format version 3 and require this version of SAJO; existing projects continue to open.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:e1f55be680bf1cbfa086fcf17fee49aa902c45b5a17aede4814004c7451abf83 -->
+
+- **Effects** contains 11 inserts per pad and on Master. Each has presets, bypass, A/B comparison and reset. **Parametric EQ** has eight draggable bands, editable filter types, frequency, gain, Q and 12/24 dB/oct cut slopes. Its graph shows the calculated response and an optional input spectrum.
+- The rack includes parallel compression, saturation oversampling, Bitcrusher bit depth and sample-rate reduction, stereo chorus, adjustable phaser sweep, tremolo waves, tempo-synced cross-feedback delay, reverb filtering and optional sample peak clipping. Limiter does not measure true peak. Sample-rate reduction requires AudioWorklet support. The same processing is used for playback and audio export.
+- Existing projects keep their original EQ settings and effect defaults. Portable project files that use the expanded settings or bypass use format version 4 and require this version of SAJO.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 

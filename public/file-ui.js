@@ -1,11 +1,11 @@
 import { encodeAiff, encodeMidi, audioEvents } from './export-formats.js';
-import { channelAudible } from './mix.js?v=mixer.2';
+import { channelAudible } from './mix.js?v=fx.1';
 import { padLabel } from './banks.js';
 import { TICKS_PER_QUARTER } from './rhythm.js';
 import { zipTracks } from './track-zip.js';
-import { encodeWav, renderAudio } from './audio.js?v=mixer.2';
+import { encodeWav, renderAudio } from './audio.js?v=fx.1';
 import { encodeMp3 } from './encode-mp-three.js';
-import { MAX_PROJECT_FILE, readProjectFile, writeProjectFile } from './project-file.js?v=mixer.2';
+import { MAX_PROJECT_FILE, readProjectFile, writeProjectFile } from './project-file.js?v=fx.1';
 import { newProjectId, projectAddress } from './project-menu.js?v=0.11.0';
 import { writeProject } from './storage.js?v=0.11.0';
 import { icon } from './icons.js?v=menu.1';

@@ -7,8 +7,8 @@
   <meta name="description" content="SAJO Pocket Studio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJO — Pocket Studio</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.13.8-setup.1">
-  <script type="module" src="studio.js?v=0.13.8-setup.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.0-fx.1">
+  <script type="module" src="studio.js?v=0.14.0-fx.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -347,7 +347,7 @@
       <div class="fx-target"><button type="button" id="fx-pad" class="secondary" aria-pressed="true">Selected pad</button><button type="button" class="secondary" id="fx-master" aria-pressed="false">Master</button><output id="fx-target-name"></output></div>
       <div class="fx-grid">
         <ol class="fx-list" aria-label="Effect chain">
-          <li><button type="button" class="secondary" data-fx="eq" aria-expanded="false" aria-controls="plugin-eq"><span>01</span> 3-band EQ <small></small></button></li>
+          <li><button type="button" class="secondary" data-fx="eq" aria-expanded="false" aria-controls="plugin-eq"><span>01</span> Parametric EQ <small></small></button></li>
           <li><button type="button" class="secondary" data-fx="filter" aria-expanded="false" aria-controls="plugin-filter"><span>02</span> Filter <small></small></button></li>
           <li><button type="button" class="secondary" data-fx="bitcrusher" aria-expanded="false" aria-controls="plugin-bitcrusher"><span>03</span> Bitcrusher <small></small></button></li>
           <li><button type="button" class="secondary" data-fx="compressor" aria-expanded="false" aria-controls="plugin-compressor"><span>04</span> Compressor <small></small></button></li>
@@ -361,6 +361,20 @@
         </ol>
         <div class="fx-rack">
           <p id="fx-placeholder">Choose an effect to open its controls.</p>
+          <article class="fx-card" id="plugin-eq" hidden>
+            <h3>Parametric EQ</h3>
+            <canvas class="fx-curve eq-display" width="720" height="290" role="img" aria-label="EQ response in decibels, with eight draggable frequency bands"></canvas>
+            <p class="fx-hint">Drag a point to tune it. Use the band controls for precision. Spectrum shows the input.</p>
+            <div class="eq-toolbar"><div class="eq-bands" role="group" aria-label="EQ bands"></div><button type="button" class="secondary eq-analyzer" aria-pressed="true">Spectrum</button></div>
+            <div class="fx-controls eq-controls">
+              <label>Filter type <select name="type"></select></label>
+              <label>Frequency (Hz) <input name="frequency" type="number" min="20" max="20000" step="1"></label>
+              <label>Gain (dB) <input name="gain" type="number" min="-18" max="18" step="0.1"></label>
+              <label>Q <input name="q" type="number" min="0.1" max="18" step="0.01"></label>
+              <label>Slope <select name="slope"><option value="12">12 dB/oct</option><option value="24">24 dB/oct</option></select></label>
+              <button type="button" class="secondary eq-band-enable">Band off</button>
+            </div>
+          </article>
           <article class="fx-card" id="plugin-compressor" hidden><h3>Compressor</h3><canvas id="curve-compressor" class="fx-curve" role="img" aria-label="Input → output in dB · drag the threshold or ratio point"></canvas><p class="fx-hint">Input → output in dB · drag the threshold or ratio point</p><div class="fx-controls"><label>Preset <select id="fx-compressor"></select></label><label>Threshold <input id="fx-threshold" type="number" inputmode="decimal" min="-60" max="0" step="0.5"><span>dB</span></label><label>Ratio <input id="fx-ratio" type="number" inputmode="decimal" min="1" max="20" step="0.1"><span>:1</span></label><label>Knee <input id="fx-knee" type="number" inputmode="decimal" min="0" max="40" step="1"><span>dB</span></label><label>Attack <input id="fx-attack" type="number" inputmode="decimal" min="0" max="250" step="1"><span>ms</span></label><label>Release <input id="fx-release" type="number" inputmode="decimal" min="1" max="1000" step="1"><span>ms</span></label><label>Makeup <input id="fx-makeup" type="number" inputmode="decimal" min="-12" max="18" step="0.5"><span>dB</span></label></div></article>
           <article class="fx-card" id="plugin-saturation" hidden><h3>Saturation</h3><canvas id="curve-saturation" class="fx-curve" role="img" aria-label="Input → output · drag to set drive and bias"></canvas><p class="fx-hint">Input → output · drag to set drive and bias</p><div class="fx-controls"><label>Shape <select id="fx-satShape"><option value="soft">Soft</option><option value="hard">Hard</option><option value="tape">Tape</option><option value="fold">Wavefold</option></select></label><label>Drive <input id="fx-saturation" type="number" inputmode="decimal" min="0" max="100" step="1"><span>%</span></label><label>Bias <input id="fx-satBias" type="number" inputmode="decimal" min="-50" max="50" step="1"><span>%</span></label><label>Mix <input id="fx-satMix" type="number" inputmode="decimal" min="0" max="100" step="1"><span>%</span></label></div></article>
           <article class="fx-card" id="plugin-delay" hidden><h3>Delay</h3><canvas id="curve-delay" class="fx-curve" role="img" aria-label="Echo time → level · drag to set time and feedback"></canvas><p class="fx-hint">Echo time → level · drag to set time and feedback</p><div class="fx-controls"><label>Mix <input id="fx-delayMix" type="number" inputmode="decimal" min="0" max="100" step="1"><span>%</span></label><label>Time <input id="fx-delayTime" type="number" inputmode="decimal" min="40" max="900" step="1"><span>ms</span></label><label>Feedback <input id="fx-delayFeedback" type="number" inputmode="decimal" min="0" max="72" step="1"><span>%</span></label><label>Low-pass <input id="fx-delayTone" type="number" inputmode="decimal" min="500" max="16000" step="100"><span>Hz</span></label></div></article>
@@ -619,7 +633,7 @@
         </details>
         <details><summary>08 · Mixer and Effects</summary>
           <p>Mixer shows the current bank's channels and a fixed Master. Use the arrows and slider above the channels to scroll. Each channel has level, pan, Pitch, Mute, Solo and FX. L/R meters show the signal while playing; you can turn them off in Settings.</p>
-          <p>Select a channel or Master and choose an insert on the right, or use its FX button. The <strong>Effects</strong> tab offers EQ, Filter, Bitcrusher, Compressor, Saturation/Wavefold, Chorus, Phaser, Tremolo, Delay, Reverb and Limiter. Open an effect, choose a preset and adjust it. The Limiter is a fast compressor, not a true-peak limiter.</p>
+          <p>Select a channel or Master and choose an insert on the right, or use its FX button. The <strong>Effects</strong> tab offers EQ, Filter, Bitcrusher, Compressor, Saturation/Wavefold, Chorus, Phaser, Tremolo, Delay, Reverb and Limiter. Open an effect, choose a preset, and use Bypass or A/B to compare. The eight-band Parametric EQ shows the filter response and input spectrum. Limiter offers peak compression and optional sample clipping; it does not measure true peak.</p>
           <p>Double-click or double-tap a slider to restore its initial value. <strong>Resample to pad</strong> renders a pattern or Song onto a pad; the pre-Master option bypasses Master effects and level.</p>
         </details>
         <details><summary>09 · Projects, files and export</summary>
@@ -682,7 +696,7 @@
       </details>
       <details><summary>08 · Mixer i Effects</summary>
         <p>Mixer pokazuje kanały bieżącego banku oraz stały Master. Strzałki i suwak nad kanałami przewijają konsoletę. Kanał ma poziom, panoramę, Pitch, Mute, Solo i FX. Mierniki L/R pokazują sygnał podczas grania; w Settings można je wyłączyć.</p>
-        <p>Zaznacz kanał lub Master i wybierz insert po prawej albo użyj przycisku FX. Zakładka <strong>Effects</strong> zawiera EQ, Filter, Bitcrusher, Compressor, Saturation/Wavefold, Chorus, Phaser, Tremolo, Delay, Reverb i Limiter. Kliknij efekt, wybierz preset i reguluj parametry. Limiter to szybki kompresor, nie miernik true peak.</p>
+        <p>Zaznacz kanał lub Master i wybierz insert po prawej albo użyj przycisku FX. Zakładka <strong>Effects</strong> zawiera EQ, Filter, Bitcrusher, Compressor, Saturation/Wavefold, Chorus, Phaser, Tremolo, Delay, Reverb i Limiter. Otwórz efekt, wybierz preset i porównaj brzmienie przez Bypass lub A/B. Ośmiopasmowy Parametric EQ pokazuje charakterystykę filtrów i widmo wejścia. Limiter oferuje kompresję szczytów i opcjonalne obcinanie próbek; nie mierzy true peak.</p>
         <p>Dwuklik albo podwójne stuknięcie suwaka przywraca jego wartość początkową. <strong>Resample to pad</strong> renderuje pattern lub Song na pad; opcja pre-Master pomija efekty i poziom Mastera.</p>
       </details>
       <details><summary>09 · Projekty, pliki i eksport</summary>

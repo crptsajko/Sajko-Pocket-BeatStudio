@@ -8,7 +8,7 @@ import { BANKS, BANK_SIZE, bankOf, padSlots, padLabel } from './banks.js';
 import {
   PATTERNS, KEYS, DEFAULT_TRACKS, clamp, duration, emptyPattern,
   defaultSettings, renderPattern,
-} from './audio.js?v=preview.1';
+} from './audio.js?v=fx.1';
 import { icon } from './icons.js?v=history.1';
 import { bindScrub } from './scrub.js';
 import { makeProject, newProjectId, projectAddress, showProjectMenu } from './project-menu.js?v=setup.1';
@@ -16,7 +16,7 @@ import { connectProjectSetup } from './project-setup.js';
 import { createProjectHistory } from './project-history.js';
 import { serializeSaves } from './save-queue.js';
 import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=0.11.0';
-import { createTransport } from './transport.js?v=preview.1';
+import { createTransport } from './transport.js?v=fx.1';
 import { createTapTempo } from './tap-tempo.js';
 import { connectImporter } from './import-dialog.js?v=0.11.0';
 import { connectChopper } from './chop-editor.js?v=history.1';
@@ -26,13 +26,13 @@ import { createKitLibrary, kits } from './kits.js';
 import { blankNotes, copyPattern, emptyBar, hasEvents, hasHit, notesAt, patternHasData, patternLength, upgradeProject, writeHit } from './song.js';
 import { MAX_TRIPLET_STEPS, TICKS_PER_QUARTER, rhythmFor } from './rhythm.js';
 import { createWaveView, editWave } from './wave-edit.js';
-import { channelAudible } from './mix.js?v=mixer.2';
+import { channelAudible } from './mix.js?v=fx.1';
 import { PAD_PLAY_MODES, padPlayMode } from './live-pads.js';
 import { REPEAT_RATES } from './note-repeat.js';
-import { connectPadKnobs } from './pad-knobs.js?v=mixer.2';
-import { connectMixer } from './mixer-ui.js?v=menu.1';
+import { connectPadKnobs } from './pad-knobs.js?v=fx.1';
+import { connectMixer } from './mixer-ui.js?v=fx.1';
 import { connectRangeReset } from './range-reset.js?v=mixer.2';
-import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=menu.1';
+import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=fx.1';
 import { decodeSample } from './sample-import.js';
 
 async function initializeStudio() {
@@ -1339,6 +1339,8 @@ async function initializeStudio() {
   function applyProjectTempo(bpm) {
     project.bpm = bpm;
     bpmInput.value = bpm;
+    transport.updateMix('tempo');
+    if (page === 'effects') mixer.renderEffects();
     queueSave();
     announce('Project tempo set to ' + bpm + ' BPM.');
   }
@@ -1359,11 +1361,13 @@ async function initializeStudio() {
       if (key === 'bpm') tapTempo.reset();
       if (!node.validity.valid || !node.value) return;
       project[key] = Number(node.value);
+      if (key === 'bpm') transport.updateMix('tempo');
       queueSave();
     });
     node.addEventListener('change', () => {
       project[key] = node.value ? clamp(Math.round(Number(node.value)), min, max) : project[key];
       node.value = project[key];
+      if (key === 'bpm') { transport.updateMix('tempo'); if (page === 'effects') mixer.renderEffects(); }
       queueSave();
     });
   }

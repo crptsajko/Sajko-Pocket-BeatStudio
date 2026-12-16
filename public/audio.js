@@ -1,5 +1,6 @@
+import { prepareEffects } from './fx-worklet.js';
 import { rhythmFor, tickTime } from './rhythm.js';
-import { createMixGraph } from './mix.js?v=mixer.2';
+import { createMixGraph, activeEffects, fxReader } from './mix.js?v=fx.1';
 import { PAD_COUNT, defaultPadSettings } from './banks.js';
 import { eachEvent, noteSettings, songBars, patternLength } from './song.js';
 
@@ -232,6 +233,11 @@ export async function renderAudio(project, samples, { song = false, preMaster = 
   const barSeconds = tickTime(rhythm.ticks, project.bpm);
   const frames = Math.round(barSeconds * bars * rate);
   const context = new OfflineAudioContext(2, frames * (song ? 1 : 2), rate);
+  const scopes = [...(preMaster ? [] : ['master']), ...Array.from({ length: PAD_COUNT }, (_, i) => i)];
+  if (scopes.some((scope) => {
+    const fx = fxReader(project, scope);
+    return fx.crushRate > 0 && activeEffects(fx).includes('bitcrusher');
+  }) && !await prepareEffects(context)) throw new Error('Sample rate reduction needs AudioWorklet support to export.');
   const graph = createMixGraph(context, context.destination, project, preMaster, isolatedPad);
   const player = createPadPlayer(context, graph);
   for (let bar = 0; bar < (song ? bars : bars * 2); bar++) {

@@ -1,5 +1,6 @@
+import { delayMilliseconds } from './fx-options.js';
 import { themeColors } from './appearance.js';
-import { ROOMS, compressorControls, compressorCurve, saturationCurve, reverbLength } from './mix.js';
+import { ROOMS, compressorControls, compressorCurve, saturationCurve, reverbLength } from './mix.js?v=fx.1';
 
 const extent = { left: 29, top: 8, width: 280, height: 98 };
 const size = { width: 320, height: 128 };
@@ -16,7 +17,7 @@ const yPixel = (y) => extent.top + extent.height * (1 - y);
 const dbX = (x) => (x + 60) / 60;
 const dbY = (y) => (y + 60) / 78;
 
-export function connectCurves({ read, write, writeCompressor, sync }) {
+export function connectCurves({ read, write, writeCompressor, sync, tempo }) {
   const graphs = Object.keys(grid).map((key) => {
     const canvas = document.getElementById('curve-' + key);
     const scale = Math.min(4, 2 * (window.devicePixelRatio || 1));
@@ -51,7 +52,7 @@ export function connectCurves({ read, write, writeCompressor, sync }) {
       } else if (key === 'saturation') {
         write({ saturation: Math.round(x * 100), satBias: Math.round(y * 100 - 50) });
       } else if (key === 'delay') {
-        write({ delayTime: Math.round(clamp(x * 1800, 40, 900)), delayFeedback: Math.round(clamp(y * 100, 0, 72)),
+        write({ ...(fx.delaySync === 'free' ? { delayTime: Math.round(clamp(x * 1800, 40, 900)) } : {}), delayFeedback: Math.round(clamp(y * 100, 0, 72)),
           ...(fx.delayMix === 0 ? { delayMix: 25 } : {}) });
       } else {
         const tail = Math.round(clamp(x * 3200, 100, 3000) / 10) * 10;
@@ -132,9 +133,12 @@ export function connectCurves({ read, write, writeCompressor, sync }) {
       }
       if (key === 'compressor') {
         const comp = compressorControls(fx);
-        const active = fx.compressor !== 'off';
+        const active = fx.compressor !== 'off' && !fx.bypassed?.compressor;
         plot(guide, (x) => dbY(-60 + x * 60));
-        if (active) plot(trace, (x) => dbY(compressorCurve(-60 + x * 60, comp)));
+        if (active) plot(trace, (x) => {
+          const dry = -60 + x * 60, wet = compressorCurve(dry, comp), mix = fx.compMix / 100;
+          return dbY(20 * Math.log10(10 ** (dry / 20) * (1 - mix) + 10 ** (wet / 20) * mix));
+        });
         for (const point of [comp.threshold, ratioPoint(comp)]) {
           const value = active ? compressorCurve(point, comp) : point;
           ctx.beginPath();
@@ -144,12 +148,13 @@ export function connectCurves({ read, write, writeCompressor, sync }) {
         }
       } else if (key === 'saturation') {
         plot(guide, (x) => x);
-        plot(trace, (x) => fx.saturation ? (saturationCurve(x * 2 - 1, fx) + 1) / 2 : x);
+        plot(trace, (x) => fx.saturation && !fx.bypassed?.saturation ? (saturationCurve(x * 2 - 1, fx) * 10 ** (fx.satOutput / 20) + 1) / 2 : x);
       } else if (key === 'delay') {
         ctx.strokeStyle = trace;
         ctx.beginPath();
-        for (let i = 1; i <= Math.min(24, 1800 / fx.delayTime); i++) {
-          const x = xPixel(i * fx.delayTime / 1800);
+        const ms = delayMilliseconds(fx, tempo());
+        for (let i = 1; i <= Math.min(24, 1800 / ms) && !fx.bypassed?.delay; i++) {
+          const x = xPixel(i * ms / 1800);
           ctx.moveTo(x, yPixel(0));
           ctx.lineTo(x, yPixel(fx.delayMix / 100 * (fx.delayFeedback / 100) ** (i - 1)));
         }
@@ -159,7 +164,7 @@ export function connectCurves({ read, write, writeCompressor, sync }) {
         const tail = graph.tail() ?? reverbLength(fx);
         plot(trace, (x) => {
           const elapsed = x * 3200 - fx.reverbPre;
-          return elapsed < 0 ? 0 : fx.reverbMix / 100 * Math.max(0, 1 - elapsed / tail) ** room.decay;
+          return elapsed < 0 || fx.bypassed?.reverb ? 0 : fx.reverbMix / 100 * Math.max(0, 1 - elapsed / tail) ** room.decay;
         });
       }
       ctx.restore();
