@@ -1,5 +1,5 @@
 import { emptyPattern, starterProject } from './audio.js?v=0.11.0';
-import { listProjects, writeProject } from './storage.js?v=0.11.0';
+import { listProjects } from './storage.js?v=0.11.0';
 
 export const templates = [
   { id: 'boom', name: 'Dusty Break', description: '92 BPM / Boom bap', kit: 'boom', tempo: 92, hits: [[0,[0,6,9,14]],[1,[4,12]],[2,[2,6,8,10,14]],[4,[12]]] },
@@ -31,28 +31,9 @@ export function projectAddress(id) {
   return url.href;
 }
 
-export async function showProjectMenu(db, message) {
+export async function showProjectMenu(db, message, create) {
   const $ = (id) => document.getElementById(id);
   $('project-menu').hidden = false;
-  let creating = false;
-  async function create(template) {
-    if (creating) return;
-    if (!db) {
-      location.assign(projectAddress('scratch'));
-      return;
-    }
-    creating = true;
-    const key = newProjectId();
-    try {
-      await writeProject(db, key, makeProject(template));
-      location.assign(projectAddress(key));
-    } catch {
-      $('menu-status').textContent = 'Could not create a project. Check available storage and try again.';
-    } finally {
-      creating = false;
-    }
-  }
-  $('new-project').addEventListener('click', () => create());
   for (const template of templates) {
     const button = document.createElement('button');
     button.type = 'button';

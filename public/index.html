@@ -7,8 +7,8 @@
   <meta name="description" content="SAJO Pocket Studio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJO — Pocket Studio</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.13.7-drag.1">
-  <script type="module" src="studio.js?v=0.13.7-drag.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.13.8-setup.1">
+  <script type="module" src="studio.js?v=0.13.8-setup.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -17,6 +17,7 @@
       <nav class="header-actions file-bar" aria-label="Application menu">
         <details id="file-menu"><summary class="secondary">File ▾</summary>
           <div class="file-menu-panel">
+            <button type="button" id="file-new-project">New project…</button>
             <button type="button" id="open-project-file">Open project file…</button>
             <button type="button" data-project-file-action id="save-project-file" hidden>Save project file…</button>
             <button type="button" data-project-file-action id="file-save-now" hidden>Save on this device</button>
@@ -29,9 +30,12 @@
           <div class="file-menu-panel">
             <button type="button" id="studio-settings">Studio settings…</button>
             <button type="button" id="settings-theme">Theme &amp; colors…</button>
+            <button type="button" id="settings-project" data-project-file-action hidden>Project setup…</button>
             <button type="button" id="settings-rhythm" data-project-file-action hidden>Rhythm &amp; metronome…</button>
           </div>
         </details>
+        <button type="button" class="icon-button" id="history-undo" data-project-file-action hidden disabled aria-label="Undo" title="Undo (Ctrl+Z)" data-icon="undo"></button>
+        <button type="button" class="icon-button" id="history-redo" data-project-file-action hidden disabled aria-label="Redo" title="Redo (Ctrl+Shift+Z)" data-icon="redo"></button>
         <button type="button" class="secondary" id="tutorial-open">Guide</button>
         <button type="button" class="icon-button" id="theme-toggle" aria-pressed="false" aria-label="Dark mode" title="Dark mode"></button>
         <button type="button" class="icon-button" id="fullscreen" aria-label="Full screen" title="Full screen" data-icon="fullscreen"></button>
@@ -378,6 +382,30 @@
     <p id="project-write-message" role="status"></p>
     <a id="project-download" class="export file-download" hidden></a><button id="project-native" class="export" type="button" hidden></button>
   </dialog>
+  <dialog id="project-setup" aria-labelledby="project-setup-title">
+    <div class="dialog-heading"><h2 id="project-setup-title">Project setup</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close project setup" data-icon="close"></button></form></div>
+    <form id="project-setup-form">
+      <div class="file-controls">
+        <label>Project name <input id="setup-name" maxlength="48" required autocomplete="off"></label>
+        <label>Tempo (BPM) <input id="setup-bpm" type="number" min="40" max="240" step="1" required></label>
+        <label>Swing (%) <input id="setup-swing" type="number" min="0" max="75" step="1" required></label>
+        <label>Time signature <select id="setup-meter"><option>2/4</option><option>3/4</option><option>4/4</option><option>5/4</option><option>6/8</option><option>7/8</option></select></label>
+        <label>Grid <select id="setup-grid"><option value="straight">Straight · 1/16</option><option value="triplet">Triplets · 1/8T</option></select></label>
+        <label>Count-in <select id="setup-count-in"><option value="0">Off</option><option value="1">1 bar</option><option value="2">2 bars</option></select></label>
+        <label>Click volume (%) <input id="setup-click-volume" type="number" min="0" max="100" step="1" required></label>
+      </div>
+      <p>Changing the meter can hide notes beyond the shorter bar; lengthening it restores them.</p>
+      <h3>Default export</h3>
+      <div class="file-controls">
+        <label>Format <select id="setup-format"><option value="wav">WAV</option><option value="mp3">MP3</option><option value="aiff">AIFF</option><option value="midi">MIDI</option></select></label>
+        <label id="setup-rate-field">Sample rate <select id="setup-rate"><option value="44100">44,100 Hz</option><option value="48000">48,000 Hz</option><option id="setup-rate-96" value="96000">96,000 Hz</option></select></label>
+        <label id="setup-bits-field">Bit depth <select id="setup-bits"><option value="16">16 bit</option><option value="24">24 bit</option><option id="setup-float" value="32">32-bit float</option></select></label>
+        <label id="setup-kbps-field" hidden>MP3 bitrate <select id="setup-kbps"><option value="128">128 kbps</option><option value="192">192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps</option></select></label>
+      </div>
+      <p class="file-status" id="setup-status" role="status"></p>
+      <div class="dialog-actions"><button type="button" class="secondary" id="setup-cancel">Cancel</button><button type="submit" class="export" id="setup-submit">Create project</button></div>
+    </form>
+  </dialog>
   <dialog id="output-dialog" aria-labelledby="output-title">
     <div class="dialog-heading"><h2 id="output-title">Export audio</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close output" data-icon="close"></button></form></div>
     <div class="file-controls">
@@ -551,7 +579,7 @@
       <div class="guide-sections">
         <details open><summary>01 · Your first beat, from start to export</summary>
           <ol>
-            <li>On <strong>Projects</strong>, choose <strong>New project</strong>, then select <strong>Factory Kit</strong> above the pads. You can also start with the Dusty Break template.</li>
+            <li>On <strong>Projects</strong>, choose <strong>New project</strong> and set up its tempo, meter and export defaults, then select <strong>Factory Kit</strong> above the pads. You can also start with the Dusty Break template.</li>
             <li>Set the <strong>BPM</strong>, for example to 92. Choose <strong>Sequence → Steps</strong> and pattern A. If you cannot see every pad, press <strong>Show all 16 pads</strong>.</li>
             <li>In an empty pattern, place Kick on steps 1, 5, 9 and 13; Snare on 5 and 13; and Closed Hat on every other step. Click a cell to add or remove a hit.</li>
             <li>Press <strong>Play</strong> and adjust the steps while listening. <strong>Swing</strong> shifts offbeat timing; use the button near the transport to enable the metronome.</li>
@@ -595,14 +623,14 @@
           <p>Double-click or double-tap a slider to restore its initial value. <strong>Resample to pad</strong> renders a pattern or Song onto a pad; the pre-Master option bypasses Master effects and level.</p>
         </details>
         <details><summary>09 · Projects, files and export</summary>
-          <p>The project saves locally on the device. <strong>File → Save on this device</strong> saves pending changes; <strong>Save project file</strong> prepares a portable .sajo file. <strong>Open project file</strong> opens a copy on this device; Projects returns to the project list.</p>
+          <p><strong>File → New project</strong> opens project setup; <strong>Settings → Project setup</strong> edits the same options later. <strong>Undo / Redo</strong> covers project edits and Chop markers in the current session. History is limited and resets when the project closes. The project saves locally on the device. <strong>File → Save on this device</strong> saves pending changes; <strong>Save project file</strong> prepares a portable .sajo file. <strong>Open project file</strong> opens a copy on this device; Projects returns to the project list.</p>
           <p><strong>Project settings</strong> sets export format, sample rate and quality. Export audio supports WAV, AIFF, MP3 and MIDI; a ZIP of aligned pad tracks before Master is also available. MIDI contains note and tempo data, not recorded audio.</p>
           <p>A .sajo file contains the project and its used samples, but not the whole local Sound packs library. Back it up before deleting the app or browser data.</p>
         </details>
         <details><summary>10 · MIDI, settings and keyboard shortcuts</summary>
           <p><strong>Settings → Studio settings</strong> includes appearance, step audition, count-in, pad response, keyboard pads, stop when hidden and meters. Pad response changes apply after reopening the studio. Themes and custom colors are under <strong>Settings → Theme &amp; colors</strong>.</p>
           <p>In MIDI, connect a controller, choose the current pad bank or pitched notes on the selected pad, and optionally follow the incoming BPM clock. MIDI Learn maps a CC to level, pan, pitch, effects or Master. Android also supports Bluetooth MIDI scanning.</p>
-          <p>On Pads, use <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> / <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> / <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> / <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd> to play pads; <kbd>Space</kbd> starts or pauses the sequencer. Typing in fields does not trigger pads.</p>
+          <p>On Pads, use <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> / <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> / <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> / <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd> to play pads; <kbd>Space</kbd> starts or pauses the sequencer. Use <kbd>Ctrl</kbd> + <kbd>Z</kbd> to undo and <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> or <kbd>Ctrl</kbd> + <kbd>Y</kbd> to redo outside text fields. Typing in fields does not trigger pads.</p>
         </details>
         <details><summary>11 · If you cannot hear sound</summary>
           <p>Check the Master level, mixer Mute/Solo, device output and volume, and whether the selected pad has a sample. In a browser, click a pad to unlock audio. If sound breaks up, choose Stable for Pad response and reopen the studio; disabling the meters also reduces load.</p>
@@ -658,14 +686,14 @@
         <p>Dwuklik albo podwójne stuknięcie suwaka przywraca jego wartość początkową. <strong>Resample to pad</strong> renderuje pattern lub Song na pad; opcja pre-Master pomija efekty i poziom Mastera.</p>
       </details>
       <details><summary>09 · Projekty, pliki i eksport</summary>
-        <p>Projekt zapisuje się lokalnie na urządzeniu. <strong>File → Save on this device</strong> zapisuje oczekujące zmiany, a <strong>Save project file</strong> przygotowuje przenośny plik .sajo. <strong>Open project file</strong> otwiera kopię na tym urządzeniu; Projects wraca do listy projektów.</p>
+        <p><strong>File → New project</strong> otwiera ustawienia projektu; te same opcje można zmienić w <strong>Settings → Project setup</strong>. <strong>Undo / Redo</strong> obejmuje zmiany projektu i markery Chop w bieżącej sesji. Historia jest ograniczona i znika po zamknięciu projektu. Projekt zapisuje się lokalnie na urządzeniu. <strong>File → Save on this device</strong> zapisuje oczekujące zmiany, a <strong>Save project file</strong> przygotowuje przenośny plik .sajo. <strong>Open project file</strong> otwiera kopię na tym urządzeniu; Projects wraca do listy projektów.</p>
         <p><strong>Project settings</strong> ustawia format, częstotliwość i jakość eksportu. Export audio obsługuje WAV, AIFF, MP3 i MIDI; dostępny jest również ZIP z wyrównanymi ścieżkami padów przed Masterem. MIDI zawiera dane nut i tempa, nie nagranie audio.</p>
         <p>Plik .sajo zawiera projekt i użyte sample, lecz nie całą lokalną bibliotekę Sound packs. Zrób jego kopię przed usunięciem aplikacji lub danych przeglądarki.</p>
       </details>
       <details><summary>10 · MIDI, ustawienia i skróty klawiatury</summary>
         <p><strong>Settings → Studio settings</strong> zawiera wygląd, odsłuch nowych kroków, count-in, reakcję padów, klawisze padów, zatrzymanie po ukryciu i mierniki. Zmiana Pad response działa po ponownym otwarciu studia. Motywy i własne kolory są w <strong>Settings → Theme &amp; colors</strong>.</p>
         <p>W sekcji MIDI połącz kontroler, wybierz bank padów lub nuty wybranego pada i opcjonalnie śledzenie zegara BPM. MIDI Learn przypisuje kontroler CC do poziomu, panoramy, wysokości, efektów lub Mastera. Android obsługuje również skanowanie Bluetooth MIDI.</p>
-        <p>Na ekranie Pads klawisze <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> / <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> / <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> / <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd> grają pady; <kbd>Space</kbd> uruchamia lub wstrzymuje sekwencer. Pisanie w polach nie uruchamia padów.</p>
+        <p>Na ekranie Pads klawisze <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> / <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> / <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> / <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd> grają pady; <kbd>Space</kbd> uruchamia lub wstrzymuje sekwencer. <kbd>Ctrl</kbd> + <kbd>Z</kbd> cofa, a <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> lub <kbd>Ctrl</kbd> + <kbd>Y</kbd> ponawia poza polami tekstowymi. Pisanie w polach nie uruchamia padów.</p>
       </details>
       <details><summary>11 · Gdy nie słychać dźwięku</summary>
         <p>Sprawdź poziom Mastera, Mute/Solo w mikserze, wyjście i głośność urządzenia oraz czy wybrany pad ma sampel. W przeglądarce kliknij pad, by odblokować audio. Jeżeli dźwięk przerywa, wybierz Stable w Pad response i otwórz studio ponownie; wyłączenie mierników też zmniejsza obciążenie.</p>

@@ -9,14 +9,17 @@ import {
   PATTERNS, KEYS, DEFAULT_TRACKS, clamp, duration, emptyPattern,
   defaultSettings, renderPattern,
 } from './audio.js?v=preview.1';
-import { icon } from './icons.js?v=menu.1';
+import { icon } from './icons.js?v=history.1';
 import { bindScrub } from './scrub.js';
-import { makeProject, projectAddress, showProjectMenu } from './project-menu.js?v=0.11.0';
+import { makeProject, newProjectId, projectAddress, showProjectMenu } from './project-menu.js?v=setup.1';
+import { connectProjectSetup } from './project-setup.js';
+import { createProjectHistory } from './project-history.js';
+import { serializeSaves } from './save-queue.js';
 import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=0.11.0';
 import { createTransport } from './transport.js?v=preview.1';
 import { createTapTempo } from './tap-tempo.js';
 import { connectImporter } from './import-dialog.js?v=0.11.0';
-import { connectChopper } from './chop-editor.js?v=drag.1';
+import { connectChopper } from './chop-editor.js?v=history.1';
 import { connectArranger } from './arranger.js?v=sequence.1';
 import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
 import { createKitLibrary, kits } from './kits.js';
@@ -50,17 +53,38 @@ async function initializeStudio() {
     db = undefined;
   }
   const files = bindFileMenu(db);
+  const setup = connectProjectSetup();
+  let beforeNewProject = async () => true;
+  const createProject = (template) => {
+    files.closeMenu();
+    const draft = makeProject(template);
+    setup.open(draft, true, async (values) => {
+      if (!await beforeNewProject()) throw new Error('Could not save the current project before switching.');
+      Object.assign(draft, values);
+      if (db) {
+        const id = newProjectId();
+        await writeProject(db, id, draft);
+        location.assign(projectAddress(id));
+      } else {
+        sessionStorage.setItem('sajo-scratch-project', JSON.stringify(draft));
+        location.assign(projectAddress('scratch'));
+      }
+    });
+  };
+  $('setup-cancel').addEventListener('click', () => $('project-setup').close());
+  $('new-project').addEventListener('click', () => createProject());
+  $('file-new-project').addEventListener('click', () => createProject());
   if (!projectId) {
-    await showProjectMenu(db);
+    await showProjectMenu(db, undefined, createProject);
     return;
   }
   let project;
   try {
-    project = projectId === 'scratch' ? makeProject() : db ? await readProject(db, projectId) : null;
+    project = projectId === 'scratch' ? JSON.parse(sessionStorage.getItem('sajo-scratch-project') || 'null') ?? makeProject() : db ? await readProject(db, projectId) : null;
   } catch { project = null; }
   if (!project) {
     history.replaceState(null, '', projectAddress());
-    await showProjectMenu(db, 'That project could not be opened. Choose a project below.');
+    await showProjectMenu(db, 'That project could not be opened. Choose a project below.', createProject);
     return;
   }
   if (projectId === 'scratch') {
@@ -73,6 +97,13 @@ async function initializeStudio() {
   $('studio-actions').hidden = false;
 
   upgradeProject(project);
+  const history = createProjectHistory(project);
+  let historyGroup;
+  document.addEventListener('pointerdown', () => { historyGroup = {}; }, true);
+  for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => {
+    const group = historyGroup;
+    queueMicrotask(() => { if (historyGroup === group) historyGroup = undefined; });
+  }, true);
   let bank = BANKS[project.bank] ? project.bank : 0;
   let editorBank = bank;
   const selectedSlots = BANKS.map(() => 0);
@@ -132,15 +163,20 @@ async function initializeStudio() {
     noticeTimer = setTimeout(() => { $('notice').textContent = ''; }, 3200);
   }
 
+  function updateHistoryButtons() {
+    $('history-undo').disabled = !history.canUndo();
+    $('history-redo').disabled = !history.canRedo();
+  }
   function queueSave() {
-    if (!db) return;
+    history.capture(historyGroup);
+    updateHistoryButtons();
+    if (!db) { saveVersion++; return; }
     saveVersion++;
     $('save-status').textContent = 'Saving…';
     clearTimeout(saveTimer);
     saveTimer = setTimeout(save, 150);
   }
-  async function save() {
-    clearTimeout(saveTimer);
+  const saveQueued = serializeSaves(async () => {
     if (!db || saveVersion <= savedVersion) return true;
     const version = saveVersion;
     try {
@@ -152,7 +188,15 @@ async function initializeStudio() {
       if (version === saveVersion) $('save-status').textContent = 'Could not save on this device';
       return false;
     }
+  });
+  async function save() {
+    clearTimeout(saveTimer);
+    return saveQueued();
   }
+  beforeNewProject = async () => {
+    if (!db && saveVersion > 0 && !confirm('This project is not saved on this device. Start a new project anyway?')) return false;
+    return save();
+  };
   $('back-projects').addEventListener('click', async () => {
     if (await save()) location.assign(projectAddress());
     else announce('Could not save your changes. Free some storage and try again.');
@@ -1428,6 +1472,7 @@ async function initializeStudio() {
   const chopper = connectChopper({
     pad: () => selected,
     padHasSound: hasSound,
+    onCutsChange: queueSave,
     trim: settings,
     inset: WAVE_INSET,
     toView: waveView.toView,
@@ -1619,8 +1664,73 @@ async function initializeStudio() {
     project, getSample, getName, files, mixHasAudio, isSong: arranger.isSong, onchange: { queue: queueSave, flush: save },
   });
 
+  function refreshProjectView() {
+    $('project-name').value = project.name;
+    $('bpm').value = project.bpm;
+    $('swing').value = project.swing;
+    $('master').value = project.master;
+    paintRange($('master'), $('master-value'), formatPercent);
+    $('metronome').setAttribute('aria-pressed', String(Boolean(project.metronome)));
+    pullRhythm();
+    editBar = Math.min(editBar, patternLength(project, project.active) - 1);
+    buildPadPlayhead();
+    renderRepeat();
+    updatePads();
+    updateEditor();
+    chopper.trimChanged();
+    renderPatterns();
+    renderBarControls();
+    renderGrid(true);
+    arranger.render();
+    transport.updateMix('routing');
+    for (let pad = 0; pad < BANK_SIZE * BANKS.length; pad++) transport.updateMix(pad);
+    transport.setMaster();
+    mixer.renderFaders();
+    mixer.renderEffects();
+  }
+  function stepHistory(direction) {
+    if (direction < 0 ? !history.canUndo() : !history.canRedo()) return;
+    halt(true);
+    historyGroup = undefined;
+    if (!history.restore(direction)) return;
+    lastEdit = undefined;
+    refreshProjectView();
+    chopper.restoreHistory(history.aux());
+    updateHistoryButtons();
+    if (db) {
+      saveVersion++;
+      $('save-status').textContent = 'Saving…';
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(save, 150);
+    } else saveVersion++;
+    announce(direction < 0 ? 'Undone.' : 'Redone.');
+  }
+  $('history-undo').addEventListener('click', () => stepHistory(-1));
+  $('history-redo').addEventListener('click', () => stepHistory(1));
+  document.addEventListener('keydown', (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.defaultPrevented) return;
+    const target = event.target;
+    if (target?.isContentEditable || target?.matches?.('textarea, input:not([type="range"])')) return;
+    const key = event.key.toLowerCase();
+    if (key !== 'z' && key !== 'y') return;
+    event.preventDefault();
+    stepHistory(key === 'y' || event.shiftKey ? 1 : -1);
+  });
+  $('settings-project').addEventListener('click', () => {
+    $('settings-menu').open = false;
+    setup.open(project, false, async (values) => {
+      halt(true);
+      Object.assign(project, values);
+      refreshProjectView();
+      queueSave();
+      announce('Project settings saved.');
+    });
+  });
+
+  updateHistoryButtons();
   updatePads();
   updateEditor();
+  history.setAuxReader(() => chopper.historyState());
   renderPatterns();
   renderBarControls();
   renderGrid();

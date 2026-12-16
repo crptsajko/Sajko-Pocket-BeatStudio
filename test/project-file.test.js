@@ -94,3 +94,15 @@ test('new effects round-trip with a version that older SAJO cannot silently igno
   assert.equal(new Uint8Array(oldFile)[4], 2);
   assert.doesNotThrow(() => readProjectFile(oldFile));
 });
+
+test('new project setup values survive a portable project round trip', async () => {
+  const project = upgradeProject(makeProject());
+  Object.assign(project, {
+    name: 'Studio setup', bpm: 127, swing: 13, meter: '7/8', grid: 'triplet',
+    countIn: 2, clickVolume: 65, output: { format: 'mp3', rate: 48000, bits: 16, kbps: 256 },
+  });
+  const reopened = readProjectFile(await writeProjectFile(project).arrayBuffer());
+  for (const key of ['name', 'bpm', 'swing', 'meter', 'grid', 'countIn', 'clickVolume', 'output']) {
+    assert.deepEqual(reopened[key], project[key]);
+  }
+});

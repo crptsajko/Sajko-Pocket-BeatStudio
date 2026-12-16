@@ -382,3 +382,12 @@ To build locally, use a JDK (verified with OpenJDK 17), Android SDK Platform 35 
 <!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:8ac550b2cf343c7d0564b8a0c6d454bd050353a76a231bbfa996ec711b3c292e -->
+
+- **File → New project** opens project setup before creating a blank project; templates also open setup with their defaults. **Settings → Project setup** edits the same tempo, meter, grid, count-in and default export options later.
+- **Undo / Redo** in the header covers project edits and Chop markers during the current session. Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z (or Ctrl/Cmd+Y) work outside text fields. History stops playback when restored, is bounded to 30 edits and 128 MB of retained sample audio where possible, and clears when a project is closed. Chop markers are session-only.
+
+<!-- /coderabbit-ai-generated:v1 -->

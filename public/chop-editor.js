@@ -3,12 +3,19 @@ import { duration } from './audio.js?v=0.11.0';
 import { analyzeSample, automaticCuts, barCuts, equalCuts, extractSlice, gridCuts, MAX_GRID_CUTS, MIN_SLICE_SECONDS, sliceRegions } from './sample-analysis.js';
 import { icon } from './icons.js';
 
-export function connectChopper({ pad, padHasSound, trim, audition, stopAudition, transfer, applyTempo, inset, toView, waveformFraction, tempo, beatsPerBar, onAssignMode, playTrim, onAudioError }) {
+export function connectChopper({ pad, padHasSound, trim, audition, stopAudition, transfer, applyTempo, inset, toView, waveformFraction, tempo, beatsPerBar, onAssignMode, playTrim, onAudioError, onCutsChange }) {
   const $ = (id) => document.getElementById(id);
   const cache = new WeakMap();
   let sample;
   let sourcePad;
   let cuts = [];
+  let savedCuts = new Map();
+  function rememberCuts(notify = false) {
+    if (sourcePad === undefined || !sample) return;
+    if (cuts.length) savedCuts.set(sourcePad, { sample, cuts: [...cuts] });
+    else savedCuts.delete(sourcePad);
+    if (notify) onCutsChange();
+  }
   let open = false;
   let target;
   let mode = 'cut';
@@ -257,13 +264,14 @@ export function connectChopper({ pad, padHasSound, trim, audition, stopAudition,
         positionMarker(marker, cuts[index] / length);
       });
       function finish() {
-        if (pointer?.moved) render();
+        if (pointer?.moved) { rememberCuts(true); render(); }
         pointer = undefined;
       }
       marker.addEventListener('pointerup', finish);
       marker.addEventListener('pointercancel', finish);
       marker.addEventListener('click', () => {
         cuts = cuts.filter((time) => Math.abs(time / length - fraction) > 1e-8);
+        rememberCuts(true);
         render();
       });
       markerLayer.append(marker);
@@ -304,6 +312,7 @@ export function connectChopper({ pad, padHasSound, trim, audition, stopAudition,
     }
     picked = null;
     cuts.push(time);
+    rememberCuts(true);
     $('chop-status').textContent = '';
     render();
   }
@@ -329,7 +338,7 @@ export function connectChopper({ pad, padHasSound, trim, audition, stopAudition,
       addCut(at);
     }
   });
-  $('chop-reset').addEventListener('click', () => { cuts = []; picked = null; $('chop-status').textContent = ''; render(); });
+  $('chop-reset').addEventListener('click', () => { cuts = []; picked = null; rememberCuts(true); $('chop-status').textContent = ''; render(); });
   $('chop-auto').addEventListener('click', () => {
     if (mode === 'trim') setMode('cut');
     const length = duration(sample);
@@ -343,6 +352,7 @@ export function connectChopper({ pad, padHasSound, trim, audition, stopAudition,
     else if (name === 'bars') cuts = barCuts(start, end, tempo(), beatsPerBar(), Number($('chop-bars').value));
     else if (name === 'equal') cuts = equalCuts(start, end, Number($('chop-count').value));
     else return;
+    rememberCuts(true);
     $('chop-status').textContent = cuts.length ? (cuts.length + 1) + ' slices.' + (cuts.length + 1 >= BANK_SIZE ? ' Use Select & drag to assign individual slices.' : '') :
       (name === 'attacks' ? 'No clear attacks found.' : 'The trim is too short for this setting.');
     render();
@@ -358,8 +368,9 @@ export function connectChopper({ pad, padHasSound, trim, audition, stopAudition,
   $('chop-confirm').addEventListener('close', () => {
     if (target && $('chop-confirm').returnValue === 'assign') {
       const { sample: original, parts, destinations, settings, indices, single } = target;
+      if (!single) { cuts = []; rememberCuts(); }
       transfer(parts.map((region, index) => ({ pad: destinations[index], sample: extractSlice(original, region, indices?.[index] ?? index), settings: { ...settings } })));
-      if (!single) { cuts = []; render(); }
+      if (!single) render();
     }
     target = undefined;
   });
@@ -432,9 +443,12 @@ export function connectChopper({ pad, padHasSound, trim, audition, stopAudition,
     },
     change(next) {
       if (sample === next && sourcePad === pad()) return;
+      rememberCuts();
       sample = next;
       sourcePad = pad();
-      cuts = [];
+      const saved = savedCuts.get(sourcePad);
+      cuts = saved?.sample === sample ? [...saved.cuts] : [];
+      if (saved && saved.sample !== sample) savedCuts.delete(sourcePad);
       $('chop-time').value = '';
       $('chop-status').textContent = '';
       toggle(false);
@@ -452,6 +466,16 @@ export function connectChopper({ pad, padHasSound, trim, audition, stopAudition,
       else if (typeof requestIdleCallback === 'function') requestIdleCallback(update, { timeout: 350 });
       else setTimeout(update, 0);
     },
+    historyState() {
+      return [...savedCuts].map(([slot, entry]) => ({ slot, sample: entry.sample, cuts: [...entry.cuts] }));
+    },
+    restoreHistory(state) {
+      savedCuts = new Map(state.map(({ slot, sample, cuts }) => [slot, { sample, cuts: [...cuts] }]));
+      const saved = savedCuts.get(sourcePad);
+      cuts = saved?.sample === sample ? [...saved.cuts] : [];
+      picked = null;
+      render();
+    },
     viewChanged,
     trimChanged() {
       if (!open || !sample) return;
@@ -460,6 +484,7 @@ export function connectChopper({ pad, padHasSound, trim, audition, stopAudition,
       const length = duration(sample);
       picked = null;
       cuts = cuts.filter((cut) => cut - start * length >= MIN_SLICE_SECONDS && end * length - cut >= MIN_SLICE_SECONDS);
+      rememberCuts();
       render();
     },
   };

@@ -9,6 +9,8 @@ const shapes = {
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   edit: '<path d="m14 6 4 4m-13 9 1-4L17 4l4 4L10 19l-5 1z"/>',
   play: '<path d="m8 5 11 7-11 7z"/>',
+  undo: '<path d="M9 7 4 12l5 5M4 12h9a6 6 0 0 1 6 6"/>',
+  redo: '<path d="m15 7 5 5-5 5m5-5h-9a6 6 0 0 0-6 6"/>',
   pause: '<path d="M8 5v14m8-14v14" stroke-width="3"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="1"/>',
   record: '<circle cx="12" cy="12" r="6"/>',
