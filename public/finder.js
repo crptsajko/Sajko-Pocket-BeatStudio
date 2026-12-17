@@ -25,6 +25,7 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
   const native = globalThis.SajoFiles;
   const status = $('live-status');
   const live = $('live-start');
+  const liveLabel = $('live-label');
   const input = $('mic-input');
   const sourceType = $('record-source');
   const check = $('mic-check');
@@ -313,7 +314,7 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
     if (current.meterContext) void current.meterContext.close().catch(() => {});
     if (session !== current) return false;
     session = undefined;
-    live.textContent = videoMode ? 'Device Record' : '● Live Record';
+    liveLabel.textContent = videoMode ? 'Device Record' : 'Live Record';
     $('record-source').disabled = videoMode;
     live.disabled = videoMode;
     live.setAttribute('aria-pressed', 'false');
@@ -361,7 +362,7 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
         void loadLive(current.pad, async () => ({ bytes: await new Blob(chunks).arrayBuffer(), name: 'Live mic take' }));
       };
       recorder.start(500);
-      live.textContent = '■ Stop & load';
+      liveLabel.textContent = 'Stop & load';
       status.textContent = 'Recording microphone…';
       current.timer = setTimeout(() => { if (recorder.state === 'recording') recorder.stop(); }, 59000);
     } catch {
@@ -377,14 +378,14 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
     current.poll = setInterval(() => {
       const state = mic ? native.micStatus() : native.deviceAudioStatus();
       if (!mic && state === 'armed') {
-        live.textContent = '■ Stop waiting';
+        liveLabel.textContent = 'Stop waiting';
         status.textContent = 'Waiting for permitted audio. Start playback in the external app.';
       } else if (state === 'recording' && current.check) {
         meter.value = native.micPeak();
         meter.hidden = false;
         status.textContent = 'Checking input level. No audio is being saved.';
       } else if (state === 'recording') {
-        live.textContent = '■ Stop & load';
+        liveLabel.textContent = 'Stop & load';
         status.textContent = mic ? 'Recording microphone…' : 'Recording permitted device audio. Return here to stop.';
       } else if (state === 'ready' && complete(current)) {
         status.textContent = 'Loading recording…';

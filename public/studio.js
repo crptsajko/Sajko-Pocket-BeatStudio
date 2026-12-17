@@ -9,7 +9,7 @@ import {
   PATTERNS, KEYS, DEFAULT_TRACKS, clamp, duration, emptyPattern,
   defaultSettings, renderPattern,
 } from './audio.js?v=sample-workflow.1';
-import { icon } from './icons.js?v=history.1';
+import { icon } from './icons.js?v=microphone.1';
 import { bindScrub } from './scrub.js';
 import { makeProject, newProjectId, projectAddress, showProjectMenu } from './project-menu.js?v=setup.1';
 import { connectProjectSetup } from './project-setup.js?v=sajko.1';
@@ -18,7 +18,7 @@ import { serializeSaves } from './save-queue.js';
 import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=sample-workflow.1';
 import { createTransport } from './transport.js?v=sample-workflow.1';
 import { createTapTempo } from './tap-tempo.js';
-import { connectImporter } from './import-dialog.js?v=find.3';
+import { connectImporter } from './import-dialog.js?v=find.4';
 import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=sample-workflow.1';
 import { connectArranger } from './arranger.js?v=sequence.1';
 import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';

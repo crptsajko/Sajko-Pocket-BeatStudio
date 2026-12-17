@@ -145,7 +145,13 @@ For the web development server, run `npm start` and open [http://localhost:3000]
 
 <!-- coderabbit-ai-generated-section:v1:08cc4aa8fea68f2a17ed5c544ca6db2feedf659b8781cdc1fedaef639602ea08 -->
 
-- In **Pads**, **Import to pad** loads a sound directly on the selected pad. In **Sample Editor**, Import and Mic open a working sample. For built-in sounds and search results in **Find Sample**, choose **Send to pad** or **Send to Sample Editor**. In the editor, play the working sample, use **Assign to pad** for the current trim (Gate), or use **Chop options** to slice it. Each project keeps one working sample and its edit settings, including in a portable `.spbm` file. Loading a new working sample replaces the previous one; Undo restores it. New files with a working sample need a build that supports project format 5.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:c0c73f1af2fa247564bb1343a6e2826a99ad5f5a41241d8314cfdc17ef7beb02 -->
+
+- In **Pads**, **Import to pad** loads a sound directly on the selected pad. In **Sample Editor**, Import and Mic open a working sample. In **Find Sample**, Commons and Openverse results offer **Preview** and **Send to editor**; from the preview you can also send the sound to the selected pad. Built-in sounds retain their Load destination. In the editor, play the working sample, use **Assign to pad** for the current trim (Gate), or use **Chop options** to slice it. Each project keeps one working sample and its edit settings, including in a portable `.spbm` file. Loading a new working sample replaces the previous one; Undo restores it. New files with a working sample need a build that supports project format 5.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 - In Pads, select **Erase** and tap a pad to remove its sound. The confirmation can be disabled for that project. Patterns and mixer settings remain; use Undo to restore the sound.
 <!-- coderabbit-ai-generated:v1 -->

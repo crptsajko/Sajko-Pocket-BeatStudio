@@ -1267,11 +1267,16 @@ dialog:has(.dialog-scroll-anchor)::-webkit-scrollbar { display: none; }
 }
 .find-modes { display: grid; grid-template-columns: 1fr 1.42fr; }
 .find-modes button { white-space: normal; min-height: 42px; padding: 4px 6px; }
-.find-recording { margin-top: 12px; }
+.find-recording { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 8px 12px; margin-top: 12px; }
+.find-recording > details { grid-column: 1 / -1; margin: 0; }
+.find-recording > .import-message { margin: 0; }
 #live-start {
-  min-height: 50px; width: 100%; font-size: 15px; color: color-mix(in srgb, #c1334a 48%, var(--text));
+  width: 112px; height: 112px; padding: 8px; flex-direction: column; gap: 6px; font-size: 12px;
+  text-align: center; white-space: normal; text-transform: uppercase; letter-spacing: .04em;
+  color: color-mix(in srgb, #c1334a 48%, var(--text));
   border-color: #ac5764; background: color-mix(in srgb, #d04d63 18%, var(--panel));
 }
+#live-start svg { width: 34px; height: 34px; }
 #live-start[aria-pressed="true"] { border-color: #ff838f; color: #ffd7da; background: #692d3a; }
 .find-folder { margin: 8px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--inset); }
 .find-folder > summary { cursor: pointer; font-weight: 650; font-size: 13px; padding: 10px; }
@@ -1296,3 +1301,9 @@ dialog:has(.dialog-scroll-anchor)::-webkit-scrollbar { display: none; }
 #pad-tool-hint { color: var(--muted); font-size: 11px; }
 .pad-actions-list { display: grid; gap: 7px; margin-top: 12px; }
 .pad-actions-list button { min-height: 44px; }
+
+/* Make catalog actions clear and easy to tap on narrow screens. */
+#import-results li.online-result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.online-result .result-text strong { white-space: normal; overflow-wrap: anywhere; }
+.online-result .result-actions { width: 100%; }
+.online-result .result-actions button { min-width: 0; min-height: 40px; flex: 1; }

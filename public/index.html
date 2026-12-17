@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.13-gate.1">
-  <script type="module" src="studio.js?v=0.14.13-gate.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.14-finder.1">
+  <script type="module" src="studio.js?v=0.14.14-finder.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -508,7 +508,7 @@
         <a class="sample-source video-external-link" id="video-fallback" target="_blank" rel="noopener noreferrer" hidden>Open this video on YouTube ↗</a>
       </div>
       <section id="find-recording" class="find-recording" aria-label="Live recording">
-        <button class="secondary" type="button" id="live-start">● Live Record</button>
+        <button class="secondary" type="button" id="live-start"><span data-icon="microphone" aria-hidden="true"></span><span id="live-label">Live Record</span></button>
         <p id="live-status" class="import-message" role="status">Saves a recording to this pad. Up to 60 seconds.</p>
         <details class="find-folder" id="input-settings">
           <summary>Input settings</summary>

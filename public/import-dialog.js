@@ -1,6 +1,6 @@
 import { encodeWav } from './audio.js?v=0.11.0';
 import { padLabel } from './banks.js';
-import { connectFinder } from './finder.js?v=find.1';
+import { connectFinder } from './finder.js?v=find.2';
 import { MAX_BYTES, decodeRemote, downloadSample, searchCommons, searchOpenverse } from './sample-import.js';
 
 export function connectImporter({ currentTarget, selectedPad, folders, onLoad, announce }) {
@@ -96,6 +96,7 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
 
   function addResult(list, { filename, detail, source, getSample }) {
     const row = document.createElement('li');
+    if (source) row.className = 'online-result';
     const metadata = document.createElement('div');
     metadata.className = 'result-text';
     const name = document.createElement('strong');
@@ -129,18 +130,19 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
       return action;
     };
     const entry = { filename, getSample };
-    const listen = makeButton('▶', 'Preview', () => {
+    const listen = makeButton('▶ Preview', 'Preview', () => {
       if (preview?.button === listen) stopPreview();
       else void previewSound(entry, listen, true);
     });
     listen.setAttribute('aria-pressed', 'false');
-    makeButton('Load', 'Load', () => {
+    makeButton(source ? 'Send to editor' : 'Load', source ? 'Send to editor' : 'Load', () => {
+      const destination = source ? null : target;
       if (preview?.button !== listen) {
-        void previewSound(entry, listen, false, target);
+        void previewSound(entry, listen, false, destination);
       } else if (preview.sample) {
-        sendPreview(target);
+        sendPreview(destination);
       } else {
-        preview.destination = target;
+        preview.destination = destination;
         status.textContent = 'Loading sample…';
         clip.scrollIntoView({ block: 'nearest' });
       }
@@ -227,6 +229,7 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
     $('import-link-options').open = !find;
     dialogTitle.textContent = find ? 'Find Sample' : target === null ? 'Import to editor' : 'Import to pad';
     finder.reset();
+    if (find) dialog.querySelectorAll('details').forEach((section) => { section.open = false; });
     dialog.showModal();
     dialog.scrollTop = 0;
     (find && !mic ? dialogTitle : $(mic ? 'live-start' : 'import-local')).focus({ preventScroll: true });
@@ -295,7 +298,7 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
         if (search !== request) return;
         const state = completed < 2 ? 'Searching the other library…' :
           unavailable.length ? unavailable.join(' and ') + (unavailable.length === 1 ? ' is' : ' are') + ' unavailable. Try again in a moment.' : '';
-        $('import-search-status').textContent = (seen.size ? seen.size + ' sounds · Preview or Load into the current view.' :
+        $('import-search-status').textContent = (seen.size ? seen.size + ' sounds · Preview or send to the editor.' :
           completed === 2 && unavailable.length < 2 ? 'No compatible sounds found.' : '') + (state ? ' ' + state : '');
       }
     };
