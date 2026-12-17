@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="ai.sajo.studio" android:versionCode="40" android:versionName="0.14.15">
+    package="ai.sajo.studio" android:versionCode="41" android:versionName="0.14.16">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />

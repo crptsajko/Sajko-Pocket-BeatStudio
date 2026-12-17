@@ -1,3 +1,4 @@
+import { makeDemoProject } from './demo-project.js?v=demo.1';
 import { connectAppearance, padInk, themeColors } from './appearance.js?v=menu.1';
 import { connectMidi } from './midi.js';
 import { connectSoundPacks } from './sound-packs.js';
@@ -59,7 +60,9 @@ async function initializeStudio() {
   const files = bindFileMenu(db);
   const setup = connectProjectSetup();
   let beforeNewProject = async () => true;
+  let stopDemo = () => {};
   const createProject = (template) => {
+    stopDemo();
     files.closeMenu();
     const draft = makeProject(template);
     setup.open(draft, true, async (values) => {
@@ -79,6 +82,59 @@ async function initializeStudio() {
   $('new-project').addEventListener('click', () => createProject());
   $('file-new-project').addEventListener('click', () => createProject());
   if (!projectId) {
+    let previewTransport;
+    let previewContext;
+    let previewRequest = 0;
+    const preview = $('demo-preview');
+    stopDemo = () => {
+      previewRequest++;
+      previewTransport?.halt(true);
+      previewTransport = undefined;
+      if (previewContext && previewContext.state !== 'closed') void previewContext.close();
+      previewContext = undefined;
+      $('demo-status').textContent = '';
+      preview.setAttribute('aria-pressed', 'false');
+      preview.innerHTML = icon('play') + ' <span>Preview beat</span>';
+    };
+    preview.addEventListener('click', async () => {
+      if (previewTransport) { stopDemo(); return; }
+      const request = ++previewRequest;
+      const demo = makeDemoProject();
+      const demoLibrary = createKitLibrary();
+      const player = createTransport(demo, (pad) => demo.samples[pad] ?? demoLibrary.sample(demo.kits[Math.floor(pad / 16)], pad % 16),
+        () => {}, () => {}, { isRecording: () => false, countIn: () => false });
+      previewTransport = player;
+      preview.setAttribute('aria-pressed', 'true');
+      preview.innerHTML = icon('stop') + ' <span>Stop preview</span>';
+      $('demo-status').textContent = 'Preparing audio…';
+      try {
+        const context = await player.ready();
+        if (request !== previewRequest) { if (context.state !== 'closed') void context.close(); return; }
+        previewContext = context;
+        player.start(true);
+        $('demo-status').textContent = 'Playing demo · 16 bars';
+      } catch {
+        if (request === previewRequest) {
+          stopDemo();
+          $('demo-status').textContent = 'Could not start preview. Check audio output and try again.';
+        }
+      }
+    });
+    $('demo-open').disabled = !db;
+    $('demo-open').addEventListener('click', async () => {
+      stopDemo();
+      $('demo-open').disabled = true;
+      try {
+        const id = newProjectId();
+        await writeProject(db, id, makeDemoProject());
+        location.assign(projectAddress(id));
+      } catch {
+        $('demo-open').disabled = false;
+        $('demo-status').textContent = 'Could not save the demo project on this device.';
+      }
+    });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && previewTransport) stopDemo(); });
+    window.addEventListener('pagehide', stopDemo);
     await showProjectMenu(db, undefined, createProject);
     return;
   }
@@ -2004,6 +2060,7 @@ async function initializeStudio() {
   renderBarControls();
   renderGrid();
   arranger.render();
+  if (project.demoSong) document.querySelector('[data-mode="song"]').click();
 }
 
 void initializeStudio();

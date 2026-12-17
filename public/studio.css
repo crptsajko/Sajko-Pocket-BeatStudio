@@ -1320,3 +1320,24 @@ dialog:has(.dialog-scroll-anchor)::-webkit-scrollbar { display: none; }
 #audition svg, #audition-stop svg, #sample-record svg, #chop-tap-play svg, #chop-stop svg, #video-open button svg, #video-results button svg { fill: currentColor; }
 #sample-record { color: var(--red, #ff6969); }
 #discard-draft { min-width: 34px; }
+
+.demo-card {
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 16px; margin: 12px 0 18px; padding: 22px; overflow: hidden;
+  border: 1px solid #829e4f; border-radius: 12px;
+  background: linear-gradient(120deg, #1c281c, #30301e 65%, #1d2424); color: #f0f3e8;
+}
+.demo-card::after {
+  content: '♪'; position: absolute; right: 23%; top: -70px; pointer-events: none;
+  font-size: 190px; color: rgba(205, 239, 137, .08);
+}
+.demo-copy, .demo-actions, #demo-status { position: relative; z-index: 1; }
+.demo-copy h2 { margin: 8px 0 3px; font-size: clamp(25px, 5vw, 36px); letter-spacing: -.04em; }
+.demo-copy p { margin: 0 0 10px; color: #d0d9c4; }
+.demo-badge { color: #d5fa92; font: 700 10px var(--mono); letter-spacing: .14em; }
+.demo-meta { color: #c5cdb9; font: 10px var(--mono); letter-spacing: .08em; }
+.demo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.demo-actions button { min-height: 43px; }
+.demo-actions svg { width: 17px; height: 17px; fill: currentColor; }
+#demo-status { flex-basis: 100%; margin: 0; color: #d0d9c4; font-size: 12px; }
+#demo-status:empty { display: none; }

@@ -38,7 +38,15 @@ Open the downloaded **SAJKO-PC.html** file in Chrome. Use **Full screen** or F11
 
 <!-- coderabbit-ai-generated-section:v1:e47b1bb8f1e97e001235c34807184f935c13096b5366c0fd71640fa97a03c2fb -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:68890d8024078e8a728efe42d6bbfce3ddfb63286bd553c78cbc706c1d2cfec3 -->
+
+On the Projects screen, **Midnight Blocks** is an original 16-bar boom bap demo. Choose **Preview beat** to listen without creating a project, or **Open demo project** to save an editable copy and open its Song arrangement. Its bass, keys and bell are synthesized for this demo; the drums come from the built-in Dust Tape kit.
+
 Start with the **Dusty Break** template, then click a pad. Use **Guide** for the first beat tutorial and feature reference. Download a **.spbm** project file from an existing browser session to move the project and its samples between Preview, the portable version, and Android.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 
