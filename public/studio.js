@@ -343,6 +343,9 @@ async function initializeStudio() {
     queueSave();
   });
 
+  $('pads').addEventListener('contextmenu', (event) => {
+    if (event.target.closest('.pad')) event.preventDefault();
+  });
   const keyToken = (event) => 'key:' + (event.code || event.key);
   const padButtons = padSlots(0).map((slot) => {
     const node = document.createElement('button');
