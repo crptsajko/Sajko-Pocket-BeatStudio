@@ -17,7 +17,7 @@ function beatSample(bpm) {
       right[first + i] = signal * .7;
     }
   }
-  return { channels: [left, right], name: 'Beat', rate, source: { license: 'CC0' } };
+  return { channels: [left, right], name: 'Beat', rate, source: { url: 'https://example.com/source', license: 'CC0', creator: 'Example Artist' } };
 }
 
 test('tempo estimate follows evenly spaced attacks across a range of tempos', () => {

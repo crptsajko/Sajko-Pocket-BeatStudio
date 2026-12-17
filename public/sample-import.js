@@ -146,12 +146,23 @@ export async function decodeRemote(bytes, name, media, signal) {
   }
 }
 
+// Commons returns author credits as HTML; convert to plain text before display or storage.
+export function plainCredit(value) {
+  if (typeof value !== 'string') return '';
+  const entities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+  return value.replace(/<[^>]*>/g, ' ').replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (_, key) => {
+    if (key[0] !== '#') return entities[key.toLowerCase()] ?? '';
+    const code = key[1].toLowerCase() === 'x' ? parseInt(key.slice(2), 16) : Number(key.slice(1));
+    return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : '';
+  }).replace(/\s+/g, ' ').trim().slice(0, 200);
+}
+
 export async function searchCommons(query, signal) {
   const url = new URL('https://commons.wikimedia.org/w/api.php');
   url.search = new URLSearchParams({
     origin: '*', action: 'query', generator: 'search', gsrsearch: 'filetype:audio ' + query,
     gsrnamespace: '6', gsrlimit: '24', prop: 'imageinfo', iiprop: 'url|mime|size|extmetadata',
-    iiextmetadatafilter: 'LicenseShortName', format: 'json', formatversion: '2',
+    iiextmetadatafilter: 'LicenseShortName|Artist', format: 'json', formatversion: '2',
   });
   const response = await fetch(catalogEndpoint(url), {
     credentials: 'omit', referrerPolicy: 'no-referrer',
@@ -170,9 +181,10 @@ export async function searchCommons(query, signal) {
       const media = fromOrigin(info.url, 'https://upload.wikimedia.org');
       const source = fromOrigin(info.descriptionurl, 'https://commons.wikimedia.org');
       if (!media || !source) return [];
+      const creator = plainCredit(info.extmetadata?.Artist?.value);
       return [{
         filename: page.title.replace(/^File:/, ''),
-        media: media.href, source: { url: source.href, license },
+        media: media.href, source: { url: source.href, license, ...(creator && { creator }) },
       }];
     })
     .slice(0, 12);
@@ -195,7 +207,8 @@ export async function searchOpenverse(query, signal) {
       if (media.protocol !== 'https:' || source.protocol !== 'https:') return [];
       const license = item.license === 'pdm' ? 'Public domain' :
         item.license === 'cc0' ? 'CC0' : 'CC ' + item.license.toUpperCase() + (item.license_version ? ' ' + item.license_version : '');
-      return [{ filename: item.title, media: media.href, source: { url: source.href, license } }];
+      const creator = plainCredit(item.creator);
+      return [{ filename: item.title, media: media.href, source: { url: source.href, license, ...(creator && { creator }) } }];
     } catch {
       return [];
     }

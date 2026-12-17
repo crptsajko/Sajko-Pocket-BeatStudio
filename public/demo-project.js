@@ -1,5 +1,5 @@
 import { demoPianoPcm } from './demo-sample-data.js?v=chops.1';
-import { starterProject } from './audio.js?v=sample-workflow.1';
+import { starterProject, BUILTIN_SOURCE } from './audio.js?v=credits.1';
 import { upgradeProject } from './song.js';
 
 const rate = 22050;
@@ -12,7 +12,7 @@ function instrument(name, seconds, voice) {
     const end = Math.min(1, (data.length - i) / (rate * .035));
     data[i] = voice(t) * end;
   }
-  return { name, rate, channels: [data] };
+  return { name, rate, channels: [data], source: { ...BUILTIN_SOURCE } };
 }
 
 function demoInstruments() {
@@ -21,7 +21,7 @@ function demoInstruments() {
     const envelope = Math.min(1, t * 90) * Math.exp(-t * 3);
     return envelope * (.65 * Math.sin(tau * 82.407 * t) + .13 * Math.sin(tau * 164.814 * t));
   });
-  const source = { url: 'https://freesound.org/people/deadrobotmusic/sounds/572574/', license: 'CC0 1.0' };
+  const source = { url: 'https://freesound.org/people/deadrobotmusic/sounds/572574/', license: 'CC0 1.0', creator: 'deadrobotmusic' };
   const chops = demoPianoPcm.map((encoded, index) => {
     const bytes = atob(encoded);
     const audio = new Float32Array(bytes.length / 2);

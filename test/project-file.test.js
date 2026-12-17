@@ -11,7 +11,7 @@ test('project file preserves stereo sample data, effects, chop settings and expo
   project.samples[63] = {
     name: 'First take', rate: 48000,
     channels: [Float32Array.from([.001, -.84, 1]), Float32Array.from([.2, -.24, .57])],
-    source: { url: 'https://example.com/song.wav', license: 'CC0' },
+    source: { url: 'https://example.com/song.wav', license: 'CC0', creator: 'S. Example' },
   };
   project.settings[63].choke = 'D';
   project.settings[63].playMode = 'hold';

@@ -4,6 +4,12 @@ import { createMixGraph, activeEffects, fxReader } from './mix.js?v=fx.1';
 import { PAD_COUNT, defaultPadSettings } from './banks.js';
 import { eachEvent, noteSettings, songBars, patternLength } from './song.js';
 
+export const BUILTIN_SOURCE = Object.freeze({
+  url: 'https://github.com/crptsajko/Sajko-Pocket-BeatStudio',
+  license: 'Built-in synthesized sound',
+  creator: 'Sajko Pocket BeatStudio',
+});
+
 export const STEPS = 16;
 export const PATTERNS = ['A', 'B', 'C', 'D'];
 export const KEYS = '1234qwerasdfzxcv';
@@ -65,7 +71,7 @@ export function makeKit() {
       data[i] = clamp(voice(t, noise, (noise - previous) / 2) * envelope(t, length), -1, 1);
       previous = noise;
     }
-    return { name, rate: RATE, channels: [data] };
+    return { name, rate: RATE, channels: [data], source: { ...BUILTIN_SOURCE } };
   });
 }
 

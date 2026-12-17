@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { downloadSample, MAX_BYTES, sampleUrl, searchCommons } from '../public/sample-import.js';
+import { downloadSample, MAX_BYTES, sampleUrl, searchCommons, searchOpenverse, plainCredit } from '../public/sample-import.js';
 
 test('public direct links are allowed, while streaming pages and URLs containing credentials are rejected', () => {
   assert.equal(sampleUrl('https://audio.example/loop.wav?download=1').pathname, '/loop.wav');
@@ -48,4 +48,31 @@ test('Commons search returns playable assets with their source and license', asy
     filename: 'Loop.wav', media: commonsFile.url,
     source: { url: commonsFile.descriptionurl, license: 'CC BY 4.0' },
   }]);
+});
+
+test('catalog credits include creators as safe plain text', async (t) => {
+  assert.equal(plainCredit('<a href="https://evil.example">Marta &amp; Jan</a>'), 'Marta & Jan');
+  assert.equal(plainCredit('<script>alert(1)</script> Bob'), 'alert(1) Bob');
+  assert.equal(plainCredit('&#x41;&#66; &nbsp; C'), 'AB C');
+  const signal = new AbortController().signal;
+  const fetchMock = t.mock.method(globalThis, 'fetch', async (url) => {
+    assert.equal(url.searchParams.get('iiextmetadatafilter'), 'LicenseShortName|Artist');
+    return Response.json({query:{pages:[{title:'File:Drum.wav', imageinfo:[{
+      mime:'audio/wav', size:1000, duration:1,
+      url:'https://upload.wikimedia.org/wikipedia/commons/a/a1/a.wav',
+      descriptionurl:'https://commons.wikimedia.org/wiki/File:Drum.wav',
+      extmetadata:{ LicenseShortName:{value:'CC BY 4.0'}, Artist:{value:'<a href="/wiki/User:A">Alice &amp; Bob</a>'} },
+    }]}]}});
+  });
+  const commons = await searchCommons('drum', signal);
+  assert.equal(commons[0].source.creator, 'Alice & Bob');
+  fetchMock.mock.mockImplementation(async () => Response.json({results:[
+    {title:'Loop',license:'by',license_version:'4.0',creator:'Taylor',duration:1000,
+      url:'https://audio.example/loop.wav',foreign_landing_url:'https://example.com/original'},
+    {title:'Anonymous',license:'cc0',creator:null,duration:1000,
+      url:'https://audio.example/b.wav',foreign_landing_url:'https://example.com/b'},
+  ]}));
+  const openverse = await searchOpenverse('loop', signal);
+  assert.deepEqual(openverse[0].source, {url:'https://example.com/original',license:'CC BY 4.0',creator:'Taylor'});
+  assert.deepEqual(openverse[1].source, {url:'https://example.com/b',license:'CC0'});
 });

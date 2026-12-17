@@ -1,4 +1,4 @@
-import { makeKit, clamp } from './audio.js?v=0.11.0';
+import { makeKit, clamp, BUILTIN_SOURCE } from './audio.js?v=credits.1';
 
 const descriptions = [
   { id: 'factory', name: 'Factory Kit', desc: 'The original SAJKO Pocket BeatStudio sounds' },
@@ -47,7 +47,7 @@ export function sampleFolders(library) {
   const steps = (start, count) => Array.from({ length: count }, (_, i) => start + i);
   const entry = (kit, slot, detail) => ({
     filename: library.title(kit.id, slot),
-    detail,
+    detail: [detail, 'Sajko · synthesized'].filter(Boolean).join(' · '),
     getSample: () => library.sample(kit.id, slot),
   });
   return [
@@ -111,5 +111,5 @@ function loop(base, kit, pad) {
     }
   }
   for (let i = 0; i < data.length; i++) data[i] = clamp(data[i], -1, 1);
-  return { name: names[pad] + ' · ' + kit.bpm, rate, channels: [data], bpm: kit.bpm };
+  return { name: names[pad] + ' · ' + kit.bpm, rate, channels: [data], bpm: kit.bpm, source: { ...BUILTIN_SOURCE } };
 }

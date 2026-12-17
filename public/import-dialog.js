@@ -1,7 +1,7 @@
 import { encodeWav } from './audio.js?v=0.11.0';
 import { padLabel } from './banks.js';
 import { connectFinder } from './finder.js?v=sample-transport.1';
-import { MAX_BYTES, decodeRemote, downloadSample, searchCommons, searchOpenverse } from './sample-import.js';
+import { MAX_BYTES, decodeRemote, downloadSample, searchCommons, searchOpenverse } from './sample-import.js?v=credits.1';
 
 export function connectImporter({ currentTarget, selectedPad, folders, onLoad, announce }) {
   const $ = (id) => document.getElementById(id);
@@ -108,8 +108,8 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
       reference.href = source.url;
       reference.target = '_blank';
       reference.rel = 'noopener noreferrer';
-      reference.textContent = source.license;
-      reference.setAttribute('aria-label', 'Source and license for ' + filename + ': ' + source.license);
+      reference.textContent = [source.creator || 'Creator not provided', source.license, 'Source ↗'].join(' · ');
+      reference.setAttribute('aria-label', 'Source and license for ' + filename + ': ' + reference.textContent);
       metadata.append(reference);
     } else if (detail) {
       const info = document.createElement('small');

@@ -1,4 +1,4 @@
-import { makeDemoProject } from './demo-project.js?v=chops.1';
+import { makeDemoProject } from './demo-project.js?v=credits.1';
 import { connectAppearance, padInk, themeColors } from './appearance.js?v=menu.1';
 import { connectMidi } from './midi.js';
 import { connectSoundPacks } from './sound-packs.js';
@@ -9,7 +9,7 @@ import { BANKS, BANK_SIZE, bankOf, padSlots, padLabel } from './banks.js';
 import {
   PATTERNS, KEYS, DEFAULT_TRACKS, clamp, duration, emptyPattern,
   defaultSettings, renderPattern, click,
-} from './audio.js?v=sample-workflow.1';
+} from './audio.js?v=credits.1';
 import { icon } from './icons.js?v=sample-transport.1';
 import { bindScrub } from './scrub.js';
 import { makeProject, newProjectId, projectAddress, showProjectMenu } from './project-menu.js?v=setup.1';
@@ -19,11 +19,11 @@ import { serializeSaves } from './save-queue.js';
 import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=sample-workflow.1';
 import { createTransport } from './transport.js?v=sample-transport.1';
 import { createTapTempo } from './tap-tempo.js';
-import { connectImporter } from './import-dialog.js?v=sample-transport.1';
+import { connectImporter } from './import-dialog.js?v=credits.1';
 import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=sample-transport.1';
 import { connectArranger } from './arranger.js?v=sequence.1';
 import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
-import { createKitLibrary, kits, sampleFolders } from './kits.js?v=find.1';
+import { createKitLibrary, kits, sampleFolders } from './kits.js?v=credits.1';
 import { bindDialogScroll } from './dialog-scroll.js?v=rail.1';
 import { bindDialogDismiss } from './dialog-dismiss.js';
 import { blankNotes, copyPattern, emptyBar, hasEvents, hasHit, notesAt, patternHasData, patternLength, upgradeProject, writeHit } from './song.js';
@@ -35,8 +35,8 @@ import { REPEAT_RATES } from './note-repeat.js';
 import { connectPadKnobs } from './pad-knobs.js?v=numeric.1';
 import { connectMixer } from './mixer-ui.js?v=fx.1';
 import { connectRangeReset } from './range-reset.js?v=mixer.2';
-import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=pad-tools.1';
-import { decodeSample } from './sample-import.js';
+import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=credits.1';
+import { decodeSample } from './sample-import.js?v=credits.1';
 
 async function initializeStudio() {
   connectRangeReset();
@@ -782,13 +782,13 @@ async function initializeStudio() {
     $('sample-choke-control').hidden = showingDraft();
     $('sample-name').textContent = sample.name;
     const source = $('sample-source');
-    source.hidden = !sample.source;
+    source.hidden = sample === empty;
     if (sample.source) {
       source.href = sample.source.url;
-      source.textContent = 'Source · ' + sample.source.license;
+      source.textContent = [sample.source.creator || 'Creator not provided', sample.source.license, 'Source ↗'].join(' · ');
     } else {
       source.removeAttribute('href');
-      source.textContent = '';
+      source.textContent = 'Source and creator not provided';
     }
     $('wave-duration').textContent = sample === empty ? 'Drop audio here' : duration(sample).toFixed(2) + ' s';
     $('audition').disabled = sample === empty;

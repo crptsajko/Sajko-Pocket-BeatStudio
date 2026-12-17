@@ -100,7 +100,8 @@ function sourceDetails(source) {
   try {
     const url = new URL(source.url);
     if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) {
-      return { url: url.href, license: source.license };
+      const creator = text(source.creator, 200) && source.creator.trim();
+      return { url: url.href, license: source.license, ...(creator && { creator }) };
     }
   } catch { /* An invalid source URL isn't restored as a link. */ }
 }

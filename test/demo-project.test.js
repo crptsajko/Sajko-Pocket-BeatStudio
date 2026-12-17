@@ -34,6 +34,7 @@ test('demo project file preserves all piano chops and their source', async () =>
   const reopened = readProjectFile(await writeProjectFile(project).arrayBuffer());
   for (const pad of [8, 9, 10, 11]) {
     assert.equal(reopened.samples[pad].source.license, 'CC0 1.0');
+    assert.equal(reopened.samples[pad].source.creator, 'deadrobotmusic');
     assert.equal(reopened.samples[pad].source.url, 'https://freesound.org/people/deadrobotmusic/sounds/572574/');
     assert.deepEqual(reopened.samples[pad].channels, project.samples[pad].channels);
   }

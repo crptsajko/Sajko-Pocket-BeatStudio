@@ -93,7 +93,7 @@ h2, h3 { margin: 0; font-size: 15px; font-weight: 720; letter-spacing: -.012em; 
 .sample-identity { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
 .sample-pad { color: var(--pad-color, var(--accent)); background: color-mix(in srgb, var(--pad-color, var(--accent)) 12%, #17181b); padding: 4px 6px; border-radius: 4px; font: 10px var(--mono); white-space: nowrap; }
 .sample-identity h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sample-source { color: var(--muted); border-radius: 3px; font-size: 10px; white-space: nowrap; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.sample-source { color: var(--muted); border-radius: 3px; font-size: 10px; overflow-wrap: anywhere; text-decoration-thickness: 1px; text-underline-offset: 2px; }
 .sample-source:hover { color: var(--accent); }
 .audition { margin-left: auto; }
 .waveform { position: relative; isolation: isolate; height: 108px; background: #101113; border: 1px solid #303238; border-radius: 7px; }

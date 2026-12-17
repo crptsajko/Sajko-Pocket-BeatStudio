@@ -205,7 +205,13 @@ For the web development server, run `npm start` and open [http://localhost:3000]
 
 <!-- coderabbit-ai-generated-section:v1:54520371f5f70374018dc9080a13bc84438aa72baaaa6ec884a05c02fddcf5ef -->
 
-- Search Wikimedia Commons and Openverse directly from the import dialog. Open a result’s source for its license details; the source link stays with the pad and with any slices made from it.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:fe015cd822d06d8663b9185612206ef8229b0c588553e58521a792004e0ecc4f -->
+
+- Search Wikimedia Commons and Openverse directly from the import dialog. Results and the sample editor show the creator when supplied, license and source link. User imports and older samples without source metadata show that it was not provided. The source stays with slices and project exports. Older builds keep the source URL and license but may discard the creator field when resaving a project.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - YouTube and Spotify track or video pages are not direct audio file links and cannot be used as import URLs.
 - The Android build can fetch public HTTPS audio files directly, including hosts that do not send the browser’s cross-origin headers. Search and direct web imports require an internet connection. The factory kit and existing project work offline.
 
