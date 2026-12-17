@@ -43,6 +43,24 @@ export function createKitLibrary() {
   };
 }
 
+export function sampleFolders(library) {
+  const steps = (start, count) => Array.from({ length: count }, (_, i) => start + i);
+  const entry = (kit, slot, detail) => ({
+    filename: library.title(kit.id, slot),
+    detail,
+    getSample: () => library.sample(kit.id, slot),
+  });
+  return [
+    { title: 'Drums', entries: steps(0, 12).map((slot) => entry(kits[0], slot)) },
+    { title: 'Bass, instruments & FX', entries: steps(12, 4).map((slot) => entry(kits[0], slot)) },
+    { title: 'Loops', entries: kits.filter((kit) => kit.bpm).flatMap((kit) =>
+      steps(12, 4).map((slot) => entry(kit, slot, kit.name))) },
+    { title: 'Kits', children: kits.map((kit) => ({
+      title: kit.name, entries: steps(0, 16).map((slot) => entry(kit, slot)),
+    })) },
+  ];
+}
+
 function variant(sample, kit, pad) {
   const base = sample.channels[0];
   const speed = 2 ** ((kit.tune[pad % 4] + (pad >= 4 ? pad % 3 - 1 : 0)) / 12);

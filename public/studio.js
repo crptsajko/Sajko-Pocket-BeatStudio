@@ -18,11 +18,12 @@ import { serializeSaves } from './save-queue.js';
 import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=sample-workflow.1';
 import { createTransport } from './transport.js?v=sample-workflow.1';
 import { createTapTempo } from './tap-tempo.js';
-import { connectImporter } from './import-dialog.js?v=sample-workflow.1';
+import { connectImporter } from './import-dialog.js?v=find.1';
 import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=sample-workflow.1';
 import { connectArranger } from './arranger.js?v=sequence.1';
 import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
-import { createKitLibrary, kits } from './kits.js?v=sajko.1';
+import { createKitLibrary, kits, sampleFolders } from './kits.js?v=find.1';
+import { bindDialogScroll } from './dialog-scroll.js';
 import { blankNotes, copyPattern, emptyBar, hasEvents, hasHit, notesAt, patternHasData, patternLength, upgradeProject, writeHit } from './song.js';
 import { MAX_TRIPLET_STEPS, TICKS_PER_QUARTER, rhythmFor } from './rhythm.js';
 import { createWaveView, editWave } from './wave-edit.js';
@@ -37,6 +38,7 @@ import { decodeSample } from './sample-import.js';
 
 async function initializeStudio() {
   connectRangeReset();
+  bindDialogScroll();
   const $ = (id) => document.getElementById(id);
   for (const item of document.querySelectorAll('[data-icon]')) item.innerHTML = icon(item.dataset.icon);
   connectAppearance();
@@ -1709,9 +1711,15 @@ async function initializeStudio() {
 
   connectImporter({
     currentTarget: () => page === 'sample' ? null : selected,
+    selectedPad: () => selected,
+    folders: sampleFolders(library),
     announce,
-    onLoad(pad, sample) {
+    onLoad(pad, sample, openPads = false) {
       if (pad !== null) {
+        if (openPads) {
+          showPage('pads');
+          selectPad(pad);
+        }
         loadOnPad(pad, sample);
         return;
       }

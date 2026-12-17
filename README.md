@@ -131,7 +131,13 @@ For the web development server, run `npm start` and open [http://localhost:3000]
 
 <!-- coderabbit-ai-generated-section:v1:3397a0d5b60edfb4ed2cd9f4b4d1ab11bae0ea4e1ee4520bfda45bd94a97a61b -->
 
-- In **Pads**, **Import to pad** loads a sound directly on the selected pad. In **Sample Editor**, Import, Mic and Find Sample open a working sample without taking a pad. Preview it with Play, then use **Assign to pad** for the current trim (Gate), or use **Chop options** to slice it. Each project keeps one working sample and its edit settings, including in a portable `.spbm` file. Loading a new working sample replaces the previous one; Undo restores it. New files with a working sample need a build that supports project format 5.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:386e0c8c2ce9a46add64e2d9b84ee4984eaba0a873e0a08bd313c40b36c1018a -->
+
+- In **Pads**, **Import to pad** loads a sound directly on the selected pad. In **Sample Editor**, Import and Mic open a working sample. For built-in sounds and search results in **Find Sample**, choose **Send to pad** or **Send to Sample Editor**. In the editor, play the working sample, use **Assign to pad** for the current trim (Gate), or use **Chop options** to slice it. Each project keeps one working sample and its edit settings, including in a portable `.spbm` file. Loading a new working sample replaces the previous one; Undo restores it. New files with a working sample need a build that supports project format 5.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 
@@ -440,8 +446,15 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:a7e697ad976d510cd45ea95707655f3cc78dd90963b74c9896d4842d60adf735 -->
 
-- In **Find Sample**, use a Commons or Openverse result’s **Preview** to listen, mark IN and OUT, and load only that clip into your pad. The loaded clip retains its source and license.
-- On Android 10+, open **Find Sample → YouTube**, load a link with **Play**, and audition it in the small player. Set IN in whole seconds and OUT up to 59 seconds later. **Use preview position as IN** copies the current second and sets a default five-second take.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:6fa76d6c114e0da228400b3829e2c75dcdf862393a02425ad8fd5a46f85e5900 -->
+
+- In **Find Sample**, expand **Built-in samples** to browse Drums, Bass, instruments & FX, Loops, and Kits. **Live Record** starts a take, and **Input settings** contains the input selector, microphone device and level check.
+- Use **Preview** to listen to a built-in or online sound. **Send to pad** loads the full sound on the selected pad and opens Pads. **Send to Sample Editor** opens it as a working sample for trimming or chopping. Commons and Openverse sounds retain their source and license.
+- On Android 10+, open **Find Sample → Download from YouTube**, load a link with **Play**, and audition it in the small player. Set IN in whole seconds and OUT up to 59 seconds later. **Use preview position as IN** copies the current second and sets a default five-second take.
+
+<!-- /coderabbit-ai-generated:v1 -->
 <!-- coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated-section:v1:8a1a9b7903523dbd0f1966ed7ed750bb7fee53fb853c3fadad2ca40261de5c12 -->
@@ -454,7 +467,13 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:cce1056bfe34fa89ec4813538147218cc8d971fce4fb958d4754a69a7f56876e -->
 
-- Tap **Play & record** and approve Android capture. SAJKO Pocket BeatStudio opens the external player at IN; press Play there if autoplay is unavailable. The recorder listens for the first audible signal, then stops after OUT minus IN and queues the take for the pad or Sample Editor, according to where you opened Find Sample. The external player may keep playing. If it blocks capture, no silent take is saved. This mode uses device playback audio and excludes the app's own player.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:f26b861b5d182736ede03879762fe30a202d9cd2b2683758a64c96105cdf179e -->
+
+- Tap **Play & record** and approve Android capture. The studio starts listening before it opens the external player at IN. On supported devices, leave **Try split screen when recording** on to request side-by-side playback. Press Play in the external player if needed. Capture starts when audio is detected and ends after OUT minus IN. The take goes to the pad or Sample Editor, depending on where you opened Find Sample. The external player may keep playing. If it blocks capture, no silent take is saved. This feature records permitted device audio; it does not download a YouTube audio file.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 
@@ -478,7 +497,13 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:0d18c403c5127550155521ed2e2173a18be3872e196582496c82e27c48a9d351 -->
 
-- Without a YouTube Data API key, searches open YouTube results. A key enables search inside SAJKO Pocket BeatStudio and is cleared when you close the dialog.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:b4b384b11617260ad2db9d7434755dbef89b50574e4ace9c1124007c1dab2de2 -->
+
+- Paste a YouTube link to preview it inside the studio without a key. To search for videos inside the studio, enter a YouTube Data API key in **Search settings**. Without a key, a text search offers an optional **Open search on YouTube** link and keeps the studio open. The key is cleared when you close the dialog.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 

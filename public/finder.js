@@ -28,6 +28,7 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
   const input = $('mic-input');
   const sourceType = $('record-source');
   const check = $('mic-check');
+  const externalSearch = $('video-external-search');
   const meter = $('mic-level');
   let inputId = '';
   try { inputId = localStorage.getItem('sajo-mic-input') || ''; } catch { /* session only */ }
@@ -169,6 +170,10 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
     videoMode = youtube;
     onStopPreview();
     if (!youtube) {
+      search?.abort();
+      search = undefined;
+      externalSearch.hidden = true;
+      $('video-status').textContent = '';
       resetWebTake();
       videoId = undefined;
       $('video-take').hidden = true;
@@ -176,14 +181,11 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
       $('video-player').replaceChildren();
       $('video-player').hidden = true;
     }
+    $('find-recording').hidden = youtube;
     if (!session) {
-      $('record-source').disabled = youtube;
-      live.disabled = youtube;
-      live.textContent = youtube ? 'Device Record' : '● Live Record';
-      $('record-source').value = youtube && native?.deviceAudioAvailable() ? 'device' : 'mic';
       syncMic();
-      status.textContent = youtube
-        ? native ? 'Set IN and OUT in the Android video window to record from an external player.' : 'Play a link to preview it and set a recording range.'
+      if (!youtube) status.textContent = sourceType.value === 'device'
+        ? 'Records device audio from Android apps that allow capture.'
         : takeStatus();
     }
     $('youtube-panel').hidden = !youtube;
@@ -192,9 +194,18 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
     $('find-library').setAttribute('aria-pressed', !youtube);
   }
   $('find-library').addEventListener('click', () => changeView(false));
-  $('find-youtube').addEventListener('click', () => { changeView(true); $('video-query').focus(); });
+  $('find-youtube').addEventListener('click', () => {
+    if (session) {
+      status.textContent = 'Stop the recording or input check before switching to YouTube.';
+      return;
+    }
+    changeView(true);
+  });
 
   function showVideo(id) {
+    search?.abort();
+    search = undefined;
+    externalSearch.hidden = true;
     resetWebTake();
     videoId = id;
     $('video-fallback').href = videoUrl(id);
@@ -213,7 +224,7 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
         clearInterval(videoPoll);
         if (state === 'error') $('video-status').textContent = 'Could not open the video window.';
         if (state !== 'ready') return;
-        status.textContent = 'Loading the device audio take…';
+        $('video-status').textContent = 'Loading the device audio take…';
         void loadLive(pad, async (signal) => {
           const response = await fetch('/__video-recording', { signal });
           if (!response.ok) throw new Error('The device audio take could not be loaded.');
@@ -247,13 +258,15 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
     const term = $('video-query').value.trim();
     if (!term) return;
     search?.abort();
+    search = undefined;
+    $('video-results').replaceChildren();
+    const id = youtubeId(term);
+    if (id) { showVideo(id); return; }
     const key = $('video-key').value.trim();
+    externalSearch.href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(term);
+    externalSearch.hidden = Boolean(key);
     if (!key) {
-      const link = document.createElement('a');
-      link.href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(term);
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      link.click();
+      $('video-status').textContent = 'Paste a video link to play it here, or add an API key in Search settings for in-app results.';
       return;
     }
     const controller = new AbortController();
@@ -284,7 +297,10 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
       }
       $('video-status').textContent = $('video-results').children.length ? 'Choose a video.' : 'No playable results.';
     } catch {
-      if (search === controller) $('video-status').textContent = 'Search failed. Check the API key or clear it to search on YouTube.';
+      if (search === controller) {
+        externalSearch.hidden = false;
+        $('video-status').textContent = 'Search failed. Check the API key, paste a video link, or open results on YouTube.';
+      }
     } finally {
       clearTimeout(timeout);
     }
@@ -434,6 +450,10 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
       search = undefined;
       $('video-key').value = '';
       $('video-status').textContent = '';
+      $('video-results').replaceChildren();
+      externalSearch.hidden = true;
+      $('input-settings').open = false;
+      $('video-search-settings').open = false;
       $('video-player').replaceChildren();
       $('video-player').hidden = true;
       if (session) {

@@ -1,159 +1,169 @@
 import { encodeWav } from './audio.js?v=0.11.0';
-import { clipRange, cutPreview, MIN_PREVIEW_CLIP } from './preview-clip.js';
 import { padLabel } from './banks.js';
-import { connectFinder } from './finder.js?v=sample-workflow.1';
+import { connectFinder } from './finder.js?v=find.1';
 import { MAX_BYTES, decodeRemote, downloadSample, searchCommons, searchOpenverse } from './sample-import.js';
 
-export function connectImporter({ currentTarget, onLoad, announce }) {
+export function connectImporter({ currentTarget, selectedPad, folders, onLoad, announce }) {
   const $ = (id) => document.getElementById(id);
   const dialog = $('import-dialog');
   const results = $('import-results');
+  const dialogTitle = $('import-title');
+  const padButton = $('clip-pad');
+  const editButton = $('clip-edit');
   let target;
   let localTarget;
+  let padTarget;
   let active;
   let search;
   let preview;
   let objectUrl;
-  let clipFrame;
   const player = $('clip-player');
-  const clipControls = ['clip-in', 'clip-out', 'clip-set-in', 'clip-set-out', 'clip-play', 'clip-use'];
+  const clip = $('clip-preview');
+  const status = $('clip-status');
 
   function stopPreview() {
     preview?.controller.abort();
+    preview?.button?.setAttribute('aria-pressed', 'false');
     preview = undefined;
-    cancelAnimationFrame(clipFrame);
-    results.querySelectorAll('[data-preview]').forEach((button) => button.removeAttribute('aria-pressed'));
+    padButton.disabled = editButton.disabled = true;
     player.pause();
     if (objectUrl) {
       player.removeAttribute('src');
       player.load();
       URL.revokeObjectURL(objectUrl);
+      objectUrl = undefined;
     }
-    objectUrl = undefined;
-    $('clip-preview').hidden = true;
+    player.hidden = true;
+    clip.hidden = true;
   }
 
-  function sourceBytes(bytes, type) {
-    const header = bytes.byteLength >= 12 ? new DataView(bytes) : null;
-    const wav = header?.getUint32(0) === 0x52494646 && header?.getUint32(8) === 0x57415645;
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
-    objectUrl = URL.createObjectURL(new Blob([bytes], { type: wav ? 'audio/wav' : /^audio\//i.test(type) ? type : '' }));
-    player.src = objectUrl;
-  }
-
-  function tryPlay(current) {
-    void player.play().catch(() => {
-      if (preview === current && !player.error) $('clip-status').textContent = 'Tap Play to listen.';
-    });
-  }
-
-  function previewSound(media, filename, source, button) {
+  async function previewSound({ filename, getSample }, button, autoplay) {
     stopPreview();
-    const current = { controller: new AbortController(), media, filename, source };
+    const current = { controller: new AbortController(), button };
     preview = current;
-    button.setAttribute('aria-pressed', 'true');
+    button?.setAttribute('aria-pressed', 'true');
     $('import-error').textContent = '';
     $('clip-title').textContent = filename;
-    $('clip-preview').hidden = false;
-    $('clip-status').textContent = 'Loading preview…';
-    $('clip-preview').scrollIntoView({ block: 'nearest' });
-    clipControls.forEach((id) => { $(id).disabled = true; });
-    void downloadSample(media, current.controller.signal).then(({ bytes, type }) => {
-      if (current.controller.signal.aborted) return;
-      current.bytes = bytes;
-      sourceBytes(bytes, type);
-      tryPlay(current);
-    }).catch((error) => {
-      if (current.controller.signal.aborted) return;
-      stopPreview();
-      $('import-error').textContent = error.message;
-    });
-  }
-
-  player.addEventListener('error', async () => {
-    const current = preview;
-    if (!current?.bytes || (player.currentSrc && player.currentSrc !== objectUrl)) return;
-    if (current.fallback) {
-      stopPreview();
-      $('import-error').textContent = 'Could not play this preview. Try another library result.';
-      return;
-    }
-    current.fallback = true;
-    $('clip-status').textContent = 'Preparing compatible preview…';
+    padButton.textContent = 'Send to pad ' + padLabel(padTarget);
+    status.textContent = 'Preparing sample…';
+    clip.hidden = false;
+    clip.scrollIntoView({ block: 'nearest' });
+    clip.focus({ preventScroll: true });
     try {
-      const { channels, rate } = await decodeRemote(current.bytes.slice(0), current.filename, current.media, current.controller.signal);
-      if (current.controller.signal.aborted) return;
-      current.bytes = encodeWav(channels, rate);
-      sourceBytes(current.bytes, 'audio/wav');
-      tryPlay(current);
-    } catch (error) {
-      if (current.controller.signal.aborted) return;
-      stopPreview();
-      $('import-error').textContent = error.message;
-    }
-  });
-
-  player.addEventListener('loadedmetadata', () => {
-    if (!preview?.bytes || !Number.isFinite(player.duration)) return;
-    $('clip-in').value = '0.000';
-    $('clip-in').max = $('clip-out').max = player.duration.toFixed(3);
-    $('clip-out').value = player.duration.toFixed(3);
-    $('clip-use').textContent = target === null ? 'Open clip in editor' : 'Load clip to ' + padLabel(target);
-    $('clip-status').textContent = 'Mark a fragment while listening, or enter In and Out in seconds.';
-    clipControls.forEach((id) => { $(id).disabled = false; });
-  });
-
-  $('clip-set-in').addEventListener('click', () => {
-    $('clip-in').value = player.currentTime.toFixed(3);
-    if (Number($('clip-out').value) <= player.currentTime) $('clip-out').value = player.duration.toFixed(3);
-  });
-  $('clip-set-out').addEventListener('click', () => {
-    $('clip-out').value = player.currentTime.toFixed(3);
-    if (Number($('clip-in').value) >= player.currentTime) $('clip-in').value = '0.000';
-  });
-  $('clip-close').addEventListener('click', stopPreview);
-
-  function markedClip() {
-    if (!$('clip-in').value || !$('clip-out').value) return null;
-    return clipRange(player.duration, Number($('clip-in').value), Number($('clip-out').value));
-  }
-  function rangeError() {
-    $('clip-status').textContent = 'Set Out at least ' + MIN_PREVIEW_CLIP * 1000 + ' ms after In.';
-  }
-
-  $('clip-play').addEventListener('click', () => {
-    const clip = markedClip();
-    const current = preview;
-    if (!clip) { rangeError(); return; }
-    if (!current) return;
-    player.currentTime = clip.start;
-    cancelAnimationFrame(clipFrame);
-    tryPlay(current);
-    function endAtMarker() {
+      const sample = await getSample(current.controller.signal);
       if (preview !== current) return;
-      if (player.currentTime >= clip.end) {
-        player.pause();
-        player.currentTime = clip.end;
-      } else if (!player.paused) clipFrame = requestAnimationFrame(endAtMarker);
+      const bytes = encodeWav(sample.channels, sample.rate);
+      objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
+      player.src = objectUrl;
+      player.hidden = false;
+      current.sample = sample;
+      padButton.disabled = editButton.disabled = false;
+      status.textContent = '';
+      if (autoplay) void player.play().catch(() => {
+        if (preview === current && !player.error) status.textContent = 'Tap Play in the player to listen.';
+      });
+    } catch (error) {
+      if (preview !== current) return;
+      current.button?.setAttribute('aria-pressed', 'false');
+      preview = undefined;
+      status.textContent = error.message || 'Could not prepare this sample.';
     }
-    clipFrame = requestAnimationFrame(endAtMarker);
-  });
+  }
 
-  $('clip-use').addEventListener('click', () => {
-    const range = markedClip();
-    if (!range) { rangeError(); return; }
-    const current = preview;
-    if (!current?.bytes) return;
-    void load(target, async () => ({
-      bytes: current.bytes, name: current.filename, source: current.source, media: current.media, range,
-    }), true);
+  player.addEventListener('error', () => {
+    if (preview?.sample && player.currentSrc === objectUrl) {
+      status.textContent = 'The player could not start. You can still send the sample to the editor.';
+    }
   });
+  $('clip-close').addEventListener('click', () => {
+    const origin = preview?.button;
+    stopPreview();
+    (origin ?? $('import-query')).focus();
+  });
+  function sendPreview(pad) {
+    if (!preview?.sample) return;
+    const { sample } = preview;
+    dialog.close();
+    stopPreview();
+    onLoad(pad, sample, true);
+  }
+  padButton.addEventListener('click', () => sendPreview(padTarget));
+  editButton.addEventListener('click', () => sendPreview(null));
+
+  function addResult(list, { filename, detail, source, getSample }) {
+    const row = document.createElement('li');
+    const metadata = document.createElement('div');
+    metadata.className = 'result-text';
+    const name = document.createElement('strong');
+    name.textContent = name.title = filename;
+    metadata.append(name);
+    if (source) {
+      const reference = document.createElement('a');
+      reference.className = 'sample-source';
+      reference.href = source.url;
+      reference.target = '_blank';
+      reference.rel = 'noopener noreferrer';
+      reference.textContent = source.license;
+      reference.setAttribute('aria-label', 'Source and license for ' + filename + ': ' + source.license);
+      metadata.append(reference);
+    } else if (detail) {
+      const info = document.createElement('small');
+      info.textContent = detail;
+      metadata.append(info);
+    }
+    const actions = document.createElement('span');
+    actions.className = 'result-actions';
+    const makeButton = (text, label, handler) => {
+      const action = document.createElement('button');
+      action.type = 'button';
+      action.className = 'secondary';
+      action.textContent = text;
+      action.setAttribute('aria-label', label + ' ' + filename);
+      action.disabled = Boolean(active);
+      action.addEventListener('click', handler);
+      actions.append(action);
+      return action;
+    };
+    const entry = { filename, getSample };
+    const listen = makeButton('▶', 'Preview', () => {
+      if (preview?.button === listen) stopPreview();
+      else void previewSound(entry, listen, true);
+    });
+    listen.setAttribute('aria-pressed', 'false');
+    makeButton('Send…', 'Choose destination for', () => {
+      if (preview?.button === listen) {
+        clip.scrollIntoView({ block: 'nearest' });
+        clip.focus({ preventScroll: true });
+      }
+      else void previewSound(entry, listen, false);
+    });
+    row.append(metadata, actions);
+    list.append(row);
+  }
+
+  function addFolder(parent, { title, entries, children }) {
+    const folder = document.createElement('details');
+    folder.className = 'find-folder';
+    const summary = document.createElement('summary');
+    summary.textContent = title;
+    folder.append(summary);
+    if (entries) {
+      const list = document.createElement('ul');
+      list.className = 'sample-results';
+      list.setAttribute('aria-label', title);
+      entries.forEach((entry) => addResult(list, entry));
+      folder.append(list);
+    }
+    children?.forEach((group) => addFolder(folder, group));
+    parent.append(folder);
+  }
+  folders.forEach((folder) => addFolder($('import-folders'), folder));
 
   function setBusy(busy) {
     $('import').disabled = busy;
     $('import-local').disabled = busy;
     $('import-download').disabled = busy;
-    results.querySelectorAll('button').forEach((button) => { button.disabled = busy; });
+    dialog.querySelectorAll('.sample-results button').forEach((button) => { button.disabled = busy; });
   }
 
   async function load(pad, supply, remote = false) {
@@ -167,15 +177,11 @@ export function connectImporter({ currentTarget, onLoad, announce }) {
       $('import-progress').textContent = 'Loading audio…';
     }
     try {
-      const { bytes, name, source, media, range } = await supply(controller.signal);
+      const { bytes, name, media } = await supply(controller.signal);
       if (controller.signal.aborted) return;
-      let sample = await decodeRemote(bytes, name, media, controller.signal);
+      const sample = await decodeRemote(bytes, name, media, controller.signal);
       if (controller.signal.aborted) return;
-      if (range) {
-        sample = cutPreview(sample, range.start, range.end);
-        if (!sample) throw new Error('The selected clip is outside the decoded sample.');
-      }
-      onLoad(pad, source ? { ...sample, source } : sample);
+      onLoad(pad, sample);
       if (remote) dialog.close();
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -203,14 +209,19 @@ export function connectImporter({ currentTarget, onLoad, announce }) {
   const finder = connectFinder({ getPad: () => target, onStopPreview: stopPreview, loadLive: (pad, supply) => load(pad, supply, true) });
   function open(find, mic = false) {
     target = currentTarget();
+    padTarget = selectedPad();
     $('import-target').textContent = target === null ? 'Sample Editor · working sample' : 'PAD ' + padLabel(target);
     $('import-error').textContent = '';
     $('import-url').value = '';
     $('find-tools').hidden = !find;
-    $('import-title').textContent = find ? 'Find Sample' : target === null ? 'Import to editor' : 'Import to pad';
+    dialog.classList.toggle('find-dialog', find);
+    $('import-factory').hidden = !find;
+    $('import-link-options').open = !find;
+    dialogTitle.textContent = find ? 'Find Sample' : target === null ? 'Import to editor' : 'Import to pad';
     finder.reset();
     dialog.showModal();
-    $(find ? (mic ? 'live-start' : 'import-query') : 'import-local').focus();
+    dialog.scrollTop = 0;
+    (find && !mic ? dialogTitle : $(mic ? 'live-start' : 'import-local')).focus({ preventScroll: true });
   }
   $('import').addEventListener('click', () => open(false));
   $('find-sample').addEventListener('click', () => { if (!active) open(true); });
@@ -221,6 +232,8 @@ export function connectImporter({ currentTarget, onLoad, announce }) {
     stopPreview();
     if (active?.remote) active.controller.abort();
     search?.abort();
+    search = undefined;
+    if (!results.children.length) $('import-search-status').textContent = '';
   });
   $('import-local').addEventListener('click', () => {
     localTarget = target;
@@ -250,65 +263,36 @@ export function connectImporter({ currentTarget, onLoad, announce }) {
     $('import-search-status').textContent = 'Searching…';
     $('import-error').textContent = '';
     results.replaceChildren();
-    try {
-      const providers = await Promise.allSettled([
-        searchCommons(query, request.signal), searchOpenverse(query, request.signal),
-      ]);
-      if (providers.every((provider) => provider.status === 'rejected')) throw new Error('Libraries unavailable');
-      const [commons, openverse] = providers.map((provider) => provider.status === 'fulfilled' ? provider.value : []);
-      const matches = Array.from({ length: Math.max(commons.length, openverse.length) }, (_, index) => [commons[index], openverse[index]]).flat().filter(Boolean);
-      if (request.signal.aborted) return;
-      $('import-search-status').textContent = matches.length
-        ? 'Select a sound to load. Open its source for license details.'
-        : 'No compatible sounds found. Try another search.';
-      for (const { filename, media, source } of matches) {
-        const result = document.createElement('li');
-        const metadata = document.createElement('div');
-        metadata.className = 'result-text';
-        const name = document.createElement('strong');
-        name.textContent = filename;
-        name.title = filename;
-        const reference = document.createElement('a');
-        reference.className = 'sample-source';
-        reference.href = source.url;
-        reference.target = '_blank';
-        reference.rel = 'noopener noreferrer';
-        reference.textContent = source.license;
-        reference.setAttribute('aria-label', 'Source and license for ' + filename + ': ' + source.license);
-        const use = document.createElement('button');
-        use.type = 'button';
-        use.className = 'secondary';
-        use.textContent = 'Load';
-        use.setAttribute('aria-label', 'Load ' + filename);
-        use.disabled = Boolean(active);
-        use.addEventListener('click', () => {
-          void load(target, async (signal) => ({ ...await downloadSample(media, signal), name: filename, source, media }), true);
-        });
-        const actions = document.createElement('span');
-        actions.className = 'result-actions';
-        const previewButton = document.createElement('button');
-        previewButton.type = 'button';
-        previewButton.className = 'secondary';
-        previewButton.textContent = '▶';
-        previewButton.setAttribute('aria-label', 'Preview ' + filename);
-        previewButton.addEventListener('click', () => {
-          if (previewButton.getAttribute('aria-pressed') === 'true') stopPreview();
-          else previewSound(media, filename, source, previewButton);
-        });
-        previewButton.dataset.preview = '';
-        actions.append(previewButton, use);
-        metadata.append(name, reference);
-        result.append(metadata, actions);
-        results.append(result);
+    const seen = new Set();
+    let completed = 0;
+    const unavailable = [];
+    const searchProvider = async (name, searchCatalog) => {
+      try {
+        const matches = await searchCatalog(query, request.signal);
+        if (search !== request) return;
+        for (const { filename, media, source } of matches) {
+          if (seen.has(media)) continue;
+          seen.add(media);
+          addResult(results, { filename, source, async getSample(signal) {
+            const { bytes } = await downloadSample(media, signal);
+            if (signal.aborted) throw signal.reason;
+            const sample = await decodeRemote(bytes, filename, media, signal);
+            return { ...sample, source };
+          } });
+        }
+      } catch {
+        unavailable.push(name);
+      } finally {
+        completed++;
+        if (search !== request) return;
+        const state = completed < 2 ? 'Searching the other library…' :
+          unavailable.length ? unavailable.join(' and ') + (unavailable.length === 1 ? ' is' : ' are') + ' unavailable. Try again in a moment.' : '';
+        $('import-search-status').textContent = (seen.size ? seen.size + ' sounds · Preview or Send.' :
+          completed === 2 && unavailable.length < 2 ? 'No compatible sounds found.' : '') + (state ? ' ' + state : '');
       }
-    } catch {
-      if (!request.signal.aborted) $('import-search-status').textContent = 'The library is unavailable right now. Try a direct link or choose a file.';
-    } finally {
-      if (search === request) {
-        search = undefined;
-        if (request.signal.aborted) $('import-search-status').textContent = '';
-      }
-    }
+    };
+    await Promise.all([searchProvider('Commons', searchCommons), searchProvider('Openverse', searchOpenverse)]);
+    if (search === request) search = undefined;
   });
 
   $('waveform').addEventListener('dragover', (event) => {

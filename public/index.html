@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.6-spbm.1">
-  <script type="module" src="studio.js?v=0.14.6-spbm.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.7-find.1">
+  <script type="module" src="studio.js?v=0.14.7-find.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -41,7 +41,7 @@
         <button type="button" class="icon-button" id="fullscreen" aria-label="Full screen" title="Full screen" data-icon="fullscreen"></button>
       </nav>
       <div class="header-actions" id="studio-actions" hidden>
-        <button type="button" id="find-sample" class="secondary"><span data-icon="wave"></span> Find Sample</button>
+        <button type="button" id="find-sample" class="secondary find-launch"><span data-icon="wave"></span> Find Sample</button>
         <button type="button" class="export" id="export"><span data-icon="download"></span> Export audio</button>
       </div>
     </div>
@@ -453,73 +453,84 @@
     <form method="dialog" class="dialog-actions"><button type="submit" class="secondary">Cancel</button><button type="submit" value="assign" class="export">Replace pad sounds</button></form>
   </dialog>
   <dialog id="import-dialog" aria-labelledby="import-title">
-    <div class="dialog-heading"><div><p class="import-target" id="import-target"></p><h2 id="import-title">Import sample</h2></div><form method="dialog"><button type="submit" class="icon-button" aria-label="Close" data-icon="close"></button></form></div>
-    <button type="button" class="secondary import-local" id="import-local"><span data-icon="upload"></span> Choose a file from your device</button>
+    <div class="dialog-heading import-heading"><div><p class="import-target" id="import-target"></p><h2 id="import-title" tabindex="-1">Import sample</h2></div><form method="dialog"><button type="submit" class="icon-button" aria-label="Close" data-icon="close"></button></form></div>
     <div id="find-tools" hidden>
-      <div class="find-modes">
+      <div class="find-modes" role="group" aria-label="Sample sources">
         <button class="secondary" type="button" id="find-library">Sample Library</button>
-        <button class="secondary" type="button" id="find-youtube">YouTube</button>
+        <button class="secondary" type="button" id="find-youtube">Download from YouTube</button>
       </div>
       <div id="youtube-panel" hidden>
+        <p class="import-message">Preview a video here and record audio from playback that allows capture.</p>
+        <form id="video-open">
+          <label for="video-url">Play a YouTube link here</label>
+          <div class="import-field"><input id="video-url" type="text" inputmode="url" required maxlength="1400" placeholder="Paste a video link"><button class="secondary" type="submit">Play</button></div>
+        </form>
         <form id="video-search">
           <label for="video-query">Search YouTube</label>
-          <div class="import-field"><input id="video-query" type="search" required maxlength="120" placeholder="Find a video" autocomplete="off"><button class="secondary" type="submit">Search</button></div>
-          <label for="video-key">YouTube Data API key <small>(optional; only for search inside SAJKO Pocket BeatStudio)</small></label>
-          <div class="import-field"><input id="video-key" type="password" autocomplete="off" placeholder="Leave empty to open YouTube search"></div>
-        </form>
-        <form id="video-open">
-          <label for="video-url">Play a YouTube link</label>
-          <div class="import-field"><input id="video-url" type="text" inputmode="url" required maxlength="1400" placeholder="Paste a YouTube video link"><button class="secondary" type="submit">Play</button></div>
+          <div class="import-field"><input id="video-query" type="search" required maxlength="120" placeholder="Search or paste a video link" autocomplete="off"><button class="secondary" type="submit">Search</button></div>
+          <details class="find-folder" id="video-search-settings">
+            <summary>Search settings</summary>
+            <label for="video-key">YouTube Data API key</label>
+            <div class="import-field"><input id="video-key" type="password" autocomplete="off" placeholder="Optional · search inside the studio"></div>
+          </details>
         </form>
         <p id="video-status" class="import-message" role="status"></p>
+        <a class="sample-source video-external-link" id="video-external-search" target="_blank" rel="noopener noreferrer" hidden>Open search on YouTube ↗</a>
         <ul id="video-results"></ul>
         <div id="video-player" hidden></div>
         <div id="video-take" hidden>
           <div class="clip-markers"><label>IN <input type="number" id="video-in" aria-label="Video IN seconds" min="0" step="1" value="0"> s</label><label>OUT <input type="number" id="video-out" aria-label="Video OUT seconds" min="0" step=".001" value="5"> s</label></div>
-          <p class="import-message">Open the video at IN and pause it. Share that video tab with audio, then press Play there. SAJKO Pocket BeatStudio stops and loads the take after OUT − IN seconds of audio.</p>
+          <p class="import-message">Open the video at IN and pause it. Share that video tab with audio, then press Play there. Sajko Pocket BeatStudio stops and loads the take after OUT − IN seconds of audio.</p>
           <div class="video-take-actions"><a class="sample-source" id="video-at-in" target="_blank" rel="noopener noreferrer">Open at IN ↗</a><button class="secondary" id="video-capture" type="button">Share tab &amp; record</button></div>
           <p class="import-message" id="video-take-status" role="status"></p>
         </div>
-        <a class="sample-source" id="video-fallback" target="_blank" rel="noopener noreferrer" hidden>Open this video on YouTube</a>
+        <a class="sample-source video-external-link" id="video-fallback" target="_blank" rel="noopener noreferrer" hidden>Open this video on YouTube ↗</a>
       </div>
-      <div class="live-row">
-        <label>Input <select id="record-source"><option value="mic">Microphone</option></select></label>
-        <label id="mic-input-field">Microphone device <select id="mic-input"><option value="">System default</option></select></label>
-        <button class="secondary" type="button" id="mic-check">Check level</button>
-        <meter id="mic-level" min="0" max="1" low=".05" high=".85" optimum=".5" aria-label="Microphone peak level" hidden></meter>
+      <section id="find-recording" class="find-recording" aria-label="Live recording">
         <button class="secondary" type="button" id="live-start">● Live Record</button>
-      </div>
-      <p id="live-status" class="import-message" role="status">Saves a recording to this pad. Up to 60 seconds.</p>
+        <p id="live-status" class="import-message" role="status">Saves a recording to this pad. Up to 60 seconds.</p>
+        <details class="find-folder" id="input-settings">
+          <summary>Input settings</summary>
+          <div class="live-row">
+            <label>Input <select id="record-source"><option value="mic">Microphone</option></select></label>
+            <label id="mic-input-field">Microphone device <select id="mic-input"><option value="">System default</option></select></label>
+            <button class="secondary" type="button" id="mic-check">Check level</button>
+            <meter id="mic-level" min="0" max="1" low=".05" high=".85" optimum=".5" aria-label="Microphone peak level" hidden></meter>
+          </div>
+        </details>
+      </section>
     </div>
+    <button type="button" class="secondary import-local" id="import-local"><span data-icon="upload"></span> Choose a file from your device</button>
+    <p id="import-progress" class="import-message" role="status"></p>
+    <p id="import-error" class="import-message" role="alert"></p>
     <div class="import-web" id="sample-library">
-      <form id="import-link-form" novalidate>
-        <label for="import-url">From a link</label>
-        <div class="import-field"><input type="url" id="import-url" placeholder="https://example.com/beat.wav" autocomplete="off" spellcheck="false" aria-describedby="import-link-hint"><button type="submit" class="export" id="import-download">Load audio</button></div>
-        <p id="import-link-hint">Use a direct audio file link from a host that allows browser downloads. Up to 25 MB and 60 seconds.</p>
-      </form>
+      <details id="import-factory" class="find-folder" hidden>
+        <summary>Built-in samples</summary>
+        <div id="import-folders"></div>
+      </details>
       <form id="import-search-form">
         <label for="import-query">Find samples on Commons &amp; Openverse</label>
         <div class="import-field"><input type="search" id="import-query" placeholder="Try ‘drum’, ‘bass’, or ‘rain’" required maxlength="80" autocomplete="off"><button type="submit" class="secondary">Search</button></div>
       </form>
       <p id="import-search-status" class="import-message" role="status"></p>
-      <p id="import-progress" class="import-message" role="status"></p>
-      <p id="import-error" class="import-message" role="alert"></p>
-      <section class="clip-preview" id="clip-preview" aria-label="Preview sample and mark a clip" hidden>
+      <section class="clip-preview" id="clip-preview" aria-label="Sample preview and destination" tabindex="-1" hidden>
         <div class="clip-preview-head"><strong id="clip-title"></strong><button type="button" class="secondary" id="clip-close" aria-label="Close preview">Close</button></div>
-        <audio id="clip-player" controls preload="metadata" aria-label="Sample preview"></audio>
-        <div class="clip-markers">
-          <label>In <input id="clip-in" type="number" min="0" step=".001" inputmode="decimal" value="0"> s</label>
-          <button type="button" class="secondary" id="clip-set-in">Set in</button>
-          <label>Out <input id="clip-out" type="number" min="0" step=".001" inputmode="decimal" value="0"> s</label>
-          <button type="button" class="secondary" id="clip-set-out">Set out</button>
-        </div>
-        <div class="clip-preview-head">
-          <button type="button" class="secondary" id="clip-play">Play clip</button>
-          <button type="button" class="export" id="clip-use">Load clip</button>
+        <audio id="clip-player" controls preload="auto" aria-label="Sample preview"></audio>
+        <div class="clip-destinations">
+          <button type="button" class="secondary" id="clip-pad" disabled>Send to pad</button>
+          <button type="button" class="export" id="clip-edit" disabled>Send to Sample Editor</button>
         </div>
         <p id="clip-status" class="import-message" role="status"></p>
       </section>
-      <ul id="import-results" aria-label="Matching sounds"></ul>
+      <ul id="import-results" class="sample-results" aria-label="Matching sounds"></ul>
+      <details class="find-folder import-link-options" id="import-link-options">
+        <summary>Import from a direct link</summary>
+        <form id="import-link-form" novalidate>
+          <label for="import-url">Audio file URL</label>
+          <div class="import-field"><input type="url" id="import-url" placeholder="https://example.com/beat.wav" autocomplete="off" spellcheck="false" aria-describedby="import-link-hint"><button type="submit" class="export" id="import-download">Load audio</button></div>
+          <p id="import-link-hint">Use a public audio file link. Up to 25 MB and 60 seconds.</p>
+        </form>
+      </details>
     </div>
   </dialog>
   <dialog id="studio-settings-dialog" aria-labelledby="studio-settings-title">

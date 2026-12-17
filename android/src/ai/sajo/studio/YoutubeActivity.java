@@ -19,6 +19,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -32,6 +33,7 @@ public final class YoutubeActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WebView player;
     private Button record;
+    private CheckBox splitScreen;
     private TextView status;
     private String pad;
     private boolean recordingRequested;
@@ -58,7 +60,8 @@ public final class YoutubeActivity extends Activity {
         setFinishOnTouchOutside(false);
         String id = getIntent().getStringExtra("video");
         String destination = getIntent().getStringExtra("pad");
-        pad = destination != null && destination.matches("[A-D](0[1-9]|1[0-6])") ? destination : "selected pad";
+        pad = "Sample Editor".equals(destination) || (destination != null && destination.matches("[A-D](0[1-9]|1[0-6])"))
+                ? destination : "selected pad";
         if (id == null || !id.matches("[A-Za-z0-9_-]{11}")) { finish(); return; }
         videoId = id;
         LinearLayout layout = new LinearLayout(this);
@@ -96,12 +99,20 @@ public final class YoutubeActivity extends Activity {
                     out.setText(String.valueOf(position + 5));
                 }));
         layout.addView(usePosition);
+        splitScreen = new CheckBox(this);
+        splitScreen.setText("Try split screen when recording");
+        splitScreen.setChecked(true);
+        if (Build.VERSION.SDK_INT >= 32 || (Build.VERSION.SDK_INT >= 29 && isInMultiWindowMode())) {
+            layout.addView(splitScreen);
+        } else {
+            splitScreen.setChecked(false);
+        }
         record = new Button(this);
         record.setText("Play & record to " + pad);
         record.setOnClickListener(view -> toggleRecord());
         layout.addView(record);
         status = new TextView(this);
-        status.setText(Build.VERSION.SDK_INT >= 29 ? "Preview the video, then choose IN and OUT. After Android grants capture, SAJKO Pocket BeatStudio opens the external player at IN and saves the take to this pad automatically. Press Play there if needed." : "Device audio capture requires Android 10 or later.");
+        status.setText(Build.VERSION.SDK_INT >= 29 ? "Preview the video, then choose IN and OUT. After Android grants capture, SAJKO Pocket BeatStudio opens the external player at IN and saves the take automatically. Press Play there if needed." : "Device audio capture requires Android 10 or later.");
         record.setEnabled(Build.VERSION.SDK_INT >= 29);
         layout.addView(status);
         LinearLayout actions = new LinearLayout(this);
@@ -125,6 +136,7 @@ public final class YoutubeActivity extends Activity {
             notification.setId(2462);
         }
         ScrollView content = new ScrollView(this);
+        content.setScrollbarFadingEnabled(false);
         content.addView(layout);
         setContentView(content);
         // The player has no access to the app's JavaScript bridge or to the microphone.
@@ -280,7 +292,7 @@ public final class YoutubeActivity extends Activity {
                         : "Waiting for audio from the external player. Press Play there if needed.");
                 if (openPending && resumed) {
                     openPending = false;
-                    if (!openAt(videoId, range.startSeconds)) {
+                    if (!openAt(videoId, range.startSeconds, splitScreen.isChecked())) {
                         DeviceRecorder.stopRequested = true;
                         status.setText("No external video player was found.");
                     } else DeviceRecorder.waitingForVideo = false;
@@ -291,9 +303,9 @@ public final class YoutubeActivity extends Activity {
     };
 
     private void openVideo(String id) {
-        if (player == null) { openAt(id, 0); return; }
+        if (player == null) { openAt(id, 0, false); return; }
         player.evaluateJavascript("typeof sajoPosition==='function'?sajoPosition():0", result -> {
-            if (!isFinishing()) openAt(id, position(result));
+            if (!isFinishing()) openAt(id, position(result), false);
         });
     }
 
@@ -301,9 +313,16 @@ public final class YoutubeActivity extends Activity {
         return result != null && result.matches("[0-9]{1,7}") ? Integer.parseInt(result) : 0;
     }
 
-    private boolean openAt(String id, int position) {
+    private boolean openAt(String id, int position, boolean adjacent) {
         final String base = "https://www.youtube.com/watch?v=" + id;
-        return open(position > 0 ? base + "&t=" + position + "s" : base);
+        final String url = position > 0 ? base + "&t=" + position + "s" : base;
+        if (adjacent) {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT);
+            try { startActivity(intent); return true; }
+            catch (ActivityNotFoundException | SecurityException ignored) { /* Try normal playback. */ }
+        }
+        return open(url);
     }
 
     private boolean open(String url) {
