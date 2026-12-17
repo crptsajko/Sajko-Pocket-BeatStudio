@@ -1,9 +1,10 @@
+import { demoPianoPcm } from './demo-sample-data.js?v=chops.1';
 import { starterProject } from './audio.js?v=sample-workflow.1';
 import { upgradeProject } from './song.js';
 
 const rate = 22050;
 
-// These instruments are synthesized specifically for this demo; no recordings are bundled.
+// The bass is synthesized; piano chops are credited in demo-sample-data.js.
 function instrument(name, seconds, voice) {
   const data = new Float32Array(Math.round(rate * seconds));
   for (let i = 0; i < data.length; i++) {
@@ -18,19 +19,19 @@ function demoInstruments() {
   const tau = 2 * Math.PI;
   const bass = instrument('Noir sub', 1.15, (t) => {
     const envelope = Math.min(1, t * 90) * Math.exp(-t * 3);
-    return envelope * (.65 * Math.sin(tau * 65.406 * t) + .13 * Math.sin(tau * 130.812 * t));
+    return envelope * (.65 * Math.sin(tau * 82.407 * t) + .13 * Math.sin(tau * 164.814 * t));
   });
-  const keys = instrument('Midnight minor keys', 1.9, (t) => {
-    const attack = Math.min(1, t * 60);
-    const chord = [261.626, 311.127, 391.995, 466.164, 587.330];
-    const sound = chord.reduce((sum, f, i) => sum + (Math.sin(tau * f * t + .5 * Math.sin(tau * f * 2 * t) * Math.exp(-t * 5)) +
-      .18 * Math.sin(tau * f * 2 * t)) * (i === 4 ? .48 : 1), 0);
-    return attack * Math.exp(-t * 2.9) * sound * .115;
+  const source = { url: 'https://freesound.org/people/deadrobotmusic/sounds/572574/', license: 'CC0 1.0' };
+  const chops = demoPianoPcm.map((encoded, index) => {
+    const bytes = atob(encoded);
+    const audio = new Float32Array(bytes.length / 2);
+    for (let i = 0; i < audio.length; i++) {
+      const word = bytes.charCodeAt(i * 2) | bytes.charCodeAt(i * 2 + 1) << 8;
+      audio[i] = (word & 0x8000 ? word - 65536 : word) / 32768;
+    }
+    return { name: 'Nostalgia piano · chop ' + (index + 1), rate, channels: [audio], source: { ...source } };
   });
-  const bell = instrument('Distant bell', 1.25, (t) =>
-    Math.min(1, t * 100) * Math.exp(-t * 3.8) * (.26 * Math.sin(tau * 783.991 * t) +
-      .11 * Math.sin(tau * 1567.982 * t) + .05 * Math.sin(tau * 2351.973 * t)));
-  return { 12: bass, 13: keys, 14: bell };
+  return { 8: chops[0], 9: chops[1], 10: chops[2], 11: chops[3], 12: bass };
 }
 
 function addHits(bar, pad, steps) {
@@ -70,10 +71,11 @@ export function makeDemoProject() {
       addNotes(bar, 12, index
         ? [[0,root,91,8],[6,root,72,5],[10,root+3,80,7],[14,root-2,70,4]]
         : [[0,root,100,8],[3,root,64,4],[7,root+7,77,5],[10,root,84,7],[14,root-2,68,4]]);
-      addNotes(bar, 13, index
-        ? [[0,root,66,12],[7,root-2,57,9],[12,root,70,12]]
-        : [[0,root,76,12],[6,root,54,9],[11,root-2,62,9],[14,root+3,51,6]]);
-      if (pattern > 0) addNotes(bar, 14, index ? [[10,root+7,40,5]] : [[14,root+3,37,5]]);
+      // Four one-shot chops from the original piano recording, rearranged over the beat.
+      addHits(bar, 8, [0]);
+      addHits(bar, 9, index ? [5] : [6]);
+      addHits(bar, 10, [8]);
+      addHits(bar, 11, index ? [13] : [14]);
     });
   }
   // Intro, groove, variation, turnaround: four different two-bar patterns.
@@ -81,6 +83,7 @@ export function makeDemoProject() {
   arrangement.forEach((pattern, block) => {
     for (let offset = 0; offset < 2; offset++) {
       const bar = block * 2 + offset;
+      project.song[2][bar] = pattern;
       project.song[3][bar] = pattern;
       if (block > 0) project.song[0][bar] = pattern;
       if (block >= 2) project.song[1][bar] = pattern;
@@ -92,7 +95,9 @@ export function makeDemoProject() {
   project.settings[3].volume = 29;
   project.settings[5].volume = 35;
   project.settings[12].volume = 72;
-  project.settings[13].volume = 62;
-  project.settings[14].volume = 34;
+  for (const pad of [8, 9, 10, 11]) {
+    project.settings[pad].volume = 72;
+    project.settings[pad].choke = 'A';
+  }
   return project;
 }

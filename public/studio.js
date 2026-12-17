@@ -1,4 +1,4 @@
-import { makeDemoProject } from './demo-project.js?v=demo.1';
+import { makeDemoProject } from './demo-project.js?v=chops.1';
 import { connectAppearance, padInk, themeColors } from './appearance.js?v=menu.1';
 import { connectMidi } from './midi.js';
 import { connectSoundPacks } from './sound-packs.js';

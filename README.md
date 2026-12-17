@@ -42,7 +42,13 @@ Open the downloaded **SAJKO-PC.html** file in Chrome. Use **Full screen** or F11
 
 <!-- coderabbit-ai-generated-section:v1:68890d8024078e8a728efe42d6bbfce3ddfb63286bd553c78cbc706c1d2cfec3 -->
 
-On the Projects screen, **Midnight Blocks** is an original 16-bar boom bap demo. Choose **Preview beat** to listen without creating a project, or **Open demo project** to save an editable copy and open its Song arrangement. Its bass, keys and bell are synthesized for this demo; the drums come from the built-in Dust Tape kit.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:83c0894bdd20bd7721960c300507d1981ffcd2c6dffc4564623e62ee13fcf12f -->
+
+On the Projects screen, **Midnight Blocks** is a 16-bar boom bap demo. Choose **Preview beat** to listen without creating a project, or **Open demo project** to save an editable copy and open its Song arrangement. Pads A09–A12 contain four cropped, filtered and faded excerpts from [Nostalgia Lofi Piano 2 [E Minor]](https://freesound.org/people/deadrobotmusic/sounds/572574/) by deadrobotmusic, shared under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The bass is synthesized and drums come from the built-in Dust Tape kit.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 Start with the **Dusty Break** template, then click a pad. Use **Guide** for the first beat tutorial and feature reference. Download a **.spbm** project file from an existing browser session to move the project and its samples between Preview, the portable version, and Android.
 
