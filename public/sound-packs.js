@@ -59,7 +59,7 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
   const status = $('packs-status');
   const viewSwitch = $('pack-view');
   const replaceDialog = $('pack-replace-confirm');
-  let voice, previewController, loadController;
+  let voice, previewController, loadController, activeRow;
   let previewId = 0, loadId = 0;
   let added = [];
   let importing = false;
@@ -101,6 +101,8 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
   }
   function stopPreview() {
     previewId++;
+    activeRow?.classList.remove('is-previewing');
+    activeRow = undefined;
     previewController?.abort();
     previewController = undefined;
     try { voice?.release(); } catch { /* It may have already ended. */ }
@@ -129,9 +131,16 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
       try {
         const sample = await item.getSample(controller.signal);
         if (id !== previewId || !dialog.open) return;
-        const next = await preview(sample);
+        const next = await preview(sample, () => {
+          if (id === previewId) {
+            activeRow?.classList.remove('is-previewing');
+            activeRow = undefined;
+            voice = undefined;
+            status.textContent = 'Preview finished.';
+          }
+        });
         if (id !== previewId || !dialog.open) { try { next?.release(); } catch {} }
-        else { voice = next; status.textContent = 'Previewing ' + item.name + '.'; }
+        else { voice = next; activeRow = row; row.classList.add('is-previewing'); status.textContent = 'Previewing ' + item.name + '.'; }
       } catch (error) { if (id === previewId && error.name !== 'AbortError') status.textContent = error.message || 'Could not preview this sound.'; }
     });
     const target = targetControl(itemLabel);
@@ -298,7 +307,15 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
     }
     list.replaceChildren(...sections);
   }
-  viewSwitch.addEventListener('change', () => { mode = viewSwitch.value; render(); });
+  viewSwitch.addEventListener('change', () => {
+    mode = viewSwitch.value;
+    dialog.querySelectorAll('[data-pack-mode]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.packMode === mode)));
+    render();
+  });
+  dialog.querySelectorAll('[data-pack-mode]').forEach((button) => button.addEventListener('click', () => {
+    viewSwitch.value = button.dataset.packMode;
+    viewSwitch.dispatchEvent(new Event('change'));
+  }));
   $('kit-library').addEventListener('click', async () => {
     if (opening || dialog.open) return;
     opening = true;

@@ -2,7 +2,7 @@ import { curatedFolders, curatedSoundPacks } from './curated-library.js?v=3';
 import { makeDemoProject } from './demo-project.js?v=credits.1';
 import { connectAppearance, padInk, themeColors } from './appearance.js?v=menu.1';
 import { connectMidi } from './midi.js';
-import { connectSoundPacks } from './sound-packs.js?v=browser.3';
+import { connectSoundPacks } from './sound-packs.js?v=display.1';
 import { connectStems } from './stem-ui.js?v=sajko.1';
 import { connectPreferences } from './studio-preferences.js?v=menu.1';
 import { connectGuide } from './guide.js?v=guide.1';
@@ -11,7 +11,7 @@ import {
   PATTERNS, KEYS, DEFAULT_TRACKS, BUILTIN_SOURCE, clamp, duration, emptyPattern,
   defaultSettings, renderPattern, click,
 } from './audio.js?v=credits.1';
-import { icon } from './icons.js?v=sample-transport.1';
+import { icon } from './icons.js?v=display.1';
 import { bindScrub } from './scrub.js';
 import { makeProject, newProjectId, projectAddress, showProjectMenu } from './project-menu.js?v=setup.1';
 import { connectProjectSetup } from './project-setup.js?v=sajko.1';
@@ -1848,7 +1848,7 @@ async function initializeStudio() {
     announce('Loaded ' + sample.name + ' on pad ' + padLabel(pad) + '.');
   }
 
-  async function previewSample(sample) {
+  async function previewSample(sample, onEnded) {
     const context = await transport.ready();
     const buffer = context.createBuffer(sample.channels.length, sample.channels[0].length, sample.rate);
     sample.channels.forEach((channel, index) => buffer.copyToChannel(channel, index));
@@ -1857,7 +1857,7 @@ async function initializeStudio() {
     source.buffer = buffer;
     gain.gain.value = project.master / 160;
     source.connect(gain).connect(context.destination);
-    source.onended = () => { source.disconnect(); gain.disconnect(); };
+    source.onended = () => { source.disconnect(); gain.disconnect(); onEnded?.(); };
     source.start();
     return { release() { source.stop(); } };
   }

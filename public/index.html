@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.23-mixer.1">
-  <script type="module" src="studio.js?v=0.14.23-mixer.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.24-display.1">
+  <script type="module" src="studio.js?v=0.14.24-display.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -606,7 +606,11 @@
   <dialog id="sound-packs-dialog" aria-labelledby="sound-packs-title">
     <div class="dialog-heading"><div><p class="pack-kicker">SAJKO // SAMPLE BROWSER</p><h2 id="sound-packs-title">Sound packs</h2></div><form method="dialog"><button type="submit" class="icon-button" aria-label="Close sound packs" data-icon="close"></button></form></div>
     <p class="pack-hint">Tap a file to preview. Choose pad ▦ and bank ▤, then tap →.</p>
-    <label class="pack-view-label">Browse <select id="pack-view"><option value="packs">Sound packs</option><option value="types">By sound type</option></select></label>
+    <label class="pack-view-label" hidden>Browse <select id="pack-view"><option value="packs">Sound packs</option><option value="types">By sound type</option></select></label>
+    <div class="pack-view-tabs" role="group" aria-label="Browse sounds">
+      <button type="button" data-pack-mode="packs" aria-pressed="true">Packs</button>
+      <button type="button" data-pack-mode="types" aria-pressed="false">By type</button>
+    </div>
     <div class="pack-preview-status"><button id="pack-stop-preview" type="button" class="secondary">■ Stop preview</button><p id="packs-status" role="status"></p></div>
     <details class="pack-import-wrap"><summary>＋ Import your sounds</summary><label class="pack-import">Select audio files <input id="pack-files" type="file" multiple accept="audio/*,.wav,.mp3,.aif,.aiff,.ogg,.flac,.m4a"></label></details>
     <div id="sound-packs-list"></div>
