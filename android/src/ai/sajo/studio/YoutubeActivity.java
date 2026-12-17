@@ -57,7 +57,7 @@ public final class YoutubeActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        setFinishOnTouchOutside(false);
+        setFinishOnTouchOutside(true);
         String id = getIntent().getStringExtra("video");
         String destination = getIntent().getStringExtra("pad");
         pad = "Sample Editor".equals(destination) || (destination != null && destination.matches("[A-D](0[1-9]|1[0-6])"))
@@ -121,7 +121,7 @@ public final class YoutubeActivity extends Activity {
         external.setOnClickListener(view -> openVideo(id));
         actions.addView(external, new LinearLayout.LayoutParams(0, -2, 1));
         Button close = new Button(this);
-        close.setText("Close");
+        close.setText("✕ Close");
         close.setOnClickListener(view -> finish());
         actions.addView(close, new LinearLayout.LayoutParams(0, -2, 1));
         layout.addView(actions);

@@ -24,6 +24,7 @@ import { connectArranger } from './arranger.js?v=sequence.1';
 import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
 import { createKitLibrary, kits, sampleFolders } from './kits.js?v=find.1';
 import { bindDialogScroll } from './dialog-scroll.js';
+import { bindDialogDismiss } from './dialog-dismiss.js';
 import { blankNotes, copyPattern, emptyBar, hasEvents, hasHit, notesAt, patternHasData, patternLength, upgradeProject, writeHit } from './song.js';
 import { MAX_TRIPLET_STEPS, TICKS_PER_QUARTER, rhythmFor } from './rhythm.js';
 import { createWaveView, editWave } from './wave-edit.js';
@@ -39,6 +40,7 @@ import { decodeSample } from './sample-import.js';
 async function initializeStudio() {
   connectRangeReset();
   bindDialogScroll();
+  bindDialogDismiss();
   const $ = (id) => document.getElementById(id);
   for (const item of document.querySelectorAll('[data-icon]')) item.innerHTML = icon(item.dataset.icon);
   connectAppearance();
