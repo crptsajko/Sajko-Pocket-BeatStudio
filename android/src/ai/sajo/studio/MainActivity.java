@@ -108,8 +108,7 @@ public final class MainActivity extends Activity {
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (picker != null) picker.onReceiveValue(null);
                 picker = callback;
-                boolean project = java.util.Arrays.stream(params.getAcceptTypes()).anyMatch(type ->
-                        "application/octet-stream".equals(type) || ".sajo".equalsIgnoreCase(type));
+                boolean project = ProjectFileSupport.isPickerType(params.getAcceptTypes());
                 Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType(project ? "*/*" : "audio/*")
                         .addCategory(Intent.CATEGORY_OPENABLE);
                 if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
@@ -277,7 +276,7 @@ public final class MainActivity extends Activity {
             else if ("aiff".equals(kind) && filename.endsWith(".aiff")) type = "audio/aiff";
             else if ("midi".equals(kind) && filename.endsWith(".mid")) type = "audio/midi";
             else if ("zip".equals(kind) && filename.endsWith(".zip")) type = "application/zip";
-            else if ("project".equals(kind) && filename.endsWith(".sajo")) type = "application/octet-stream";
+            else if ("project".equals(kind) && ProjectFileSupport.isFilename(filename)) type = "application/octet-stream";
             else return false;
             final byte[] bytes;
             try { bytes = Base64.decode(encoded, Base64.DEFAULT); }
@@ -312,8 +311,7 @@ public final class MainActivity extends Activity {
                 new String(bytes, 8, 4, StandardCharsets.US_ASCII).equals("AIFF");
         if ("midi".equals(kind)) return bytes.length >= 14 && new String(bytes, 0, 4, StandardCharsets.US_ASCII).equals("MThd");
         if ("zip".equals(kind)) return bytes.length >= 30 && bytes[0] == 'P' && bytes[1] == 'K' && bytes[2] == 3 && bytes[3] == 4;
-        return bytes.length >= 12 && bytes[0] == 'S' && bytes[1] == 'A' && bytes[2] == 'J' &&
-                bytes[3] == 'O' && (bytes[4] == 1 || bytes[4] == 2);
+        return "project".equals(kind) && ProjectFileSupport.matches(bytes);
     }
 
     private synchronized byte[] clearPendingSave() {

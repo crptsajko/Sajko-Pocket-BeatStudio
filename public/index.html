@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.5-pad-touch.1">
-  <script type="module" src="studio.js?v=0.14.5-pad-touch.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.6-spbm.1">
+  <script type="module" src="studio.js?v=0.14.6-spbm.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -50,7 +50,7 @@
   <main class="workspace project-menu" id="project-menu" hidden>
     <section class="menu-hero panel">
       <div><span class="menu-kicker">SAJKO Pocket BeatStudio</span><h1>Projects</h1><p>Start fresh, pick a groove, or pick up where you left off.</p></div>
-      <div class="file-button-row"><button type="button" class="secondary" id="menu-open-file">Open .sajo file</button><button type="button" class="export" id="new-project">+ New project</button></div>
+      <div class="file-button-row"><button type="button" class="secondary" id="menu-open-file">Open .spbm or .sajo file</button><button type="button" class="export" id="new-project">+ New project</button></div>
     </section>
     <p id="menu-status" role="status"></p>
     <div class="menu-columns">
@@ -396,7 +396,7 @@
     <footer><span><strong>SAJKO</strong> Pocket BeatStudio</span><span id="save-status">Saved on this device</span></footer>
   </main>
   <div id="notice" class="notice" role="status"></div>
-  <input type="file" id="project-file-input" accept=".sajo,application/octet-stream" hidden>
+  <input type="file" id="project-file-input" accept=".spbm,.sajo,application/octet-stream" hidden>
   <dialog id="project-read" aria-labelledby="project-read-title">
     <div class="dialog-heading"><h2 id="project-read-title">Open project</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close open project" data-icon="close"></button></form></div>
     <p id="project-read-message" role="status"></p>
@@ -647,9 +647,9 @@
           <p>Double-click or double-tap a slider to restore its initial value. <strong>Resample to pad</strong> renders a pattern or Song onto a pad; the pre-Master option bypasses Master effects and level.</p>
         </details>
         <details><summary>09 · Projects, files and export</summary>
-          <p><strong>File → New project</strong> opens project setup; <strong>Settings → Project setup</strong> edits the same options later. <strong>Undo / Redo</strong> covers project edits and Chop markers in the current session. History keeps up to 30 edits, is limited by retained audio memory, and resets when the project closes. Chop markers are session-only. The project saves locally on the device. <strong>File → Save on this device</strong> saves pending changes; <strong>Save project file</strong> prepares a portable .sajo file. <strong>Open project file</strong> opens a copy on this device; Projects returns to the project list.</p>
+          <p><strong>File → New project</strong> opens project setup; <strong>Settings → Project setup</strong> edits the same options later. <strong>Undo / Redo</strong> covers project edits and Chop markers in the current session. History keeps up to 30 edits, is limited by retained audio memory, and resets when the project closes. Chop markers are session-only. The project saves locally on the device. <strong>File → Save on this device</strong> saves pending changes; <strong>Save project file</strong> prepares a portable .spbm file. <strong>Open project file</strong> opens a copy on this device, including older .sajo files; Projects returns to the project list.</p>
           <p><strong>File → Project settings</strong> sets export defaults. In Project setup you can also change the name, BPM, swing, meter, grid, count-in and click volume. Export audio supports WAV, AIFF, MP3 and MIDI; a ZIP of aligned pad tracks before Master is also available. MIDI contains note and tempo data, not recorded audio.</p>
-          <p>A .sajo file contains the project and its used samples, but not the whole local Sound packs library. Back it up before deleting the app or browser data.</p>
+          <p>An .spbm file contains the project and its used samples, but not the whole local Sound packs library. Back it up before deleting the app or browser data.</p>
         </details>
         <details><summary>10 · MIDI, settings and keyboard shortcuts</summary>
           <p><strong>Settings → Studio settings</strong> includes appearance, step audition, count-in, pad response, keyboard pads, stop when hidden and meters. Pad response changes apply after reopening the studio. Themes and custom colors are under <strong>Settings → Theme &amp; colors</strong>.</p>
@@ -730,9 +730,9 @@
         <p>Dwuklik albo podwójne stuknięcie suwaka przywraca jego wartość początkową. <strong>Resample to pad</strong> renderuje pattern lub Song na pad; opcja pre-Master pomija efekty i poziom Mastera.</p>
       </details>
       <details><summary>09 · Projekty, pliki i eksport</summary>
-        <p><strong>File → New project</strong> otwiera ustawienia projektu; te same opcje można zmienić w <strong>Settings → Project setup</strong>. <strong>Undo / Redo</strong> obejmuje zmiany projektu i markery Chop w bieżącej sesji. Historia obejmuje do 30 zmian, jest ograniczona ilością przechowywanego audio i znika po zamknięciu projektu. Markery Chop istnieją tylko w bieżącej sesji. Projekt zapisuje się lokalnie na urządzeniu. <strong>File → Save on this device</strong> zapisuje oczekujące zmiany, a <strong>Save project file</strong> przygotowuje przenośny plik .sajo. <strong>Open project file</strong> otwiera kopię na tym urządzeniu; Projects wraca do listy projektów.</p>
+        <p><strong>File → New project</strong> otwiera ustawienia projektu; te same opcje można zmienić w <strong>Settings → Project setup</strong>. <strong>Undo / Redo</strong> obejmuje zmiany projektu i markery Chop w bieżącej sesji. Historia obejmuje do 30 zmian, jest ograniczona ilością przechowywanego audio i znika po zamknięciu projektu. Markery Chop istnieją tylko w bieżącej sesji. Projekt zapisuje się lokalnie na urządzeniu. <strong>File → Save on this device</strong> zapisuje oczekujące zmiany, a <strong>Save project file</strong> przygotowuje przenośny plik .spbm. <strong>Open project file</strong> otwiera kopię na tym urządzeniu, również starszych plików .sajo; Projects wraca do listy projektów.</p>
         <p><strong>File → Project settings</strong> ustawia domyślne parametry eksportu. W Project setup zmienisz także nazwę, BPM, swing, metrum, siatkę, count-in i głośność kliku. Export audio obsługuje WAV, AIFF, MP3 i MIDI; dostępny jest również ZIP z wyrównanymi ścieżkami padów przed Masterem. MIDI zawiera dane nut i tempa, nie nagranie audio.</p>
-        <p>Plik .sajo zawiera projekt i użyte sample, lecz nie całą lokalną bibliotekę Sound packs. Zrób jego kopię przed usunięciem aplikacji lub danych przeglądarki.</p>
+        <p>Plik .spbm zawiera projekt i użyte sample, lecz nie całą lokalną bibliotekę Sound packs. Zrób jego kopię przed usunięciem aplikacji lub danych przeglądarki.</p>
       </details>
       <details><summary>10 · MIDI, ustawienia i skróty klawiatury</summary>
         <p><strong>Settings → Studio settings</strong> zawiera wygląd, odsłuch nowych kroków, count-in, reakcję padów, klawisze padów, zatrzymanie po ukryciu i mierniki. Zmiana Pad response działa po ponownym otwarciu studia. Motywy i własne kolory są w <strong>Settings → Theme &amp; colors</strong>.</p>

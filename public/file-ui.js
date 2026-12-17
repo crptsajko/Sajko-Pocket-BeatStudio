@@ -279,7 +279,7 @@ export function connectProjectFiles({ project, getSample, getName, isSong, mixHa
     const message = $('project-write-message');
     try {
       const blob = writeProjectFile(project);
-      saveTarget.set(blob, baseName(project.name) + '.sajo', 'project');
+      saveTarget.set(blob, baseName(project.name) + '.spbm', 'project');
       message.textContent = 'Includes the beat, settings and imported samples. Saved files require this version of SAJKO Pocket BeatStudio or newer.';
     } catch (error) {
       message.textContent = error.message || 'Could not prepare the project file.';

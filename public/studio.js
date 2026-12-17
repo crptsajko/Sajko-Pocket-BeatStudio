@@ -32,7 +32,7 @@ import { REPEAT_RATES } from './note-repeat.js';
 import { connectPadKnobs } from './pad-knobs.js?v=fx.1';
 import { connectMixer } from './mixer-ui.js?v=fx.1';
 import { connectRangeReset } from './range-reset.js?v=mixer.2';
-import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=sample-workflow.1';
+import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=spbm.1';
 import { decodeSample } from './sample-import.js';
 
 async function initializeStudio() {

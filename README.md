@@ -34,7 +34,13 @@ Open the downloaded **SAJKO-PC.html** file in Chrome. Use **Full screen** or F11
 
 <!-- coderabbit-ai-generated-section:v1:1b446510e0001599a372cb5cbe2e454af912219aeb3c01306b02d922c85c8ac3 -->
 
-Start with the **Dusty Break** template, then click a pad. Use **Guide** for the first beat tutorial and feature reference. Download a **.sajo** project file from an existing browser session to move the project and its samples between Preview, the portable version, and Android.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:e47b1bb8f1e97e001235c34807184f935c13096b5366c0fd71640fa97a03c2fb -->
+
+Start with the **Dusty Break** template, then click a pad. Use **Guide** for the first beat tutorial and feature reference. Download a **.spbm** project file from an existing browser session to move the project and its samples between Preview, the portable version, and Android.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 
@@ -52,7 +58,13 @@ For the web development server, run `npm start` and open [http://localhost:3000]
 
 ## Project files and audio export
 
-- **File → Save project file** downloads a **.sajo** file containing patterns, clips, mixer settings, effects and loaded samples, up to 64 MB. **Open project file** creates a local copy. Regular editing still autosaves to the current browser or Android app storage.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:0b48346305f9382128a708eae0b77218df94dc3a0e992ea86f6b67fd4955e1fa -->
+
+- **File → Save project file** downloads a **.spbm** file containing patterns, clips, mixer settings, effects and loaded samples, up to 64 MB. **Open project file** creates a local copy and also accepts older **.sajo** files. Regular editing still autosaves to the current browser or Android app storage.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - **File → Project settings** saves defaults for output format, sample rate and WAV bit depth or MP3 bitrate.
 - **Export audio** renders the current pattern or the Song arrangement. Click **Render audio**, then use the generated **Download** link or Android **Save** button. WAV supports 44.1, 48, and 96 kHz at 16 or 24 bit; MP3 supports 44.1 and 48 kHz at 128–320 kbps. Export is stereo and uses the project mix.
 - MP3 encoding uses the unmodified LAME JavaScript module from [@breezystack/lamejs 1.2.7](https://github.com/shijinyu/lamejs/tree/1fb0ef5fa177413107e2e107d054a9b994e3f79c); notices and license texts are in `public/licenses/`.
@@ -115,7 +127,13 @@ For the web development server, run `npm start` and open [http://localhost:3000]
 
 <!-- coderabbit-ai-generated-section:v1:7f389ba0f3bc3ac7439404f0462996f297f496af01effd9ae13091093b4a91da -->
 
-- In **Pads**, **Import to pad** loads a sound directly on the selected pad. In **Sample Editor**, Import, Mic and Find Sample open a working sample without taking a pad. Preview it with Play, then use **Assign to pad** for the current trim (Gate), or use **Chop options** to slice it. Each project keeps one working sample and its edit settings, including in a portable `.sajo` file. Loading a new working sample replaces the previous one; Undo restores it. New files with a working sample need a build that supports project format 5.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:3397a0d5b60edfb4ed2cd9f4b4d1ab11bae0ea4e1ee4520bfda45bd94a97a61b -->
+
+- In **Pads**, **Import to pad** loads a sound directly on the selected pad. In **Sample Editor**, Import, Mic and Find Sample open a working sample without taking a pad. Preview it with Play, then use **Assign to pad** for the current trim (Gate), or use **Chop options** to slice it. Each project keeps one working sample and its edit settings, including in a portable `.spbm` file. Loading a new working sample replaces the previous one; Undo restores it. New files with a working sample need a build that supports project format 5.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 <!-- coderabbit-ai-generated:v1 -->
@@ -259,7 +277,13 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 ### Arrangement and library
 
-- For sharper harmonics, open **Effects → Saturation**, select **Wavefold**, and raise the amount. Use Mix to blend it with the original sound. Wavefold works on a pad or Master and is included in audio export. Opening a `.sajo` project that uses Wavefold requires a build with this shape.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:1f1333a27346bedc4044a77e626efa8daff85610500f6fa50d60122290100d17 -->
+
+- For sharper harmonics, open **Effects → Saturation**, select **Wavefold**, and raise the amount. Use Mix to blend it with the original sound. Wavefold works on a pad or Master and is included in audio export. Opening a `.spbm` or `.sajo` project that uses Wavefold requires a build with this shape.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 
@@ -308,7 +332,13 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:5a2477809ce8cca25d9882ba7e9d89e0a2fa71e1ecbfb291e2b9751da535c31b -->
 
-- Projects saved by this version use the newer .sajo format. SAJKO Pocket BeatStudio opens older projects; earlier releases cannot open the new format.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:b1bf491721bcda6e9e9cb20453c5f435cb71e6339db933e2e2390be40d727611 -->
+
+- Projects save as **.spbm** files. Older **.sajo** files are still accepted. The binary format is unchanged, and older app versions can only open project content they support.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 
