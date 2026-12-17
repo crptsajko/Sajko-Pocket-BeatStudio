@@ -1411,3 +1411,8 @@ dialog:has(.dialog-scroll-anchor)::-webkit-scrollbar { display: none; }
 #sound-packs-dialog .pack-folder-tools { grid-template-columns: minmax(0, 1fr); }
 #sound-packs-dialog .pack-sample-name { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.2; }
 #sound-packs-dialog .pack-sample-name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #a8bd9f; font-size: .63rem; }
+
+/* Keep mixer tools reachable on narrow screens. */
+.mixer-page > .panel-heading { flex-wrap: wrap; }
+.mixer-heading-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mixer-heading-actions button { min-height: 40px; }

@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.22-browser.1">
-  <script type="module" src="studio.js?v=0.14.22-browser.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.23-mixer.1">
+  <script type="module" src="studio.js?v=0.14.23-mixer.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -81,8 +81,7 @@
         <button type="button" data-page="pads" aria-pressed="true" aria-controls="pads-page"><span data-icon="grid"></span> Pads</button>
         <button type="button" data-page="sample" aria-label="Sample Editor" aria-pressed="false" aria-controls="sample-editor-page"><span data-icon="chop"></span> Sample</button>
         <button type="button" data-page="sequence" aria-pressed="false" aria-controls="sequence-page"><span data-icon="steps"></span> Sequence</button>
-        <button type="button" data-page="mixer" aria-pressed="false" aria-controls="faders-page"><span data-icon="volume"></span> Mixer</button>
-        <button type="button" data-page="effects" aria-pressed="false" aria-controls="effects-page"><span data-icon="wave"></span> Effects</button>
+        <button type="button" data-page="mixer" aria-pressed="false" aria-controls="faders-page effects-page"><span data-icon="volume"></span> Mixer</button>
       </nav>
       <div class="project">
         <span data-icon="folder"></span>
@@ -365,7 +364,7 @@
       </div>
     </section>
     <section class="panel mixer-page" id="faders-page" aria-labelledby="faders-title" hidden>
-      <header class="panel-heading"><div class="panel-title"><span class="section-icon" data-icon="volume"></span><div><h2 id="faders-title">Mixer</h2><p id="fader-bank"></p></div></div><button class="secondary" id="fader-master-effects" type="button">Master FX</button></header>
+      <header class="panel-heading"><div class="panel-title"><span class="section-icon" data-icon="volume"></span><div><h2 id="faders-title">Mixer</h2><p id="fader-bank"></p></div></div><div class="mixer-heading-actions"><button class="secondary" id="fader-master-effects" type="button">Master FX</button><button class="secondary" id="fader-resample" type="button">Resample to pad</button></div></header>
       <p class="panel-foot">Double-click or double-tap a slider to reset it.</p>
       <div class="fader-navigation">
         <button type="button" class="secondary" id="fader-left" aria-label="Scroll channels left">←</button>
@@ -379,7 +378,7 @@
       </div>
     </section>
     <section class="panel mixer-page" id="effects-page" aria-labelledby="effects-title" hidden>
-      <header class="panel-heading"><div class="panel-title"><span class="section-icon" data-icon="wave"></span><div><h2 id="effects-title">Effects</h2><p>Per pad or on the whole mix</p></div></div><button class="secondary" id="resample" type="button">Resample to pad</button></header>
+      <header class="panel-heading"><div class="panel-title"><span class="section-icon" data-icon="wave"></span><div><h2 id="effects-title" tabindex="-1">Effects</h2><p>Per pad or on the whole mix</p></div></div><div class="mixer-heading-actions"><button class="secondary" id="effects-back" type="button">← Mixer</button><button class="secondary" id="resample" type="button">Resample to pad</button></div></header>
       <div class="fx-target"><button type="button" id="fx-pad" class="secondary" aria-pressed="true">Selected pad</button><button type="button" class="secondary" id="fx-master" aria-pressed="false">Master</button><output id="fx-target-name"></output></div>
       <div class="fx-grid">
         <ol class="fx-list" aria-label="Effect chain">
@@ -703,7 +702,7 @@
         </details>
         <details><summary>08 · Mixer and Effects</summary>
           <p>Mixer shows the current bank's channels and a fixed Master. Use the arrows and slider above the channels to scroll. Each channel has level, pan, Pitch, Mute, Solo and FX. L/R meters show the signal while playing; you can turn them off in Settings.</p>
-          <p>Select a channel or Master and choose an insert on the right, or use its FX button. The <strong>Effects</strong> tab offers EQ, Filter, Bitcrusher, Compressor, Saturation/Wavefold, Chorus, Phaser, Tremolo, Delay, Reverb and Limiter. Open an effect, choose a preset, and use Bypass or A/B to compare. The eight-band Parametric EQ shows the filter response and input spectrum. Limiter offers peak compression and optional sample clipping; it does not measure true peak.</p>
+          <p>Select a channel or Master and choose an insert on the right, or use its FX button to open the <strong>Effects</strong> editor. Use ← Mixer to return. It offers EQ, Filter, Bitcrusher, Compressor, Saturation/Wavefold, Chorus, Phaser, Tremolo, Delay, Reverb and Limiter. Open an effect, choose a preset, and use Bypass or A/B to compare. The eight-band Parametric EQ shows the filter response and input spectrum. Limiter offers peak compression and optional sample clipping; it does not measure true peak.</p>
           <p>Double-click or double-tap a slider to restore its initial value. <strong>Resample to pad</strong> renders a pattern or Song onto a pad; the pre-Master option bypasses Master effects and level.</p>
         </details>
         <details><summary>09 · Projects, files and export</summary>
@@ -786,7 +785,7 @@
       </details>
       <details><summary>08 · Mixer i Effects</summary>
         <p>Mixer pokazuje kanały bieżącego banku oraz stały Master. Strzałki i suwak nad kanałami przewijają konsoletę. Kanał ma poziom, panoramę, Pitch, Mute, Solo i FX. Mierniki L/R pokazują sygnał podczas grania; w Settings można je wyłączyć.</p>
-        <p>Zaznacz kanał lub Master i wybierz insert po prawej albo użyj przycisku FX. Zakładka <strong>Effects</strong> zawiera EQ, Filter, Bitcrusher, Compressor, Saturation/Wavefold, Chorus, Phaser, Tremolo, Delay, Reverb i Limiter. Otwórz efekt, wybierz preset i porównaj brzmienie przez Bypass lub A/B. Ośmiopasmowy Parametric EQ pokazuje charakterystykę filtrów i widmo wejścia. Limiter oferuje kompresję szczytów i opcjonalne obcinanie próbek; nie mierzy true peak.</p>
+        <p>Zaznacz kanał lub Master i wybierz insert po prawej albo użyj przycisku FX, aby otworzyć edytor <strong>Effects</strong>. Do kanałów wrócisz przez ← Mixer. Edytor zawiera EQ, Filter, Bitcrusher, Compressor, Saturation/Wavefold, Chorus, Phaser, Tremolo, Delay, Reverb i Limiter. Otwórz efekt, wybierz preset i porównaj brzmienie przez Bypass lub A/B. Ośmiopasmowy Parametric EQ pokazuje charakterystykę filtrów i widmo wejścia. Limiter oferuje kompresję szczytów i opcjonalne obcinanie próbek; nie mierzy true peak.</p>
         <p>Dwuklik albo podwójne stuknięcie suwaka przywraca jego wartość początkową. <strong>Resample to pad</strong> renderuje pattern lub Song na pad; opcja pre-Master pomija efekty i poziom Mastera.</p>
       </details>
       <details><summary>09 · Projekty, pliki i eksport</summary>

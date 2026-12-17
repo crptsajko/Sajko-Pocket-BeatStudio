@@ -354,7 +354,13 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:1f1333a27346bedc4044a77e626efa8daff85610500f6fa50d60122290100d17 -->
 
-- For sharper harmonics, open **Effects → Saturation**, select **Wavefold**, and raise the amount. Use Mix to blend it with the original sound. Wavefold works on a pad or Master and is included in audio export. Opening a `.spbm` or `.sajo` project that uses Wavefold requires a build with this shape.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:e4f01cc72b6c22852265ffd28ef1e5dc4b9de97fe96b371e0399e248eab4685f -->
+
+- For sharper harmonics, open **Mixer → Saturation**, select **Wavefold**, and raise the amount. Use Mix to blend it with the original sound. Wavefold works on a pad or Master and is included in audio export. Opening a `.spbm` or `.sajo` project that uses Wavefold requires a build with this shape.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 
@@ -372,7 +378,13 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:9f1d9dad7d54ae305e7ff8c028054196c6fe81e9cea61b9efccb1336e09906b7 -->
 
-- The top tabs switch among **Pads**, **Sample**, **Sequence**, **Mixer**, and **Effects**. Sample editing and Chop are in the **Sample** workspace. The selected pad, transport and bank controls stay available.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:878f2cac92acb58a99cd42f553a1b919cbd57dc05f7c24202f581ecb202aa392 -->
+
+- The top tabs switch among **Pads**, **Sample**, **Sequence** and **Mixer**. Open the effects editor from a mixer channel’s FX button, an insert, or **Master FX**. Use **← Mixer** to return. Sample editing and Chop are in the **Sample** workspace. The selected pad, transport and bank controls stay available.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 

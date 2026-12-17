@@ -308,7 +308,7 @@ async function initializeStudio() {
     $('sequence-page').hidden = page !== 'sequence';
     $('faders-page').hidden = page !== 'mixer';
     $('effects-page').hidden = page !== 'effects';
-    pageButtons.forEach((node) => node.setAttribute('aria-pressed', node.dataset.page === page));
+    pageButtons.forEach((node) => node.setAttribute('aria-pressed', node.dataset.page === page || (page === 'effects' && node.dataset.page === 'mixer')));
     $('sample-edit').hidden = $('wave-modes').hidden = $('sample-source-pad').hidden = page !== 'sample';
     $('sample-pad').hidden = page === 'sample';
     $('sample-transport-tools').hidden = $('sample-record').hidden = page !== 'sample';
@@ -329,6 +329,10 @@ async function initializeStudio() {
     mixer.show(page);
   }
   pageButtons.forEach((node) => node.addEventListener('click', () => showPage(node.dataset.page)));
+  $('effects-back').addEventListener('click', () => {
+    showPage('mixer');
+    document.querySelector('[data-page="mixer"]').focus({ preventScroll: true });
+  });
   $('edit-pad').addEventListener('click', () => {
     showPage('sample');
     document.querySelector('[data-page="sample"]').focus({ preventScroll: true });
@@ -448,7 +452,7 @@ async function initializeStudio() {
     selectPad(pad);
     if (destination === 'sample') editingDraft = false;
     showPage(destination);
-    document.querySelector('[data-page="' + destination + '"]').focus({ preventScroll: true });
+    (destination === 'effects' ? $('effects-title') : document.querySelector('[data-page="' + destination + '"]')).focus({ preventScroll: true });
   };
   $('pad-tool-sample').addEventListener('click', () => goPad(selected, 'sample'));
   $('pad-tool-mixer').addEventListener('click', () => goPad(selected, 'mixer'));
@@ -1740,6 +1744,7 @@ async function initializeStudio() {
       if (target !== 'master') selectPad(target);
       mixer.setScope(target === 'master' ? 'master' : 'pad');
       showPage('effects');
+      $('effects-title').focus({ preventScroll: true });
       if (effect) mixer.openEffect(effect);
     },
     onchange: (scope) => {
@@ -1959,14 +1964,15 @@ async function initializeStudio() {
   }
 
   let resamplePad;
-  $('resample').addEventListener('click', () => {
+  function openResample() {
     resamplePad = selected;
     $('resample-target').textContent = 'This replaces the sound on ' + padLabel(resamplePad) + ' · ' + getName(resamplePad) + '.';
     $('resample-source').value = arranger.isSong() ? 'song' : 'pattern';
     $('resample-pre-master').checked = true;
     $('resample-dialog').returnValue = '';
     $('resample-dialog').showModal();
-  });
+  }
+  for (const id of ['resample', 'fader-resample']) $(id).addEventListener('click', openResample);
   $('resample-dialog').addEventListener('close', async () => {
     if ($('resample-dialog').returnValue !== 'render') return;
     const song = $('resample-source').value === 'song';
@@ -1974,7 +1980,7 @@ async function initializeStudio() {
     const pad = resamplePad;
     const preMaster = $('resample-pre-master').checked;
     const bpm = project.bpm;
-    $('resample').disabled = true;
+    $('resample').disabled = $('fader-resample').disabled = true;
     try {
       const wav = await renderPattern(project, getSample, song, preMaster);
       const sample = await decodeSample(await wav.arrayBuffer(), song ? 'Resampled song' : 'Resampled pattern ' + PATTERNS[project.active]);
@@ -1983,7 +1989,7 @@ async function initializeStudio() {
     } catch {
       announce('Resampling failed. Try again.');
     } finally {
-      $('resample').disabled = false;
+      $('resample').disabled = $('fader-resample').disabled = false;
     }
   });
 
