@@ -7,19 +7,19 @@ import { connectGuide } from './guide.js?v=guide.1';
 import { BANKS, BANK_SIZE, bankOf, padSlots, padLabel } from './banks.js';
 import {
   PATTERNS, KEYS, DEFAULT_TRACKS, clamp, duration, emptyPattern,
-  defaultSettings, renderPattern,
+  defaultSettings, renderPattern, click,
 } from './audio.js?v=sample-workflow.1';
-import { icon } from './icons.js?v=microphone.1';
+import { icon } from './icons.js?v=sample-transport.1';
 import { bindScrub } from './scrub.js';
 import { makeProject, newProjectId, projectAddress, showProjectMenu } from './project-menu.js?v=setup.1';
 import { connectProjectSetup } from './project-setup.js?v=sajko.1';
 import { createProjectHistory } from './project-history.js?v=pad-tools.1';
 import { serializeSaves } from './save-queue.js';
 import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=sample-workflow.1';
-import { createTransport } from './transport.js?v=sample-workflow.1';
+import { createTransport } from './transport.js?v=sample-transport.1';
 import { createTapTempo } from './tap-tempo.js';
-import { connectImporter } from './import-dialog.js?v=find.4';
-import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=sample-workflow.1';
+import { connectImporter } from './import-dialog.js?v=sample-transport.1';
+import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=sample-transport.1';
 import { connectArranger } from './arranger.js?v=sequence.1';
 import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
 import { createKitLibrary, kits, sampleFolders } from './kits.js?v=find.1';
@@ -139,10 +139,10 @@ async function initializeStudio() {
   const editorSample = () => showingDraft() ? project.draft.sample : getSample(selected);
   const editorSettings = () => showingDraft() ? project.draft.settings : settings();
   const editorSource = () => showingDraft() ? null : selected;
-  function auditionEditor(options, loop = false) {
+  function auditionEditor(options, loop = false, bpm) {
     return showingDraft()
-      ? transport.auditionDraft(project.draft.sample, options, loop)
-      : transport.audition(selected, options, null, selected, loop);
+      ? transport.auditionDraft(project.draft.sample, options, loop, bpm)
+      : transport.audition(selected, options, null, selected, loop, bpm);
   }
   const transport = createTransport(project, getSample, (step, bar, count, patternBar = 0) => {
     playhead = step;
@@ -254,6 +254,8 @@ async function initializeStudio() {
     pageButtons.forEach((node) => node.setAttribute('aria-pressed', node.dataset.page === page));
     $('sample-edit').hidden = $('wave-modes').hidden = $('sample-source-pad').hidden = page !== 'sample';
     $('sample-pad').hidden = page === 'sample';
+    $('sample-transport-tools').hidden = $('sample-record').hidden = page !== 'sample';
+    if (page === 'sample') $('sample-preview-bpm').value = samplePreviewBpm ?? project.bpm;
     $('import-label').textContent = page === 'sample' ? 'Import' : 'Import to pad';
     (page === 'sample' ? $('sample-project-controls') : $('studio-controls-home')).append($('studio-controls'));
     (page === 'sample' ? $('editor-timeline-slot') : $('sample-panel').querySelector('.sample-panel-body')).append($('sample-timeline'));
@@ -1386,12 +1388,87 @@ async function initializeStudio() {
   let samplePreviewPosition;
   let samplePreviewRequest = 0;
   let samplePreviewPlaying = false;
+  let samplePreviewBpm;
+  let samplePreviewSwing = 0;
+  let samplePreviewContext;
+  let sampleClockTimer;
+  const sampleClicks = new Set();
+  const sampleTap = createTapTempo(40, 240);
+  const sampleBpmInput = $('sample-preview-bpm');
+  const metronomeButton = $('sample-metronome');
+  function stopSampleClock() {
+    clearInterval(sampleClockTimer);
+    for (const source of sampleClicks) source.stop();
+    sampleClicks.clear();
+  }
+  function syncSampleClock() {
+    stopSampleClock();
+    const context = samplePreviewContext;
+    if (page !== 'sample' || !context || !samplePreviewVoice || metronomeButton.getAttribute('aria-pressed') !== 'true') return;
+    const beat = 60 / (samplePreviewBpm ?? project.bpm);
+    const swing = .5 + samplePreviewSwing / 400;
+    let beatAt = context.currentTime + .015;
+    let offbeat = false;
+    function schedule() {
+      if (beatAt < context.currentTime - beat) {
+        beatAt = context.currentTime + .015;
+        offbeat = false;
+      }
+      while (beatAt + (offbeat ? swing * beat : 0) < context.currentTime + .085) {
+        const at = beatAt + (offbeat ? swing * beat : 0);
+        if (at >= context.currentTime) {
+          const source = click(context, context.destination, at, !offbeat, offbeat ? 18 : 36);
+          sampleClicks.add(source);
+          source.addEventListener('ended', () => sampleClicks.delete(source));
+        }
+        if (offbeat) beatAt += beat;
+        offbeat = !offbeat;
+      }
+    }
+    schedule();
+    sampleClockTimer = setInterval(schedule, 25);
+  }
+  function setSampleBpm(bpm) {
+    samplePreviewBpm = bpm;
+    sampleBpmInput.value = bpm;
+    syncSampleClock();
+  }
+  sampleBpmInput.addEventListener('change', () => {
+    sampleTap.reset();
+    setSampleBpm(clamp(Math.round(sampleBpmInput.valueAsNumber || samplePreviewBpm || project.bpm), 40, 240));
+  });
+  $('sample-preview-swing').addEventListener('change', ({ target }) => {
+    samplePreviewSwing = clamp(Math.round(target.valueAsNumber || 0), 0, 75);
+    target.value = samplePreviewSwing;
+    syncSampleClock();
+  });
+  $('sample-tap-tempo').addEventListener('click', () => {
+    const { bpm, ignored } = sampleTap.tap(performance.now());
+    if (ignored) return;
+    if (bpm === null) announce('Tap in time at least three times to estimate sample BPM.');
+    else {
+      setSampleBpm(bpm);
+      announce('Sample preview set to ' + bpm + ' BPM.');
+    }
+  });
+  $('sample-apply-tempo').addEventListener('click', () => applyProjectTempo(samplePreviewBpm ?? project.bpm));
+  metronomeButton.addEventListener('click', () => {
+    metronomeButton.setAttribute('aria-pressed', metronomeButton.getAttribute('aria-pressed') !== 'true');
+    syncSampleClock();
+  });
+  $('sample-record').addEventListener('click', () => {
+    stopSamplePreview();
+    chopper.stopPlayback();
+    $('record-pad').click();
+  });
   function updateSamplePreview() {
     $('audition-pause').disabled = !samplePreviewPlaying;
     $('audition-stop').disabled = !samplePreviewPlaying && samplePreviewPosition == null;
   }
   function stopSamplePreview() {
     samplePreviewRequest++;
+    stopSampleClock();
+    samplePreviewContext = undefined;
     samplePreviewVoice?.release();
     samplePreviewVoice = undefined;
     samplePreviewPlaying = false;
@@ -1406,10 +1483,15 @@ async function initializeStudio() {
     updateSamplePreview();
     try {
       const previewSettings = { ...editorSettings(), previewStart: samplePreviewPosition };
-      const voice = await auditionEditor(previewSettings, $('audition-loop').getAttribute('aria-pressed') === 'true');
+      const context = await transport.ready();
+      if (request !== samplePreviewRequest) return;
+      const voice = await auditionEditor(previewSettings, $('audition-loop').getAttribute('aria-pressed') === 'true',
+        page === 'sample' ? samplePreviewBpm : undefined);
       if (request !== samplePreviewRequest) { voice?.release(); return; }
       if (!voice) { stopSamplePreview(); announce('No sound from this pad. Check its level, mute and solo.'); return; }
       samplePreviewVoice = voice;
+      samplePreviewContext = context;
+      syncSampleClock();
       voice.onEnd(() => { if (request === samplePreviewRequest) stopSamplePreview(); });
     } catch (error) { if (request === samplePreviewRequest) { stopSamplePreview(); audioError(error); } }
   }
@@ -1418,6 +1500,8 @@ async function initializeStudio() {
     if (!samplePreviewPlaying) return;
     samplePreviewPosition = samplePreviewVoice?.progress() ?? samplePreviewPosition ?? (editorSettings().reverse ? editorSettings().end : editorSettings().start);
     samplePreviewRequest++;
+    stopSampleClock();
+    samplePreviewContext = undefined;
     samplePreviewVoice?.release();
     samplePreviewVoice = undefined;
     samplePreviewPlaying = false;
@@ -1551,7 +1635,10 @@ async function initializeStudio() {
     if (event.code === 'Space') {
       if (event.target.closest?.('button, summary')) return;
       event.preventDefault();
-      togglePlay();
+      if (page === 'sample' && !event.target.closest?.('#sample-project-controls')) {
+        if (samplePreviewPlaying) $('audition-pause').click();
+        else void playSamplePreview();
+      } else togglePlay();
     } else if (!event.shiftKey && preferences.keyboardPads) {
       const key = event.key.toLowerCase();
       const pad = key.length === 1 ? KEYS.indexOf(key) : -1;
@@ -1566,6 +1653,7 @@ async function initializeStudio() {
   window.addEventListener('blur', () => transport.releaseHeld());
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+      stopSamplePreview();
       transport.releaseHeld();
       if (preferences.stopOnHide) halt(true);
     }

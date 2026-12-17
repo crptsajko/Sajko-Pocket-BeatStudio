@@ -1,3 +1,4 @@
+import { icon } from './icons.js?v=sample-transport.1';
 import { BANKS, BANK_SIZE, bankOf, padLabel, padSlots } from './banks.js';
 import { duration } from './audio.js?v=0.11.0';
 import { analyzeSample, automaticCuts, barCuts, equalCuts, extractSlice, gridCuts, MAX_GRID_CUTS, MIN_SLICE_SECONDS, sliceRegions } from './sample-analysis.js';
@@ -51,13 +52,19 @@ export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceG
   const style = $('chop-style');
   const tapPlay = $('chop-tap-play');
   const tapMark = $('chop-tap-mark');
+  function setTapPlay(playing) {
+    const label = playing ? 'Stop preview' : 'Play trim';
+    tapPlay.title = label;
+    tapPlay.setAttribute('aria-label', label);
+    tapPlay.innerHTML = icon(playing ? 'stop' : 'play');
+  }
   let tapVoice;
   let tapRequest = 0;
   function stopTap() {
     tapRequest++;
     tapVoice?.release();
     tapVoice = undefined;
-    tapPlay.textContent = 'Play trim';
+    setTapPlay(false);
     tapPlay.disabled = false;
     tapMark.disabled = true;
   }
@@ -101,7 +108,7 @@ export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceG
         return;
       }
       tapVoice = voice;
-      tapPlay.textContent = 'Stop preview';
+      setTapPlay(true);
       tapMark.disabled = false;
       voice.onEnd(() => { if (tapVoice === voice) stopTap(); });
     } catch (error) {

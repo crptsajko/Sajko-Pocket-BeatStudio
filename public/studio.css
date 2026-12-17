@@ -1307,3 +1307,16 @@ dialog:has(.dialog-scroll-anchor)::-webkit-scrollbar { display: none; }
 .online-result .result-text strong { white-space: normal; overflow-wrap: anywhere; }
 .online-result .result-actions { width: 100%; }
 .online-result .result-actions button { min-width: 0; min-height: 40px; flex: 1; }
+
+.sample-preview-controls { align-items: center; column-gap: 10px; row-gap: 7px; margin-block: 8px; }
+.sample-editor-main .sample-preview-controls {
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--button);
+}
+.sample-transport-buttons, #sample-transport-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#sample-transport-tools .transport-value { padding-inline: 4px; }
+#audition svg, #audition-stop svg, #sample-record svg, #chop-tap-play svg, #chop-stop svg, #video-open button svg, #video-results button svg { fill: currentColor; }
+#sample-record { color: var(--red, #ff6969); }
+#discard-draft { min-width: 34px; }

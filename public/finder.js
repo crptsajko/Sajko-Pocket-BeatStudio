@@ -1,3 +1,4 @@
+import { icon } from './icons.js?v=sample-transport.1';
 import { padLabel } from './banks.js';
 import { encodeWav } from './audio.js?v=0.11.0';
 import { takeRange } from './take-range.js';
@@ -290,8 +291,10 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
         label.textContent = item.snippet?.title ?? 'Video';
         const button = document.createElement('button');
         button.type = 'button';
-        button.className = 'secondary';
-        button.textContent = 'Play';
+        button.className = 'icon-button';
+        button.setAttribute('aria-label', 'Play ' + label.textContent);
+        button.title = 'Play video';
+        button.innerHTML = icon('play');
         button.addEventListener('click', () => showVideo(id));
         li.append(label, button);
         $('video-results').append(li);

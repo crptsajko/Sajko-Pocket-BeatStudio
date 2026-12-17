@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.14-finder.1">
-  <script type="module" src="studio.js?v=0.14.14-finder.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.15-sample-transport.1">
+  <script type="module" src="studio.js?v=0.14.15-sample-transport.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -150,17 +150,27 @@
                 <h3 id="sample-name">Kick</h3>
                 <a class="sample-source" id="sample-source" target="_blank" rel="noopener noreferrer" hidden></a>
                 <button type="button" class="tempo-badge" id="sample-tempo" disabled></button>
-                <div class="sample-preview-controls" role="group" aria-label="Sample preview transport">
-                  <button type="button" class="secondary" id="audition">Play</button>
-                  <button type="button" class="secondary" id="audition-pause" disabled>Pause</button>
-                  <button type="button" class="secondary" id="audition-stop" disabled>Stop</button>
-                  <button type="button" class="secondary" id="audition-loop" aria-pressed="false">Loop</button>
-                </div>
                 <div class="sample-actions">
                   <button type="button" id="record-pad" class="secondary"><span data-icon="record"></span> Mic</button>
                   <button type="button" id="import" class="secondary"><span data-icon="upload"></span> <span id="import-label">Import to pad</span></button>
                 </div>
                 <input id="file" type="file" accept="audio/*,.wav,.mp3,.aif,.aiff,.ogg,.flac,.m4a" hidden>
+              </div>
+              <div class="sample-preview-controls" role="group" aria-label="Sample preview transport">
+                <div class="sample-transport-buttons">
+                  <button type="button" class="icon-button" id="audition" aria-label="Play sample" title="Play sample"><span data-icon="play"></span></button>
+                  <button type="button" class="icon-button" id="audition-pause" aria-label="Pause sample" title="Pause sample" disabled><span data-icon="pause"></span></button>
+                  <button type="button" class="icon-button" id="audition-stop" aria-label="Stop sample" title="Stop sample" disabled><span data-icon="stop"></span></button>
+                  <button type="button" class="icon-button" id="audition-loop" aria-label="Loop sample" title="Loop sample" aria-pressed="false"><span data-icon="loop"></span></button>
+                  <button type="button" class="icon-button" id="sample-record" aria-label="Record working sample" title="Record working sample" hidden><span data-icon="record"></span></button>
+                </div>
+                <div id="sample-transport-tools" hidden>
+                  <label class="transport-value"><span>BPM</span><input id="sample-preview-bpm" type="number" inputmode="numeric" min="40" max="240" value="120" aria-label="Sample preview tempo"></label>
+                  <button type="button" class="secondary" id="sample-tap-tempo" title="Tap to estimate sample BPM">Tap</button>
+                  <label class="transport-value"><span>Swing %</span><input id="sample-preview-swing" type="number" inputmode="numeric" min="0" max="75" value="0" aria-label="Sample metronome swing"></label>
+                  <button type="button" class="icon-button" id="sample-metronome" aria-label="Sample metronome" title="Sample metronome" aria-pressed="false"><span data-icon="metronome"></span></button>
+                  <button type="button" class="secondary" id="sample-apply-tempo" title="Set the project BPM to the preview BPM">Apply BPM to project</button>
+                </div>
               </div>
               <div class="wave-toolbar" aria-label="Waveform zoom">
                 <button type="button" class="secondary" id="wave-minus" aria-label="Zoom out">−</button>
@@ -168,6 +178,7 @@
                 <button type="button" class="secondary" id="wave-plus" aria-label="Zoom in">+</button>
                 <button type="button" class="secondary" id="wave-fit">Fit trim</button>
                 <button type="button" class="secondary" id="wave-full">Full</button>
+                  <button type="button" class="icon-button" id="discard-draft" aria-label="Discard working sample" title="Discard working sample" hidden><span data-icon="trash"></span></button>
                 <label>Scroll <input id="wave-pan" type="range" min="0" max="1000" value="0" aria-label="Scroll zoomed waveform"></label>
               </div>
               <fieldset class="sample-wave-modes chop-actions" id="wave-modes" aria-label="Waveform tool" hidden>
@@ -201,7 +212,6 @@
                   <button type="button" class="secondary" id="edit-fade-out">Fade out</button>
                   <label>Fade <input id="edit-fade-ms" type="number" min="1" max="1000" value="15" inputmode="numeric"> ms</label>
                   <button type="button" class="secondary" id="edit-undo">Undo edit</button>
-                  <button type="button" class="secondary" id="discard-draft" hidden>Discard working sample</button>
                 </div>
                 <div class="sample-controls" id="sample-controls"></div>
                 <div class="sample-performance">
@@ -224,7 +234,7 @@
                     <select id="chop-bars" aria-label="Bars per slice" hidden><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option></select>
                     <select id="chop-count" aria-label="Number of slices" hidden><option>4</option><option selected>8</option><option>16</option><option>32</option></select>
                     <button type="button" id="chop-auto" class="secondary">Auto Chop</button>
-                    <button type="button" id="chop-tap-play" class="secondary" hidden>Play trim</button>
+                    <button type="button" id="chop-tap-play" class="icon-button" aria-label="Play trim" title="Play trim" hidden><span data-icon="play"></span></button>
                     <button type="button" id="chop-tap-mark" class="secondary" hidden disabled>Drop marker</button>
                     <button type="button" id="chop-reset" class="secondary">Reset</button>
                   </div>
@@ -232,7 +242,7 @@
                   <form id="chop-add" class="chop-add"><label for="chop-time">Cut at (seconds)</label><input type="number" id="chop-time" min="0" step="any" inputmode="decimal" required><button type="submit" class="secondary">Add cut</button></form>
                   <div class="chop-actions chop-preview" aria-label="Slice preview">
                     <label><input type="checkbox" id="chop-loop"> Loop preview</label>
-                    <button type="button" id="chop-stop" class="secondary" disabled>Stop preview</button>
+                    <button type="button" id="chop-stop" class="icon-button" aria-label="Stop slice preview" title="Stop slice preview" disabled><span data-icon="stop"></span></button>
                   </div>
                   </fieldset>
                 </section>
@@ -484,7 +494,7 @@
         <p class="import-message">Preview a video here and record audio from playback that allows capture.</p>
         <form id="video-open">
           <label for="video-url">Play a YouTube link here</label>
-          <div class="import-field"><input id="video-url" type="text" inputmode="url" required maxlength="1400" placeholder="Paste a video link"><button class="secondary" type="submit">Play</button></div>
+          <div class="import-field"><input id="video-url" type="text" inputmode="url" required maxlength="1400" placeholder="Paste a video link"><button class="icon-button" type="submit" aria-label="Play video" title="Play video"><span data-icon="play"></span></button></div>
         </form>
         <form id="video-search">
           <label for="video-query">Search YouTube</label>

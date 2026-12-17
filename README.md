@@ -149,7 +149,14 @@ For the web development server, run `npm start` and open [http://localhost:3000]
 
 <!-- coderabbit-ai-generated-section:v1:c0c73f1af2fa247564bb1343a6e2826a99ad5f5a41241d8314cfdc17ef7beb02 -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:bb4ceec8cfdadcfe45333123b2b3f104e5debd9ae3debb506fd467086bbb4493 -->
+
 - In **Pads**, **Import to pad** loads a sound directly on the selected pad. In **Sample Editor**, Import and Mic open a working sample. In **Find Sample**, Commons and Openverse results offer **Preview** and **Send to editor**; from the preview you can also send the sound to the selected pad. Built-in sounds retain their Load destination. In the editor, play the working sample, use **Assign to pad** for the current trim (Gate), or use **Chop options** to slice it. Each project keeps one working sample and its edit settings, including in a portable `.spbm` file. Loading a new working sample replaces the previous one; Undo restores it. New files with a working sample need a build that supports project format 5.
+- The Sample Editor transport plays, pauses, stops or loops the current waveform trim. Its Record button opens microphone recording into the editor. BPM and Swing guide the preview metronome; BPM also controls the rate of samples already set to RePitch. Tap at least three times to estimate BPM, then use **Apply BPM to project** if you want to transfer that tempo. The trash button beside the waveform zoom discards the working sample; Undo restores it.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 

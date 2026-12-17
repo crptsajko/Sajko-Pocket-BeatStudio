@@ -72,17 +72,17 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
     return playPad(pad, project.settings[pad], null, at);
   }
 
-  function playPad(pad, settings, note, at, sustain = false, visualPad = pad) {
+  function playPad(pad, settings, note, at, sustain = false, visualPad = pad, bpm = project.bpm) {
     const sample = getSample(pad);
-    const voice = player.play(pad, sample, settings, note, project.bpm, at, sustain);
+    const voice = player.play(pad, sample, settings, note, bpm, at, sustain);
     if (voice) onVoice?.(visualPad, sample, voice, context, at);
     return voice;
   }
 
-  function playDraft(sample, settings, sustain) {
+  function playDraft(sample, settings, sustain, bpm = project.bpm) {
     const at = context.currentTime + .006;
     const voice = playSampleVoice(context, context.destination, sample,
-      { ...settings, volume: settings.volume * project.master / 100, bpm: project.bpm, sustain }, at);
+      { ...settings, volume: settings.volume * project.master / 100, bpm, sustain }, at);
     onVoice?.(null, sample, voice, context, at);
     return voice;
   }
@@ -213,13 +213,13 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
       if (!repeat.active()) stopFreeRepeat();
     },
     releaseRepeat,
-    audition: async (pad, settings = project.settings[pad], note = null, visualPad = pad, sustain = false) => {
+    audition: async (pad, settings = project.settings[pad], note = null, visualPad = pad, sustain = false, bpm) => {
       await ready();
-      return playPad(pad, settings, note, context.currentTime + .006, sustain, visualPad);
+      return playPad(pad, settings, note, context.currentTime + .006, sustain, visualPad, bpm);
     },
-    auditionDraft: async (sample, settings, sustain = false) => {
+    auditionDraft: async (sample, settings, sustain = false, bpm) => {
       await ready();
-      return playDraft(sample, settings, sustain);
+      return playDraft(sample, settings, sustain, bpm);
     },
     stopSlice,
     auditionSlice: async (pad, region, loop, ended, draft) => {

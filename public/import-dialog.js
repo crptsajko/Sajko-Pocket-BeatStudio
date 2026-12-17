@@ -1,6 +1,6 @@
 import { encodeWav } from './audio.js?v=0.11.0';
 import { padLabel } from './banks.js';
-import { connectFinder } from './finder.js?v=find.2';
+import { connectFinder } from './finder.js?v=sample-transport.1';
 import { MAX_BYTES, decodeRemote, downloadSample, searchCommons, searchOpenverse } from './sample-import.js';
 
 export function connectImporter({ currentTarget, selectedPad, folders, onLoad, announce }) {

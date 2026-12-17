@@ -13,6 +13,7 @@ const shapes = {
   redo: '<path d="m15 7 5 5-5 5m5-5h-9a6 6 0 0 0-6 6"/>',
   pause: '<path d="M8 5v14m8-14v14" stroke-width="3"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="1"/>',
+  loop: '<path d="m17 2 4 4-4 4m4-4H6a3 3 0 0 0-3 3v2m4 11-4-4 4-4m-4 4h15a3 3 0 0 0 3-3v-2"/>',
   microphone: '<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11v1a6 6 0 0 0 12 0v-1M12 18v3m-4 0h8"/>',
   record: '<circle cx="12" cy="12" r="6"/>',
   volume: '<path d="M4 9v6h4l5 4V5L8 9zM16 9a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12"/>',
