@@ -45,7 +45,7 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
     $('import-error').textContent = '';
     $('clip-title').textContent = filename;
     padButton.textContent = 'Send to pad ' + padLabel(padTarget);
-    status.textContent = 'Preparing sample…';
+    status.textContent = destination === undefined ? 'Preparing sample…' : 'Loading sample…';
     clip.hidden = false;
     clip.scrollIntoView({ block: 'nearest' });
     clip.focus({ preventScroll: true });
@@ -141,6 +141,7 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
         sendPreview(target);
       } else {
         preview.destination = target;
+        status.textContent = 'Loading sample…';
         clip.scrollIntoView({ block: 'nearest' });
       }
     });

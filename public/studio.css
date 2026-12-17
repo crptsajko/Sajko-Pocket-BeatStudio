@@ -1241,13 +1241,18 @@ footer strong { color: var(--text); }
 /* Keep position visible in dialogs even on platforms with overlay scrollbars. */
 :root { scrollbar-color: var(--accent-edge, #71864d) var(--inset, #101113); }
 dialog { overflow-y: auto; overscroll-behavior-y: contain; max-height: calc(100dvh - 28px); }
-dialog.has-scroll-progress::after {
-  content: ""; position: fixed; pointer-events: none; z-index: 10;
-  top: var(--dialog-scroll-top); left: var(--dialog-scroll-left);
-  width: 4px; height: var(--dialog-scroll-length); border-radius: 4px;
-  background: linear-gradient(to bottom, var(--line) var(--dialog-scroll-start),
-    var(--accent) var(--dialog-scroll-start) var(--dialog-scroll-end), var(--line) var(--dialog-scroll-end));
+dialog:has(.dialog-scroll-anchor) { scrollbar-width: none; }
+dialog:has(.dialog-scroll-anchor)::-webkit-scrollbar { display: none; }
+.dialog-scroll-anchor { position: sticky; top: 12px; height: 0; z-index: 10; pointer-events: none; }
+.dialog-scroll-track {
+  position: absolute; right: -12px; top: 0; width: 8px;
+  border-radius: 8px; overflow: hidden;
+  background: color-mix(in srgb, var(--text) 23%, var(--panel));
   box-shadow: 0 0 0 1px var(--panel);
+}
+.dialog-scroll-track > span {
+  display: block; width: 100%; border-radius: inherit;
+  background: color-mix(in srgb, var(--text) 75%, var(--accent));
 }
 #find-sample.find-launch {
   color: var(--accent); border-color: var(--accent-edge);
