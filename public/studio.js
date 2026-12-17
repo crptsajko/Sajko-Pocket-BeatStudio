@@ -1,7 +1,8 @@
+import { curatedFolders, curatedBankPacks } from './curated-library.js?v=1';
 import { makeDemoProject } from './demo-project.js?v=credits.1';
 import { connectAppearance, padInk, themeColors } from './appearance.js?v=menu.1';
 import { connectMidi } from './midi.js';
-import { connectSoundPacks } from './sound-packs.js';
+import { connectSoundPacks } from './sound-packs.js?v=curated.1';
 import { connectStems } from './stem-ui.js?v=sajko.1';
 import { connectPreferences } from './studio-preferences.js?v=menu.1';
 import { connectGuide } from './guide.js?v=guide.1';
@@ -19,7 +20,7 @@ import { serializeSaves } from './save-queue.js';
 import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=sample-workflow.1';
 import { createTransport } from './transport.js?v=sample-transport.1';
 import { createTapTempo } from './tap-tempo.js';
-import { connectImporter } from './import-dialog.js?v=credits.1';
+import { connectImporter } from './import-dialog.js?v=curated.1';
 import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=sample-transport.1';
 import { connectArranger } from './arranger.js?v=sequence.1';
 import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
@@ -1865,6 +1866,7 @@ async function initializeStudio() {
     },
   });
   connectSoundPacks({ $, preview: previewSample, bankLabel: () => BANKS[bank],
+    curated: curatedBankPacks(),
     factory: kits.map((kit) => ({ ...kit, sample: () => library.sample(kit.id, kit.bpm ? 12 : 0) })),
     install(pack) {
       if (!pack.samples) {
@@ -1928,7 +1930,7 @@ async function initializeStudio() {
   connectImporter({
     currentTarget: () => page === 'sample' ? null : selected,
     selectedPad: () => selected,
-    folders: sampleFolders(library),
+    folders: [curatedFolders(), ...sampleFolders(library)],
     announce,
     onLoad(pad, sample, openPads = false) {
       if (pad !== null) {

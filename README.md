@@ -314,7 +314,14 @@ If the sample has a regular pulse, the sample editor shows an estimated BPM. Tap
 - **Appearance** offers six palettes and a System mode. Customize colors with the picker or HEX values. The **Dark mode** shortcut selects brushed Graphite. **Settings** stores the accent, pad response, step audition and count-in preference on the device. Reopen the studio after changing pad response. Fast, Balanced and Stable are audio latency preferences; the platform may adjust them.
 - **MIDI** plays notes 36–51 on the active pad bank or pitches the selected sample from a keyboard. **MIDI Learn** maps a controller CC to a pad control or Master. Follow incoming clock to update the project BPM. The Android app supports native MIDI devices and includes a Bluetooth LE MIDI scan. On the web, use a browser that exposes Web MIDI and grant access when prompted.
 - **Mic** lists system recording inputs and can check their level before recording. The Android microphone recorder captures mono. **Device audio** is a separate source with its own Android consent.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:6237fdca06cf793feac78fec993fb45bb3739de8b8b2de1aa407835f91bf715e -->
+
 - **Sound packs** can preview and load factory packs and keep imported audio packs locally. Imported packs only load into free pad slots. Project export includes installed sounds; it does not back up the device's entire pack library.
+- **Find Sample → Built-in samples → Curated packs** organizes bundled Freesound clips by sound type and original pack. Each clip shows its author, license and source. In **Sound packs**, collections over 16 clips are split into bank-sized parts; loading uses only empty pads. Bundled audio is re-encoded to MP3, and recordings over 20 seconds are shown as excerpts. See the per-clip source for the original audio and the [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), or [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) terms.
+
+<!-- /coderabbit-ai-generated:v1 -->
 <!-- coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated-section:v1:a523f3076eed20d3a59656e3c5e3b3b90f4e97253ea81cd8aa6f91ae0aebbd50 -->

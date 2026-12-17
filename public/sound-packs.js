@@ -21,7 +21,7 @@ async function useStore(mode, use) {
   } finally { db.close(); }
 }
 
-export function connectSoundPacks({ $, factory, preview, install, bankLabel }) {
+export function connectSoundPacks({ $, factory, curated = [], preview, install, bankLabel }) {
   const dialog = $('sound-packs-dialog');
   const input = $('pack-files');
   const list = $('sound-packs-list');
@@ -30,34 +30,55 @@ export function connectSoundPacks({ $, factory, preview, install, bankLabel }) {
   let previewId = 0;
   let added = [];
   let importing = false;
+  let loadId = 0;
+  let loading = false;
 
   function stopPreview() { previewId++; voice?.release(); voice = undefined; }
   function render() {
-    list.replaceChildren(...[...factory, ...added].map((pack) => {
+    const packRow = (pack) => {
       const row = document.createElement('div');
       row.className = 'pack-row';
       const title = document.createElement('strong');
-      title.textContent = pack.name + (pack.samples ? ' · ' + pack.samples.length + ' sounds' : pack.bpm ? ' · ' + pack.bpm + ' BPM' : '');
+      title.textContent = pack.name + (pack.samples || pack.count ? ' · ' + (pack.samples?.length ?? pack.count) + ' sounds' : pack.bpm ? ' · ' + pack.bpm + ' BPM' : '');
       const demo = document.createElement('button');
       demo.type = 'button'; demo.className = 'secondary'; demo.textContent = 'Preview'; demo.title = pack.desc || pack.name;
       demo.addEventListener('click', async () => {
         stopPreview();
         const id = previewId;
         try {
-          const next = await preview(pack.samples?.[0] ?? pack.sample());
+          const next = await preview(pack.samples?.[0] ?? await pack.sample());
           if (id !== previewId) next?.release();
           else voice = next;
         } catch (error) { status.textContent = error.message; }
       });
       const apply = document.createElement('button');
       apply.type = 'button'; apply.className = 'secondary'; apply.textContent = 'Load into ' + bankLabel();
-      apply.addEventListener('click', () => {
-        const message = install(pack);
+      apply.addEventListener('click', async () => {
+        if (loading) return;
+        let toInstall = pack;
+        if (pack.getSamples) {
+          const id = ++loadId;
+          loading = true;
+          apply.disabled = true;
+          status.textContent = 'Preparing ' + pack.name + '…';
+          try {
+            const samples = await pack.getSamples();
+            if (id !== loadId || !dialog.open) return;
+            toInstall = { ...pack, samples };
+          } catch (error) {
+            if (id === loadId) status.textContent = error.message || 'Could not open this pack.';
+            return;
+          } finally {
+            if (id === loadId) loading = false;
+            apply.disabled = false;
+          }
+        }
+        const message = install(toInstall);
         if (message) status.textContent = message;
         else dialog.close();
       });
       row.append(title, demo, apply);
-      if (pack.samples) {
+      if (added.includes(pack)) {
         const remove = document.createElement('button');
         remove.type = 'button'; remove.className = 'secondary'; remove.textContent = 'Remove';
         remove.addEventListener('click', async () => {
@@ -70,7 +91,20 @@ export function connectSoundPacks({ $, factory, preview, install, bankLabel }) {
         row.append(remove);
       }
       return row;
-    }));
+    };
+    const group = (name, packs) => {
+      const folder = document.createElement('details');
+      folder.className = 'find-folder';
+      const heading = document.createElement('summary');
+      heading.textContent = name;
+      folder.append(heading, ...packs.map(packRow));
+      return folder;
+    };
+    const opened = new Set([...list.querySelectorAll('details[open] > summary')].map((summary) => summary.textContent));
+    const sections = [group('Factory kits', factory), ...curated.map(({ category, packs }) => group(category, packs))];
+    if (added.length) sections.push(group('My packs', added));
+    for (const section of sections) section.open = opened.has(section.firstChild.textContent);
+    list.replaceChildren(...sections);
   }
   $('kit-library').addEventListener('click', async () => {
     status.textContent = 'Choose a pack for bank ' + bankLabel() + '. Existing project samples are kept.';
@@ -79,7 +113,7 @@ export function connectSoundPacks({ $, factory, preview, install, bankLabel }) {
     try { added = await useStore('readonly', (packs) => packs.getAll()); render(); }
     catch { status.textContent = 'Local pack storage is unavailable. Factory packs are still ready.'; }
   });
-  dialog.addEventListener('close', stopPreview);
+  dialog.addEventListener('close', () => { stopPreview(); loadId++; loading = false; });
   input.addEventListener('change', async () => {
     const files = [...input.files];
     input.value = '';

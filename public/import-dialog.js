@@ -94,7 +94,7 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
   padButton.addEventListener('click', () => sendPreview(padTarget));
   editButton.addEventListener('click', () => sendPreview(null));
 
-  function addResult(list, { filename, detail, source, getSample }) {
+  function addResult(list, { filename, detail, source, local, getSample }) {
     const row = document.createElement('li');
     if (source) row.className = 'online-result';
     const metadata = document.createElement('div');
@@ -111,7 +111,8 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
       reference.textContent = [source.creator || 'Creator not provided', source.license, 'Source ↗'].join(' · ');
       reference.setAttribute('aria-label', 'Source and license for ' + filename + ': ' + reference.textContent);
       metadata.append(reference);
-    } else if (detail) {
+    }
+    if (detail) {
       const info = document.createElement('small');
       info.textContent = detail;
       metadata.append(info);
@@ -135,8 +136,9 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
       else void previewSound(entry, listen, true);
     });
     listen.setAttribute('aria-pressed', 'false');
-    makeButton(source ? 'Send to editor' : 'Load', source ? 'Send to editor' : 'Load', () => {
-      const destination = source ? null : target;
+    const action = source && !local ? 'Send to editor' : 'Load';
+    makeButton(action, action, () => {
+      const destination = source && !local ? null : target;
       if (preview?.button !== listen) {
         void previewSound(entry, listen, false, destination);
       } else if (preview.sample) {

@@ -161,9 +161,10 @@ public final class MainActivity extends Activity {
                 String name = "/".equals(path) || "/index.html".equals(path) ? "index.html" :
                         path == null ? "" : path.substring(1);
                 boolean demucsModule = name.matches("vendor/demucs-web/(constants|fft|processor)\\.js");
-                if (!demucsModule && !name.matches("[a-z-]+\\.(html|js|css|svg)")) return error(404, "Not found.");
+                boolean curatedAudio = name.matches("curated-audio/[0-9]{1,10}\\.mp3");
+                if (!demucsModule && !curatedAudio && !name.matches("[a-z-]+\\.(html|js|css|svg)")) return error(404, "Not found.");
                 try {
-                    String type = name.endsWith(".js") ? "text/javascript" : name.endsWith(".css") ? "text/css" :
+                    String type = curatedAudio ? "audio/mpeg" : name.endsWith(".js") ? "text/javascript" : name.endsWith(".css") ? "text/css" :
                             name.endsWith(".svg") ? "image/svg+xml" : "text/html";
                     Map<String, String> headers = new HashMap<>();
                     headers.put("Content-Security-Policy", "default-src 'self'; connect-src 'self' https://commons.wikimedia.org https://api.openverse.org https://www.googleapis.com; " +

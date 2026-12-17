@@ -1,3 +1,4 @@
+import { curatedSamples } from '../public/curated-catalog.js';
 import { build } from 'esbuild';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -21,6 +22,10 @@ const [template, style, icon, app, worklet, crushWorklet, stemWorker, encoder, l
   bundle('public/studio.js', { plugins: [externalEncoder] }), bundle('public/take-worklet.js'), bundle('public/crush-worklet.js'), bundle('public/stem-worker.js'),
   read('public/lame-encoder.js'), read('public/licenses/lamejs-license.txt'), read('public/licenses/lamejs-lgpl-v3.txt'), read('public/licenses/lamejs-gpl-v3.txt'),
 ]);
+const curatedAudio = {};
+for (const { id } of curatedSamples) {
+  curatedAudio[id] = (await readFile(resolve(root, 'public/curated-audio', id + '.mp3'))).toString('base64');
+}
 const base64 = (content) => Buffer.from(content).toString('base64');
 const safeScript = (content) => content.replace(/<\/script\b/gi, '<\\/script');
 const iconUrl = 'data:image/svg+xml;base64,' + base64(icon);
@@ -51,6 +56,7 @@ ${[license, lgpl, gpl].join('\n\n').replace(/--/g, '—')} -->
   <script type="application/octet-stream" id="portable-stem-worker">${base64(stemWorker)}</script>
   <script type="application/octet-stream" id="portable-crush-worklet">${base64(crushWorklet)}</script>
   <script type="application/octet-stream" id="portable-take-worklet">${base64(worklet)}</script>
+  <script type="application/json" id="portable-curated-audio">${JSON.stringify(curatedAudio)}</script>
   <script>${safeScript(makeModules)}</script>
   <script>${safeScript(app)}</script>
 </body>`);
