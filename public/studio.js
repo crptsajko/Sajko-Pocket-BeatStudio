@@ -1,8 +1,8 @@
-import { curatedFolders, curatedBankPacks } from './curated-library.js?v=1';
+import { curatedFolders, curatedSoundPacks } from './curated-library.js?v=2';
 import { makeDemoProject } from './demo-project.js?v=credits.1';
 import { connectAppearance, padInk, themeColors } from './appearance.js?v=menu.1';
 import { connectMidi } from './midi.js';
-import { connectSoundPacks } from './sound-packs.js?v=curated.1';
+import { connectSoundPacks } from './sound-packs.js?v=browser.1';
 import { connectStems } from './stem-ui.js?v=sajko.1';
 import { connectPreferences } from './studio-preferences.js?v=menu.1';
 import { connectGuide } from './guide.js?v=guide.1';
@@ -1865,19 +1865,16 @@ async function initializeStudio() {
       announce('Loaded stems onto ' + entries.map(({ pad }) => padLabel(pad)).join(', ') + '.');
     },
   });
-  connectSoundPacks({ $, preview: previewSample, bankLabel: () => BANKS[bank],
-    curated: curatedBankPacks(),
-    factory: kits.map((kit) => ({ ...kit, sample: () => library.sample(kit.id, kit.bpm ? 12 : 0) })),
-    install(pack) {
-      if (!pack.samples) {
-        $('kit-select').value = pack.id;
-        $('kit-select').dispatchEvent(new Event('change'));
-        return;
-      }
-      const available = padSlots(bank).filter((pad) => !hasSound(pad));
-      if (available.length < pack.samples.length) return 'Choose a bank with at least ' + pack.samples.length + ' empty pads.';
-      installSamples(pack.samples.map((sample, i) => ({ sample, pad: available[i] })));
-      announce('Loaded ' + pack.name + ' into bank ' + BANKS[bank] + '.');
+  connectSoundPacks({ $, preview: previewSample, getSelected: () => selected,
+    curated: curatedSoundPacks(),
+    factory: kits.map((kit) => ({ ...kit, items: Array.from({ length: BANK_SIZE }, (_, slot) => ({
+      name: library.title(kit.id, slot), detail: 'Sajko · synthesized',
+      getSample: () => library.sample(kit.id, slot),
+    })) })),
+    padName: (pad) => hasSound(pad) ? getName(pad) : '',
+    install(sample, pad) {
+      loadOnPad(pad, sample);
+      selectPad(pad);
     },
   });
 

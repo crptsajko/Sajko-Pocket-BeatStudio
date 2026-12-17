@@ -1344,3 +1344,32 @@ dialog:has(.dialog-scroll-anchor)::-webkit-scrollbar { display: none; }
 
 .find-folder .pack-row { margin-block: 6px; }
 .find-folder .result-text small { display: block; }
+
+/* Sample browser: a compact sampler display with touch-sized controls. */
+#sound-packs-dialog { color: #e4ecd9; background: #171d19; border: 2px solid #627865; box-shadow: 0 20px 65px #000b, inset 0 0 0 3px #0b100d; font-family: ui-monospace, 'Courier New', monospace; }
+#sound-packs-dialog h2 { color: #e7f3c5; text-transform: uppercase; letter-spacing: .06em; margin: 2px 0; }
+#sound-packs-dialog .pack-kicker { margin: 0; color: #9fcf8a; font-size: .7rem; letter-spacing: .11em; }
+#sound-packs-dialog .pack-hint { color: #bacab4; font-size: .84rem; margin: 8px 0 12px; }
+#sound-packs-dialog .pack-target { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 9px; border: 1px solid #596c57; background: #0b120d; }
+#sound-packs-dialog .pack-target > span { color: #eabf70; font-size: .72rem; letter-spacing: .09em; margin-right: auto; }
+#sound-packs-dialog .pack-target label { display: flex; align-items: center; gap: 5px; font-size: .78rem; }
+#sound-packs-dialog select { min-height: 40px; color: #ecf8d3; background: #26372a; border: 1px solid #78916a; padding: 4px 8px; }
+#sound-packs-dialog .pack-import-wrap { margin-top: 10px; color: #bbd5a7; border: 1px solid #465a48; padding: 9px; }
+#sound-packs-dialog .pack-preview-status { position: sticky; top: 60px; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 8px 0; background: #171d19; }
+#sound-packs-dialog #pack-stop-preview { min-height: 40px; flex: 0 0 auto; font: inherit; font-size: .72rem; }
+#sound-packs-dialog .pack-import { padding-top: 9px; }
+#sound-packs-dialog summary { cursor: pointer; overflow-wrap: anywhere; }
+#sound-packs-dialog .pack-category { border: 1px solid #5b705c; background: #111b14; }
+#sound-packs-dialog .pack-category > summary { padding: 12px; color: #bde69f; font-weight: 700; }
+#sound-packs-dialog .pack-folder { margin: 0 7px 7px; border: 1px solid #3e5341; background: #1d2920; }
+#sound-packs-dialog .pack-folder > summary { padding: 11px; color: #f2d18e; }
+#sound-packs-dialog .pack-samples { padding: 0 7px 7px; }
+#sound-packs-dialog .pack-sample { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 4px; border-top: 1px solid #3e5240; }
+#sound-packs-dialog .pack-sample-info { flex: 1 1 165px; min-width: 0; overflow-wrap: anywhere; }
+#sound-packs-dialog .pack-sample-info strong, #sound-packs-dialog .pack-sample-info small { display: block; }
+#sound-packs-dialog .pack-sample-info small { color: #b2c1aa; margin-top: 4px; font-size: .68rem; }
+#sound-packs-dialog .pack-sample-info a { color: #bfeaa5; }
+#sound-packs-dialog .pack-sample-actions { display: flex; gap: 6px; }
+#sound-packs-dialog .pack-sample-actions button, #sound-packs-dialog .pack-remove { min-height: 40px; border-radius: 3px; padding: 7px 10px; font: inherit; font-size: .78rem; }
+#sound-packs-dialog .pack-send { background: #d3a35b; color: #16160f; border: 1px solid #f1ca81; font-weight: 700; }
+#sound-packs-dialog #packs-status { color: #e9d199; font-size: .72rem; margin: 0; }

@@ -54,3 +54,18 @@ export function curatedBankPacks() {
     })),
   }));
 }
+
+// Keep the original collections intact so every sound can be browsed on its own.
+export function curatedSoundPacks() {
+  return [...groups].map(([category, packs]) => ({
+    category,
+    packs: [...packs].map(([name, samples]) => ({
+      name,
+      items: samples.map((item) => ({
+        name: item.name, source: item.source,
+        detail: item.seconds + ' s' + (item.excerpt ? ' · excerpt' : ''),
+        getSample: (signal) => loadSample(item, signal),
+      })),
+    })),
+  }));
+}

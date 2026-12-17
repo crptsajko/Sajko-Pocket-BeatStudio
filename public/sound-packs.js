@@ -1,4 +1,5 @@
 import { decodeSample, MAX_BYTES } from './sample-import.js';
+import { BANKS, BANK_SIZE, bankOf, padLabel } from './banks.js';
 
 function store() {
   return new Promise((resolve, reject) => {
@@ -21,99 +22,184 @@ async function useStore(mode, use) {
   } finally { db.close(); }
 }
 
-export function connectSoundPacks({ $, factory, curated = [], preview, install, bankLabel }) {
+export function connectSoundPacks({ $, factory, curated = [], preview, install, getSelected, padName }) {
   const dialog = $('sound-packs-dialog');
   const input = $('pack-files');
   const list = $('sound-packs-list');
   const status = $('packs-status');
-  let voice;
-  let previewId = 0;
+  const bankSelect = $('pack-bank');
+  const padSelect = $('pack-pad');
+  const replaceDialog = $('pack-replace-confirm');
+  let voice, previewController, loadController;
+  let previewId = 0, loadId = 0;
   let added = [];
   let importing = false;
-  let loadId = 0;
-  let loading = false;
 
-  function stopPreview() { previewId++; voice?.release(); voice = undefined; }
-  function render() {
-    const packRow = (pack) => {
-      const row = document.createElement('div');
-      row.className = 'pack-row';
-      const title = document.createElement('strong');
-      title.textContent = pack.name + (pack.samples || pack.count ? ' · ' + (pack.samples?.length ?? pack.count) + ' sounds' : pack.bpm ? ' · ' + pack.bpm + ' BPM' : '');
-      const demo = document.createElement('button');
-      demo.type = 'button'; demo.className = 'secondary'; demo.textContent = 'Preview'; demo.title = pack.desc || pack.name;
-      demo.addEventListener('click', async () => {
-        stopPreview();
-        const id = previewId;
-        try {
-          const next = await preview(pack.samples?.[0] ?? await pack.sample());
-          if (id !== previewId) next?.release();
-          else voice = next;
-        } catch (error) { status.textContent = error.message; }
-      });
-      const apply = document.createElement('button');
-      apply.type = 'button'; apply.className = 'secondary'; apply.textContent = 'Load into ' + bankLabel();
-      apply.addEventListener('click', async () => {
-        if (loading) return;
-        let toInstall = pack;
-        if (pack.getSamples) {
-          const id = ++loadId;
-          loading = true;
-          apply.disabled = true;
-          status.textContent = 'Preparing ' + pack.name + '…';
-          try {
-            const samples = await pack.getSamples();
-            if (id !== loadId || !dialog.open) return;
-            toInstall = { ...pack, samples };
-          } catch (error) {
-            if (id === loadId) status.textContent = error.message || 'Could not open this pack.';
-            return;
-          } finally {
-            if (id === loadId) loading = false;
-            apply.disabled = false;
-          }
+  BANKS.forEach((bank, index) => bankSelect.add(new Option(bank, index)));
+  function updatePads(slot = Number(padSelect.value) || 0) {
+    padSelect.replaceChildren(...Array.from({ length: BANK_SIZE }, (_, i) =>
+      new Option(padLabel(Number(bankSelect.value) * BANK_SIZE + i), i)));
+    padSelect.value = String(slot);
+  }
+  bankSelect.addEventListener('change', () => updatePads());
+  function destination() { return Number(bankSelect.value) * BANK_SIZE + Number(padSelect.value); }
+  function confirmReplacement(pad, name) {
+    $('pack-replace-description').textContent = 'Replace ' + name + ' on ' + padLabel(pad) + '?';
+    replaceDialog.returnValue = '';
+    return new Promise((resolve) => {
+      replaceDialog.addEventListener('close', () => resolve(replaceDialog.returnValue === 'replace'), { once: true });
+      replaceDialog.showModal();
+    });
+  }
+  function stopPreview() {
+    previewId++;
+    previewController?.abort();
+    previewController = undefined;
+    try { voice?.release(); } catch { /* It may have already ended. */ }
+    voice = undefined;
+  }
+  $('pack-stop-preview').addEventListener('click', () => { stopPreview(); status.textContent = 'Preview stopped.'; });
+  function sampleRow(item) {
+    const row = document.createElement('div');
+    row.className = 'pack-sample';
+    const info = document.createElement('div');
+    info.className = 'pack-sample-info';
+    const name = document.createElement('strong');
+    name.textContent = item.name;
+    info.append(name);
+    const credit = document.createElement('small');
+    const source = item.source;
+    const description = [item.detail, source && [source.creator, source.license].filter(Boolean).join(' · ')].filter(Boolean).join(' · ');
+    if (description) credit.append(document.createTextNode(description));
+    if (source?.url) {
+      try {
+        const url = new URL(source.url);
+        if (url.protocol === 'https:' || url.protocol === 'http:') {
+          const link = document.createElement('a');
+          link.href = url.href; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Source';
+          if (description) credit.append(' · ');
+          credit.append(link);
         }
-        const message = install(toInstall);
-        if (message) status.textContent = message;
-        else dialog.close();
-      });
-      row.append(title, demo, apply);
+      } catch { /* A missing or invalid source link is not navigable. */ }
+    }
+    if (credit.hasChildNodes()) info.append(credit);
+    const actions = document.createElement('div');
+    actions.className = 'pack-sample-actions';
+    const play = document.createElement('button');
+    play.type = 'button'; play.className = 'secondary'; play.textContent = '▶ Preview';
+    play.setAttribute('aria-label', 'Preview ' + item.name);
+    play.addEventListener('click', async () => {
+      stopPreview();
+      const id = previewId;
+      const controller = previewController = new AbortController();
+      status.textContent = 'Preparing preview: ' + item.name + '…';
+      try {
+        const sample = await item.getSample(controller.signal);
+        if (id !== previewId || !dialog.open) return;
+        const next = await preview(sample);
+        if (id !== previewId || !dialog.open) { try { next?.release(); } catch {} }
+        else { voice = next; status.textContent = 'Previewing ' + item.name + '.'; }
+      } catch (error) { if (id === previewId && error.name !== 'AbortError') status.textContent = error.message || 'Could not preview this sound.'; }
+    });
+    const send = document.createElement('button');
+    send.type = 'button'; send.className = 'pack-send'; send.textContent = '→ Pad';
+    send.setAttribute('aria-label', 'Send ' + item.name + ' to selected pad');
+    send.addEventListener('click', async () => {
+      if (loadController) return;
+      stopPreview();
+      const pad = destination();
+      const id = ++loadId;
+      const controller = loadController = new AbortController();
+      send.disabled = true;
+      status.textContent = 'Loading ' + item.name + ' to ' + padLabel(pad) + '…';
+      try {
+        const sample = await item.getSample(controller.signal);
+        if (id !== loadId || !dialog.open) return;
+        const existing = padName(pad);
+        if (existing && !await confirmReplacement(pad, existing)) {
+          if (id === loadId) status.textContent = 'Pad ' + padLabel(pad) + ' was left unchanged.';
+          return;
+        }
+        if (id !== loadId || !dialog.open) return;
+        install(sample, pad);
+        status.textContent = 'Loaded ' + item.name + ' on ' + padLabel(pad) + '.';
+      } catch (error) { if (id === loadId && error.name !== 'AbortError') status.textContent = error.message || 'Could not load this sound.'; }
+      finally { if (id === loadId) loadController = undefined; send.disabled = false; }
+    });
+    actions.append(play, send);
+    row.append(info, actions);
+    return row;
+  }
+  function packFolder(pack) {
+    const folder = document.createElement('details');
+    folder.className = 'pack-folder';
+    const heading = document.createElement('summary');
+    const items = pack.items ?? pack.samples.map((sample) => ({ name: sample.name, source: sample.source, getSample: () => sample }));
+    heading.textContent = pack.name + '  /  ' + items.length + ' sounds';
+    folder.append(heading);
+    folder.addEventListener('toggle', () => {
+      if (!folder.open || folder.dataset.ready) return;
+      const contents = document.createElement('div');
+      contents.className = 'pack-samples';
+      contents.append(...items.map(sampleRow));
       if (added.includes(pack)) {
         const remove = document.createElement('button');
-        remove.type = 'button'; remove.className = 'secondary'; remove.textContent = 'Remove';
+        remove.type = 'button'; remove.className = 'secondary pack-remove'; remove.textContent = 'Remove local pack';
         remove.addEventListener('click', async () => {
           try {
             await useStore('readwrite', (packs) => packs.delete(pack.id));
             added = added.filter(({ id }) => id !== pack.id);
             render();
+            status.textContent = 'Local pack removed.';
           } catch { status.textContent = 'Could not remove the saved pack.'; }
         });
-        row.append(remove);
+        contents.append(remove);
       }
-      return row;
-    };
-    const group = (name, packs) => {
+      folder.append(contents);
+      folder.dataset.ready = 'true';
+    });
+    return folder;
+  }
+  function group(name, packs) {
       const folder = document.createElement('details');
-      folder.className = 'find-folder';
+      folder.className = 'pack-category';
       const heading = document.createElement('summary');
-      heading.textContent = name;
-      folder.append(heading, ...packs.map(packRow));
+      heading.textContent = name + '  /  ' + packs.length + ' folders';
+      folder.append(heading, ...packs.map(packFolder));
       return folder;
-    };
-    const opened = new Set([...list.querySelectorAll('details[open] > summary')].map((summary) => summary.textContent));
+  }
+  function render() {
+    const opened = new Set([...list.querySelectorAll('.pack-category[open] > summary')].map((summary) => summary.textContent));
     const sections = [group('Factory kits', factory), ...curated.map(({ category, packs }) => group(category, packs))];
-    if (added.length) sections.push(group('My packs', added));
+    if (added.length) {
+      const local = group('My packs', added);
+      local.dataset.localPacks = 'true';
+      sections.push(local);
+    }
     for (const section of sections) section.open = opened.has(section.firstChild.textContent);
     list.replaceChildren(...sections);
   }
   $('kit-library').addEventListener('click', async () => {
-    status.textContent = 'Choose a pack for bank ' + bankLabel() + '. Existing project samples are kept.';
+    const selected = getSelected();
+    bankSelect.value = String(bankOf(selected));
+    updatePads(selected % BANK_SIZE);
+    status.textContent = 'Choose a folder and a sound.';
     render();
     dialog.showModal();
-    try { added = await useStore('readonly', (packs) => packs.getAll()); render(); }
-    catch { status.textContent = 'Local pack storage is unavailable. Factory packs are still ready.'; }
+    try {
+      added = await useStore('readonly', (packs) => packs.getAll());
+      if (dialog.open && added.length) {
+        list.querySelector('[data-local-packs]')?.remove();
+        const local = group('My packs', added);
+        local.dataset.localPacks = 'true';
+        list.append(local);
+      }
+    }
+    catch { status.textContent = 'Local pack storage is unavailable. Built-in packs are still ready.'; }
   });
-  dialog.addEventListener('close', () => { stopPreview(); loadId++; loading = false; });
+  dialog.addEventListener('close', () => {
+    stopPreview(); loadId++; loadController?.abort(); loadController = undefined;
+  });
   input.addEventListener('change', async () => {
     const files = [...input.files];
     input.value = '';
