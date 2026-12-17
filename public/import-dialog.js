@@ -37,9 +37,9 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
     clip.hidden = true;
   }
 
-  async function previewSound({ filename, getSample }, button, autoplay) {
+  async function previewSound({ filename, getSample }, button, autoplay, destination) {
     stopPreview();
-    const current = { controller: new AbortController(), button };
+    const current = { controller: new AbortController(), button, destination };
     preview = current;
     button?.setAttribute('aria-pressed', 'true');
     $('import-error').textContent = '';
@@ -52,11 +52,15 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
     try {
       const sample = await getSample(current.controller.signal);
       if (preview !== current) return;
+      current.sample = sample;
+      if (current.destination !== undefined) {
+        sendPreview(current.destination);
+        return;
+      }
       const bytes = encodeWav(sample.channels, sample.rate);
       objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
       player.src = objectUrl;
       player.hidden = false;
-      current.sample = sample;
       padButton.disabled = editButton.disabled = false;
       status.textContent = '';
       if (autoplay) void player.play().catch(() => {
@@ -130,12 +134,15 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
       else void previewSound(entry, listen, true);
     });
     listen.setAttribute('aria-pressed', 'false');
-    makeButton('Send…', 'Choose destination for', () => {
-      if (preview?.button === listen) {
+    makeButton('Load', 'Load', () => {
+      if (preview?.button !== listen) {
+        void previewSound(entry, listen, false, target);
+      } else if (preview.sample) {
+        sendPreview(target);
+      } else {
+        preview.destination = target;
         clip.scrollIntoView({ block: 'nearest' });
-        clip.focus({ preventScroll: true });
       }
-      else void previewSound(entry, listen, false);
     });
     row.append(metadata, actions);
     list.append(row);
@@ -287,7 +294,7 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
         if (search !== request) return;
         const state = completed < 2 ? 'Searching the other library…' :
           unavailable.length ? unavailable.join(' and ') + (unavailable.length === 1 ? ' is' : ' are') + ' unavailable. Try again in a moment.' : '';
-        $('import-search-status').textContent = (seen.size ? seen.size + ' sounds · Preview or Send.' :
+        $('import-search-status').textContent = (seen.size ? seen.size + ' sounds · Preview or Load into the current view.' :
           completed === 2 && unavailable.length < 2 ? 'No compatible sounds found.' : '') + (state ? ' ' + state : '');
       }
     };

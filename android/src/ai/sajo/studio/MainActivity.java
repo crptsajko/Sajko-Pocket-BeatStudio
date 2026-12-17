@@ -167,7 +167,7 @@ public final class MainActivity extends Activity {
                             name.endsWith(".svg") ? "image/svg+xml" : "text/html";
                     Map<String, String> headers = new HashMap<>();
                     headers.put("Content-Security-Policy", "default-src 'self'; connect-src 'self' https://commons.wikimedia.org https://api.openverse.org https://www.googleapis.com; " +
-                            "style-src 'self' 'unsafe-inline'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'");
+                            "style-src 'self' 'unsafe-inline'; media-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'");
                     if ("stem-worker.js".equals(name)) headers.put("Content-Security-Policy",
                             "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; " +
                             "connect-src 'self' https://huggingface.co https://us.aws.cdn.hf.co https://cdn.jsdelivr.net; object-src 'none'");
