@@ -1,8 +1,8 @@
-import { curatedFolders, curatedSoundPacks } from './curated-library.js?v=2';
+import { curatedFolders, curatedSoundPacks } from './curated-library.js?v=3';
 import { makeDemoProject } from './demo-project.js?v=credits.1';
 import { connectAppearance, padInk, themeColors } from './appearance.js?v=menu.1';
 import { connectMidi } from './midi.js';
-import { connectSoundPacks } from './sound-packs.js?v=browser.2';
+import { connectSoundPacks } from './sound-packs.js?v=browser.3';
 import { connectStems } from './stem-ui.js?v=sajko.1';
 import { connectPreferences } from './studio-preferences.js?v=menu.1';
 import { connectGuide } from './guide.js?v=guide.1';
@@ -1868,7 +1868,7 @@ async function initializeStudio() {
   connectSoundPacks({ $, preview: previewSample, getSelected: () => selected,
     curated: curatedSoundPacks(),
     factory: kits.map((kit) => ({ ...kit, items: Array.from({ length: BANK_SIZE }, (_, slot) => ({
-      name: library.title(kit.id, slot), source: BUILTIN_SOURCE,
+      name: library.title(kit.id, slot), filename: library.title(kit.id, slot) + ' (synth)', source: BUILTIN_SOURCE,
       getSample: () => library.sample(kit.id, slot),
     })) })),
     padName: (pad) => hasSound(pad) ? getName(pad) : '',

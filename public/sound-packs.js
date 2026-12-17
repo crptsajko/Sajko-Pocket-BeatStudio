@@ -27,27 +27,68 @@ export function packTargets(start, count) {
   return Array.from({ length: count }, (_, i) => start + i);
 }
 
+// Name-based grouping leaves unrecognized sounds in Other rather than guessing.
+export function sampleType(name, category = '') {
+  const text = name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/[_-]+/g, ' ').replace(/lo0p/g, 'loop');
+  if (/\b(loop|groove|break|breakbeat|drum fill|drums? funk|drum beat)\b|\bdrums?\b.*\bcassette\b/.test(text)) return 'Loops & breaks';
+  if (/\b(kick|bass drum|bd|kd)(?:\b|(?=\d))/.test(text)) return 'Kicks';
+  if (/\b(snare(?:drum)?|snr|rimshot|sidestick)(?:\b|(?=\d))/.test(text)) return 'Snares & rims';
+  if (/\b(claps?|clp)(?:\b|(?=\d))/.test(text)) return 'Claps';
+  if (/\b(hi[ -]?hats?|hats?|hh)(?:\b|(?=\d))/.test(text)) return 'Hi-hats';
+  if (/\b(808|bass|sub)\b/.test(text)) return 'Bass & 808';
+  if (/\b(cymbal|ride|crash|shaker|tambourine|cowbell|[hlm]?tom|[hlm]?conga|maracas?|bell|snap|perc|percussion|prc|rim)\b/.test(text)) return 'Percussion';
+  if (/\b(piano|keys?|guitar|chord|synth|epiano|melody|melodic|pluck)\b/.test(text)) return 'Instruments & melodies';
+  if (category === 'Drum loops') return 'Loops & breaks';
+  return 'Other';
+}
+
+export function groupBySampleType(items) {
+  const groups = new Map();
+  for (const item of items) {
+    const type = sampleType(item.name, item.category);
+    if (!groups.has(type)) groups.set(type, []);
+    groups.get(type).push(item);
+  }
+  return [...groups].sort(([a], [b]) => a === 'Other' ? 1 : b === 'Other' ? -1 : a.localeCompare(b));
+}
+
 export function connectSoundPacks({ $, factory, curated = [], preview, install, installPack, getSelected, padName }) {
   const dialog = $('sound-packs-dialog');
   const input = $('pack-files');
   const list = $('sound-packs-list');
   const status = $('packs-status');
-  const bankSelect = $('pack-bank');
-  const padSelect = $('pack-pad');
+  const viewSwitch = $('pack-view');
   const replaceDialog = $('pack-replace-confirm');
   let voice, previewController, loadController;
   let previewId = 0, loadId = 0;
   let added = [];
   let importing = false;
+  let mode = 'packs';
+  let opening = false;
 
-  BANKS.forEach((bank, index) => bankSelect.add(new Option(bank, index)));
-  function updatePads(slot = Number(padSelect.value) || 0) {
-    padSelect.replaceChildren(...Array.from({ length: BANK_SIZE }, (_, i) =>
-      new Option(padLabel(Number(bankSelect.value) * BANK_SIZE + i), i)));
-    padSelect.value = String(slot);
+  function targetControl(label) {
+    const controls = document.createElement('span');
+    controls.className = 'pack-destination';
+    const selected = getSelected();
+    const pad = document.createElement('select');
+    pad.setAttribute('aria-label', 'Pad for ' + label);
+    for (let i = 0; i < BANK_SIZE; i++) pad.add(new Option(String(i + 1).padStart(2, '0'), i));
+    pad.value = String(selected % BANK_SIZE);
+    const bank = document.createElement('select');
+    bank.setAttribute('aria-label', 'Bank for ' + label);
+    BANKS.forEach((letter, i) => bank.add(new Option(letter, i)));
+    bank.value = String(bankOf(selected));
+    const padLabelNode = document.createElement('label');
+    padLabelNode.className = 'pack-dest-pad';
+    padLabelNode.title = 'Choose pad';
+    padLabelNode.append('▦', pad);
+    const bankLabelNode = document.createElement('label');
+    bankLabelNode.className = 'pack-dest-bank';
+    bankLabelNode.title = 'Choose bank';
+    bankLabelNode.append('▤', bank);
+    controls.append(padLabelNode, bankLabelNode);
+    return { controls, destination: () => Number(bank.value) * BANK_SIZE + Number(pad.value) };
   }
-  bankSelect.addEventListener('change', () => updatePads());
-  function destination() { return Number(bankSelect.value) * BANK_SIZE + Number(padSelect.value); }
   function confirmAssignment(title, description, button) {
     $('pack-replace-title').textContent = title;
     $('pack-replace-description').textContent = description;
@@ -66,12 +107,19 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
     voice = undefined;
   }
   $('pack-stop-preview').addEventListener('click', () => { stopPreview(); status.textContent = 'Preview stopped.'; });
-  function sampleRow(item) {
+  function sampleRow(item, showOrigin = false) {
     const row = document.createElement('div');
     row.className = 'pack-sample';
     const play = document.createElement('button');
-    play.type = 'button'; play.className = 'pack-sample-name'; play.textContent = item.name;
-    play.setAttribute('aria-label', 'Preview ' + item.name);
+    play.type = 'button'; play.className = 'pack-sample-name';
+    play.append(document.createTextNode(item.filename ?? item.name));
+    if (showOrigin && item.origin) {
+      const origin = document.createElement('small');
+      origin.textContent = item.origin;
+      play.append(origin);
+    }
+    const itemLabel = item.name + (showOrigin && item.origin ? ' · ' + item.origin : '');
+    play.setAttribute('aria-label', 'Preview ' + itemLabel);
     play.title = 'Preview ' + item.name;
     play.addEventListener('click', async () => {
       stopPreview();
@@ -86,13 +134,14 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
         else { voice = next; status.textContent = 'Previewing ' + item.name + '.'; }
       } catch (error) { if (id === previewId && error.name !== 'AbortError') status.textContent = error.message || 'Could not preview this sound.'; }
     });
+    const target = targetControl(itemLabel);
     const send = document.createElement('button');
     send.type = 'button'; send.className = 'pack-send'; send.textContent = '→';
-    send.setAttribute('aria-label', 'Send ' + item.name + ' to selected pad');
+    send.setAttribute('aria-label', 'Send ' + itemLabel + ' to selected pad');
     send.addEventListener('click', async () => {
       if (loadController) return;
       stopPreview();
-      const pad = destination();
+      const pad = target.destination();
       const id = ++loadId;
       const controller = loadController = new AbortController();
       send.disabled = true;
@@ -111,7 +160,7 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
       } catch (error) { if (id === loadId && error.name !== 'AbortError') status.textContent = error.message || 'Could not load this sound.'; }
       finally { if (id === loadId) loadController = undefined; send.disabled = false; }
     });
-    row.append(play, send);
+    row.append(play, target.controls, send);
     return row;
   }
   function packCredits(items) {
@@ -150,7 +199,7 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
     const folder = document.createElement('details');
     folder.className = 'pack-folder';
     const heading = document.createElement('summary');
-    const items = pack.items ?? pack.samples.map((sample) => ({ name: sample.name, source: sample.source, getSample: () => sample }));
+    const items = pack.items ?? pack.samples.map((sample) => ({ name: sample.name, filename: sample.filename, source: sample.source, getSample: () => sample }));
     heading.textContent = pack.name + '  /  ' + items.length + ' sounds';
     folder.append(heading);
     folder.addEventListener('toggle', () => {
@@ -159,15 +208,17 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
       contents.className = 'pack-samples';
       const tools = document.createElement('div');
       tools.className = 'pack-folder-tools';
+      const target = targetControl(pack.name);
       const sendAll = document.createElement('button');
       sendAll.type = 'button'; sendAll.className = 'pack-send-all'; sendAll.textContent = '→ Send whole pack';
       sendAll.setAttribute('aria-label', 'Send whole pack ' + pack.name);
       sendAll.addEventListener('click', async () => {
         if (loadController) return;
         stopPreview();
-        const targets = packTargets(destination(), items.length);
+        const start = target.destination();
+        const targets = packTargets(start, items.length);
         if (!targets) {
-          status.textContent = 'Not enough pads from ' + padLabel(destination()) + '. Choose an earlier starting pad.';
+          status.textContent = 'Not enough pads from ' + padLabel(start) + '. Choose an earlier starting pad.';
           return;
         }
         const id = ++loadId;
@@ -197,8 +248,14 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
           sendAll.disabled = false;
         }
       });
-      tools.append(sendAll, packCredits(items));
-      contents.append(tools, ...items.map(sampleRow));
+      if (!pack.typeGroup) {
+        const batch = document.createElement('div');
+        batch.className = 'pack-batch';
+        batch.append(target.controls, sendAll);
+        tools.append(batch);
+      }
+      tools.append(packCredits(items));
+      contents.append(tools, ...items.map((item) => sampleRow(item, pack.typeGroup)));
       if (added.includes(pack)) {
         const remove = document.createElement('button');
         remove.type = 'button'; remove.className = 'secondary pack-remove'; remove.textContent = 'Remove local pack';
@@ -227,32 +284,31 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
   }
   function render() {
     const opened = new Set([...list.querySelectorAll('.pack-category[open] > summary')].map((summary) => summary.textContent));
-    const sections = [group('Factory kits', factory), ...curated.map(({ category, packs }) => group(category, packs))];
-    if (added.length) {
-      const local = group('My packs', added);
-      local.dataset.localPacks = 'true';
-      sections.push(local);
+    let sections;
+    if (mode === 'types') {
+      const collections = [...factory, ...curated.flatMap(({ packs }) => packs), ...added];
+      const all = collections.flatMap((pack) => (pack.items ?? pack.samples.map((sample) => ({
+        name: sample.name, filename: sample.filename, source: sample.source, getSample: () => sample,
+      }))).map((item) => ({ ...item, origin: pack.name })));
+      sections = groupBySampleType(all).map(([name, items]) => packFolder({ name, items, typeGroup: true }));
+    } else {
+      sections = [group('Factory kits', factory), ...curated.map(({ category, packs }) => group(category, packs))];
+      if (added.length) sections.push(group('My packs', added));
+      for (const section of sections) section.open = opened.has(section.firstChild.textContent);
     }
-    for (const section of sections) section.open = opened.has(section.firstChild.textContent);
     list.replaceChildren(...sections);
   }
+  viewSwitch.addEventListener('change', () => { mode = viewSwitch.value; render(); });
   $('kit-library').addEventListener('click', async () => {
-    const selected = getSelected();
-    bankSelect.value = String(bankOf(selected));
-    updatePads(selected % BANK_SIZE);
-    status.textContent = 'Choose a folder and a sound.';
+    if (opening || dialog.open) return;
+    opening = true;
+    let message = 'Choose a folder and a sound.';
+    try { added = await useStore('readonly', (packs) => packs.getAll()); }
+    catch { message = 'Local pack storage is unavailable. Built-in packs are still ready.'; }
+    finally { opening = false; }
+    status.textContent = message;
     render();
     dialog.showModal();
-    try {
-      added = await useStore('readonly', (packs) => packs.getAll());
-      if (dialog.open && added.length) {
-        list.querySelector('[data-local-packs]')?.remove();
-        const local = group('My packs', added);
-        local.dataset.localPacks = 'true';
-        list.append(local);
-      }
-    }
-    catch { status.textContent = 'Local pack storage is unavailable. Built-in packs are still ready.'; }
   });
   dialog.addEventListener('close', () => {
     stopPreview(); loadId++; loadController?.abort(); loadController = undefined;
@@ -272,6 +328,7 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
       for (const file of files) {
         status.textContent = 'Preparing ' + file.name + '…';
         const sample = await decodeSample(await file.arrayBuffer(), file.name);
+        sample.filename = file.name;
         bytes += sample.channels.reduce((size, data) => size + data.byteLength, 0);
         if (bytes > 25 * 1024 * 1024) throw new Error('Decoded pack exceeds 25 MB. Choose shorter audio files.');
         samples.push(sample);

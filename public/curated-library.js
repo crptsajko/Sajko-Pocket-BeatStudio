@@ -62,7 +62,7 @@ export function curatedSoundPacks() {
     packs: [...packs].map(([name, samples]) => ({
       name,
       items: samples.map((item) => ({
-        name: item.name, source: item.source,
+        name: item.name, category: item.category, filename: item.name.replace(/\.(wav|flac|aiff?|mp3|ogg|m4a)$/i, '') + '.mp3', source: item.source,
         detail: item.seconds + ' s' + (item.excerpt ? ' · excerpt' : ''),
         getSample: (signal) => loadSample(item, signal),
       })),

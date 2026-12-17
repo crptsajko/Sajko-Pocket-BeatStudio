@@ -1394,3 +1394,20 @@ dialog:has(.dialog-scroll-anchor)::-webkit-scrollbar { display: none; }
 #sound-packs-dialog .pack-sample-name::before { content: '♪ '; color: #a6c987; }
 #sound-packs-dialog .pack-sample-name:hover, #sound-packs-dialog .pack-sample-name:focus-visible { background: #314837; }
 #sound-packs-dialog .pack-sample .pack-send { flex: 0 0 42px; min-height: 38px; padding: 4px; margin: 0; border: 0; border-left: 1px solid #485b45; border-radius: 0; color: #f2d497; background: #26382a; font: 700 1rem ui-monospace, monospace; }
+
+/* Each sound carries its own pad and bank selectors. */
+#sound-packs-dialog .pack-preview-status { top: 0; }
+#sound-packs-dialog .pack-view-label { display: flex; align-items: center; gap: 9px; color: #d2e5ba; font-size: .78rem; }
+#sound-packs-dialog .pack-view-label select { flex: 1; font: inherit; }
+#sound-packs-dialog .pack-destination { display: flex; flex: 0 0 auto; gap: 2px; align-items: center; }
+#sound-packs-dialog .pack-destination label { display: flex; align-items: center; gap: 2px; color: #c6dba7; font-size: .68rem; }
+#sound-packs-dialog .pack-destination select { min-height: 38px; width: 43px; padding: 2px; font: .72rem ui-monospace, monospace; }
+#sound-packs-dialog .pack-dest-bank select { width: 37px; }
+#sound-packs-dialog .pack-batch { display: flex; align-items: center; gap: 7px; }
+#sound-packs-dialog .pack-send-all { flex: 1; min-width: 0; }
+#sound-packs-dialog .pack-sample-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sound-packs-dialog .pack-sample .pack-send { flex-basis: 36px; }
+#sound-packs-dialog .pack-category, #sound-packs-dialog .pack-folder, #sound-packs-dialog .pack-folder-tools, #sound-packs-dialog .pack-batch { min-width: 0; }
+#sound-packs-dialog .pack-folder-tools { grid-template-columns: minmax(0, 1fr); }
+#sound-packs-dialog .pack-sample-name { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.2; }
+#sound-packs-dialog .pack-sample-name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #a8bd9f; font-size: .63rem; }
