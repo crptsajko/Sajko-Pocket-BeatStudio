@@ -19,7 +19,7 @@ import { openStorage, migrateProject, readProject, writeProject } from './storag
 import { createTransport } from './transport.js?v=fx.1';
 import { createTapTempo } from './tap-tempo.js';
 import { connectImporter } from './import-dialog.js?v=sajko.1';
-import { connectChopper } from './chop-editor.js?v=history.1';
+import { connectChopper } from './chop-editor.js?v=sample-tools.1';
 import { connectArranger } from './arranger.js?v=sequence.1';
 import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
 import { createKitLibrary, kits } from './kits.js?v=sajko.1';
@@ -235,7 +235,9 @@ async function initializeStudio() {
     $('faders-page').hidden = page !== 'mixer';
     $('effects-page').hidden = page !== 'effects';
     pageButtons.forEach((node) => node.setAttribute('aria-pressed', node.dataset.page === page));
-    $('sample-edit').hidden = page !== 'sample';
+    $('sample-edit').hidden = $('wave-modes').hidden = $('sample-source-pad').hidden = page !== 'sample';
+    $('sample-pad').hidden = page === 'sample';
+    (page === 'sample' ? $('sample-project-controls') : $('studio-controls-home')).append($('studio-controls'));
     (page === 'sample' ? $('editor-timeline-slot') : $('sample-panel').querySelector('.sample-panel-body')).append($('sample-timeline'));
     if (page === 'pads' || page === 'sample') {
       updatePads();
@@ -360,8 +362,19 @@ async function initializeStudio() {
     $('pads').append(node);
     return node;
   });
+  function showSampleOptions(active) {
+    for (const name of ['edit', 'chop']) {
+      const expanded = name === active;
+      $('sample-' + name + '-toggle').setAttribute('aria-expanded', expanded);
+      $('sample-' + name + '-options').hidden = !expanded;
+    }
+  }
+  for (const name of ['edit', 'chop']) {
+    const toggle = $('sample-' + name + '-toggle');
+    toggle.addEventListener('click', () => showSampleOptions(toggle.getAttribute('aria-expanded') === 'true' ? null : name));
+  }
   const editorBankButtons = BANKS.map((letter, index) => {
-    const node = button('bank-button', 'Destination bank ' + letter, () => { editorBank = index; updatePads(); });
+    const node = button('bank-button', 'Destination bank ' + letter, () => { editorBank = index; updatePads(); chopper.destinationChanged(); });
     node.textContent = letter;
     $('editor-banks').append(node);
     return node;
@@ -402,7 +415,7 @@ async function initializeStudio() {
       node.setAttribute('aria-label', levels === 'off' ? padLabel(pad) + ' · ' + name : getName(selected) + ' · ' + levelLabel);
       node.setAttribute('aria-pressed', levels === 'off' && pad === selected);
     });
-    $('editor-pads-title').textContent = 'Bank ' + BANKS[editorBank] + ' / pads';
+    $('editor-pads-title').textContent = 'Bank ' + BANKS[editorBank] + ' pads';
     editorBankButtons.forEach((node, index) => node.setAttribute('aria-pressed', String(index === editorBank)));
     editorPadButtons.forEach((node, slot) => {
       const pad = editorBank * BANK_SIZE + slot;
@@ -472,11 +485,13 @@ async function initializeStudio() {
     $('picker-banks').replaceChildren(...bankChoices);
     $('picker-pads').replaceChildren(...padChoices);
   }
-  $('pad-display').addEventListener('click', () => {
+  function openPadPicker() {
     renderPadPicker(bank);
     picker.showModal();
     $('picker-pads').querySelector('[aria-pressed="true"]')?.focus();
-  });
+  }
+  $('pad-display').addEventListener('click', openPadPicker);
+  $('sample-source-pad').addEventListener('click', openPadPicker);
 
   function strike(pad, token, midiVelocity) {
     if (chopper.assignTo(pad)) return;
@@ -587,6 +602,8 @@ async function initializeStudio() {
     $('sample-timeline').style.setProperty('--pad-color', 'var(' + padInk(selected) + ')');
     $('sample-panel-name').textContent = padLabel(selected) + ' · ' + sample.name;
     $('sample-pad').textContent = 'PAD ' + padLabel(selected);
+    $('sample-source-pad').textContent = 'PAD ' + padLabel(selected) + ' ▾';
+    $('sample-source-pad').setAttribute('aria-label', 'Choose source pad · ' + padLabel(selected));
     $('sample-name').textContent = sample.name;
     const source = $('sample-source');
     source.hidden = !sample.source;
@@ -599,7 +616,7 @@ async function initializeStudio() {
     }
     $('wave-duration').textContent = sample === empty ? 'Drop audio here' : duration(sample).toFixed(2) + ' s';
     $('audition').disabled = sample === empty;
-    $('chop-tools').disabled = $('trim-mode').disabled = $('stem-open').disabled = sample === empty;
+    $('chop-tools').disabled = $('wave-modes').disabled = $('stem-open').disabled = sample === empty;
     $('trim-start').hidden = $('trim-end').hidden = sample === empty;
     for (const key of ['reverse', 'loop']) {
       $('sample-' + key).disabled = sample === empty;
@@ -1476,6 +1493,7 @@ async function initializeStudio() {
   const chopper = connectChopper({
     pad: () => selected,
     padHasSound: hasSound,
+    destinationBank: () => editorBank,
     onCutsChange: queueSave,
     trim: settings,
     inset: WAVE_INSET,
@@ -1486,6 +1504,8 @@ async function initializeStudio() {
     playTrim: () => { stopSamplePreview(); return transport.audition(selected, { ...settings(), reverse: false, pitch: 0, fitBeats: 0 }); },
     onAudioError: audioError,
     onAssignMode: () => {
+      $('editor-pad-picker').open = true;
+      showSampleOptions(null);
       if (levels === 'off') return;
       levels = 'off';
       $('levels-mode').value = 'off';

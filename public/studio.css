@@ -880,15 +880,13 @@ footer strong { color: var(--text); }
 }
 
 #sample-panel { margin-bottom: 10px; padding: 8px 10px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 7px; }
-#sample-panel > summary, #sample-edit > summary { min-height: 38px; padding: 8px 0; cursor: pointer; font-weight: 700; }
+#sample-panel > summary { min-height: 38px; padding: 8px 0; cursor: pointer; font-weight: 700; }
 #sample-panel > summary svg { display: inline-block; vertical-align: middle; }
 #sample-panel-name { margin-left: 8px; color: var(--muted); font-size: .82em; overflow-wrap: anywhere; }
 .sample-panel-body { padding-top: 4px; }
 .sample-identity .sample-actions .secondary { min-height: 32px; padding: 4px 8px; }
 @media (max-width: 540px) { .sample-identity { flex-wrap: wrap; } }
 #sample-panel .waveform { height: clamp(108px, 19vh, 210px); }
-#sample-edit { margin-top: 8px; padding: 0 8px 8px; border: 1px solid var(--line); border-radius: 7px; }
-#sample-edit > summary { color: var(--text); }
 
 .pad-wave { position: relative; flex: 1; align-self: stretch; min-height: 12px; }
 .pad-wave svg { display: block; width: 100%; height: 100%; position: absolute; fill: none; stroke: currentColor; opacity: .68; }
@@ -1135,49 +1133,47 @@ footer strong { color: var(--text); }
   #mixer-insert-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* Dedicated sample workstation; the waveform is shared with the Pads page. */
-.sample-editor { margin-bottom: 14px; padding: clamp(12px, 2vw, 20px); background: linear-gradient(145deg, var(--case), var(--panel)); box-shadow: inset 0 1px 0 #ffffff20, 0 8px 22px #0002; }
-.sample-editor-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
-.sample-editor-header h2 { margin: 4px 0; font-size: clamp(19px, 2.5vw, 25px); }
-.sample-editor-header p, .sample-editor-pads p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
-.sample-editor-kicker, .sample-editor-badge, .sample-module-title span { color: var(--muted); font: 10px var(--mono); letter-spacing: .12em; }
-.sample-editor-badge { border: 1px solid var(--line); border-radius: 5px; padding: 7px; white-space: nowrap; }
-.sample-editor-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 265px); gap: 12px; margin-top: 14px; align-items: start; }
-.sample-editor-main, .sample-editor-pads { min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--inset); }
+/* Sample tools and destinations stay together around the shared waveform. */
+.sample-editor { margin-bottom: 14px; padding: clamp(8px, 2vw, 16px); background: var(--panel); }
+.sample-editor > h2.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sample-editor-main { min-width: 0; }
 .sample-editor-main .sample-identity { flex-wrap: wrap; }
-.sample-editor-main .waveform { height: clamp(180px, 26vw, 290px); background: var(--scope); }
+#sample-source-pad { min-height: 36px; border: 1px solid var(--line); }
+#sample-project-controls { margin-top: 8px; }
+#sample-project-controls summary { min-height: 38px; padding: 7px 0; cursor: pointer; font-size: 12px; }
+.sample-editor-main .wave-toolbar label:has(input:disabled) { display: none; }
+.sample-editor-main .waveform { height: clamp(120px, 25vh, 250px); background: var(--scope); }
 .sample-editor-main .waveform.is-chopping:is([data-chop-mode="listen"], [data-chop-mode="assign"]) .chop-markers { z-index: 2; }
-.sample-editor-main .sample-edit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 10px; margin-top: 14px; padding: 12px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
-.sample-module { min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
-.sample-module-hint { color: var(--muted); font-size: 11px; line-height: 1.4; }
-.sample-module-title { display: grid; gap: 4px; margin-bottom: 10px; }
-.sample-module-title strong { color: var(--text); font-size: 14px; }
+.sample-wave-modes { min-width: 0; margin: 4px 0; padding: 0; border: 0; }
+.sample-wave-modes button { min-height: 44px; padding: 5px 9px; }
+#sample-edit { display: grid; gap: 7px; margin: 4px 0 0; padding: 0; border: 0; }
+.sample-options, .slice-routing { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.sample-options button, .slice-routing button, .slice-routing select { min-height: 44px; }
+.sample-options [aria-expanded="true"] { border-color: var(--accent-edge); background: var(--selected); }
+.sample-module, .sample-destinations { min-width: 0; padding: 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--inset); }
+.sample-tool-note { margin: 4px 0; color: var(--muted); font-size: 12px; }
+.sample-tool-note:empty, #chop-pieces:empty { display: none; }
 .sample-editor-main .chop-tools { min-width: 0; margin: 0; padding: 0; border: 0; }
-.sample-editor-main .wave-edits { margin-top: 12px; }
-.sample-editor-pads p { margin-bottom: 10px; }
-#editor-banks { display: flex; gap: 5px; margin-bottom: 8px; }
-#editor-pads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
-.editor-pad { min-width: 0; min-height: 54px; display: grid; align-content: center; gap: 3px; padding: 5px; border: 1px solid var(--line); border-radius: 5px; color: var(--text); background: var(--button); text-align: left; }
-.editor-pad strong { font: 700 10px var(--mono); }
+.sample-editor-main .wave-edits { margin: 0; }
+#editor-banks { display: flex; gap: 3px; }
+#editor-banks button { min-width: 38px; padding-inline: 5px; }
+.slice-routing label { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; }
+#chop-start-pad { min-width: 0; padding: 4px; color: var(--text); background: var(--button); border: 1px solid var(--line); border-radius: 5px; }
+#editor-pad-picker summary { display: list-item; min-height: 30px; padding: 5px 0; cursor: pointer; font-size: 12px; }
+#editor-pads, #chop-pieces { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+#chop-pieces { margin: 0; }
+#chop-pieces button { min-height: 36px; padding: 3px 0; }
+.editor-pad { min-width: 0; min-height: 44px; display: grid; align-content: center; gap: 3px; padding: 4px; border: 1px solid var(--line); border-radius: 5px; color: var(--text); background: var(--button); text-align: left; }
+.editor-pad strong { font: 700 11px var(--mono); }
 .editor-pad span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 10px; color: var(--muted); }
 .editor-pad[aria-pressed="true"] { border-color: var(--accent-edge); background: var(--selected); }
 .editor-pad.slice-drop { outline: 2px solid var(--accent-edge); outline-offset: -2px; }
-#slice-destination { width: min(460px, calc(100% - 28px)); max-height: 90vh; overflow-y: auto; }
-#slice-destination-banks { display: flex; gap: 5px; margin-bottom: 10px; }
-#slice-destination-pads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
-#slice-destination-pads .editor-pad:disabled { opacity: .45; }
-#slice-destination-status { min-height: 2.5em; }
-@media (max-width: 1100px) {
-  .sample-editor-main .sample-edit { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 850px) {
-  .sample-editor-layout { grid-template-columns: minmax(0, 1fr); }
-  #editor-pads { grid-template-columns: repeat(8, minmax(0, 1fr)); }
-}
-@media (max-width: 520px) {
-  .sample-editor-badge { display: none; }
+@media (max-width: 540px) {
+  .sample-wave-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .sample-wave-modes button { padding-inline: 2px; font-size: 11px; }
+  .sample-editor-main .waveform { height: clamp(112px, 16vh, 145px); }
+  #editor-banks button { min-width: 31px; }
   #editor-pads { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .sample-editor-main .waveform { height: 170px; }
 }
 
 .sample-preview-controls { display: flex; flex-wrap: wrap; gap: 4px; }
