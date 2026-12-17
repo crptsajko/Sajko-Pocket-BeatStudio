@@ -121,3 +121,16 @@ test('a working sample round trips without occupying a pad or changing saved pad
   new Uint8Array(wrongVersion)[4] = 4;
   assert.throws(() => readProjectFile(wrongVersion), /not a valid/);
 });
+
+test('cleared factory pads and project confirmation preference survive export and import', async () => {
+  const project = upgradeProject(makeProject());
+  project.kits[0] = 'factory';
+  project.samples[0] = { name: 'Empty pad', rate: 32000, channels: [new Float32Array(1)], empty: true };
+  project.padClearNoConfirm = true;
+  project.patterns[0][0] = 5;
+  const reopened = readProjectFile(await writeProjectFile(project).arrayBuffer());
+  assert.equal(reopened.samples[0].empty, true);
+  assert.equal(reopened.samples[0].channels[0][0], 0);
+  assert.equal(reopened.padClearNoConfirm, true);
+  assert.equal(reopened.patterns[0][0], 5);
+});

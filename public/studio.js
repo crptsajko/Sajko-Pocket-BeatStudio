@@ -13,7 +13,7 @@ import { icon } from './icons.js?v=history.1';
 import { bindScrub } from './scrub.js';
 import { makeProject, newProjectId, projectAddress, showProjectMenu } from './project-menu.js?v=setup.1';
 import { connectProjectSetup } from './project-setup.js?v=sajko.1';
-import { createProjectHistory } from './project-history.js?v=sample-workflow.1';
+import { createProjectHistory } from './project-history.js?v=pad-tools.1';
 import { serializeSaves } from './save-queue.js';
 import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=sample-workflow.1';
 import { createTransport } from './transport.js?v=sample-workflow.1';
@@ -34,7 +34,7 @@ import { REPEAT_RATES } from './note-repeat.js';
 import { connectPadKnobs } from './pad-knobs.js?v=fx.1';
 import { connectMixer } from './mixer-ui.js?v=fx.1';
 import { connectRangeReset } from './range-reset.js?v=mixer.2';
-import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=spbm.1';
+import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=pad-tools.1';
 import { decodeSample } from './sample-import.js';
 
 async function initializeStudio() {
@@ -131,8 +131,8 @@ async function initializeStudio() {
   let savedVersion = 0;
   const flashes = new Map();
   const waveforms = new WeakMap();
-  const hasSound = (pad) => Boolean(project.samples[pad]) || project.kits[bankOf(pad)] !== 'empty';
-  const getSample = (pad) => project.samples[pad] ?? (hasSound(pad) ? library.sample(project.kits[bankOf(pad)], pad % BANK_SIZE) : null);
+  const hasSound = (pad) => project.samples[pad]?.empty ? false : Boolean(project.samples[pad]) || project.kits[bankOf(pad)] !== 'empty';
+  const getSample = (pad) => hasSound(pad) ? project.samples[pad] ?? library.sample(project.kits[bankOf(pad)], pad % BANK_SIZE) : null;
   const getName = (pad) => project.samples[pad]?.name ?? (hasSound(pad) ? library.title(project.kits[bankOf(pad)], pad % BANK_SIZE) : 'Empty pad');
   const settings = () => project.settings[selected];
   const showingDraft = () => page === 'sample' && editingDraft && Boolean(project.draft);
@@ -350,6 +350,78 @@ async function initializeStudio() {
   $('pads').addEventListener('contextmenu', (event) => {
     if (event.target.closest('.pad')) event.preventDefault();
   });
+  let eraseMode = false;
+  let actionPad = null;
+  let padClearTarget = null;
+  const pressTimers = new Map();
+  function cancelPadTimer(pointer) {
+    const press = pressTimers.get(pointer);
+    if (press) clearTimeout(press.timer);
+    pressTimers.delete(pointer);
+  }
+  function openPadActions(pad) {
+    selectPad(pad);
+    actionPad = pad;
+    $('pad-actions-title').textContent = 'Pad ' + padLabel(pad);
+    $('pad-actions').showModal();
+  }
+  function requestClearPad(pad) {
+    if (!hasSound(pad)) { announce('Pad ' + padLabel(pad) + ' is already empty.'); return; }
+    if (project.padClearNoConfirm === true) { clearPad(pad); return; }
+    padClearTarget = pad;
+    $('pad-clear-title').textContent = 'Clear pad ' + padLabel(pad) + '?';
+    $('pad-clear-description').textContent = 'Remove ' + getName(pad) + ' from this pad? Sequencer notes and mixer settings will remain. Undo can restore the sound.';
+    $('pad-clear-skip').checked = false;
+    $('pad-clear-confirm').returnValue = '';
+    $('pad-clear-confirm').showModal();
+  }
+  function clearPad(pad) {
+    transport.stopPad(pad);
+    if (pad === selected) stopSamplePreview();
+    if (lastEdit?.pad === pad) lastEdit = undefined;
+    project.samples[pad] = { name: 'Empty pad', rate: 32000, channels: [new Float32Array(1)], empty: true };
+    queueSave();
+    updatePads();
+    if (page === 'pads' || page === 'sample') updateEditor();
+    renderGrid(true);
+    arranger.render();
+    if (page === 'mixer') mixer.renderFaders();
+    if (page === 'effects') mixer.renderEffects();
+    announce('Pad ' + padLabel(pad) + ' cleared. Undo restores its sound.');
+  }
+  $('pad-clear-confirm').addEventListener('close', () => {
+    const pad = padClearTarget;
+    padClearTarget = null;
+    if (pad === null || $('pad-clear-confirm').returnValue !== 'clear') return;
+    if ($('pad-clear-skip').checked) project.padClearNoConfirm = true;
+    clearPad(pad);
+  });
+  $('pad-erase').addEventListener('click', () => {
+    eraseMode = !eraseMode;
+    $('pad-erase').setAttribute('aria-pressed', String(eraseMode));
+    $('pad-tool-hint').textContent = eraseMode ? 'Tap a pad to clear its sound.' : 'Hold a pad for more options.';
+  });
+  const goPad = (pad, destination) => {
+    selectPad(pad);
+    if (destination === 'sample') editingDraft = false;
+    showPage(destination);
+    document.querySelector('[data-page="' + destination + '"]').focus({ preventScroll: true });
+  };
+  $('pad-tool-sample').addEventListener('click', () => goPad(selected, 'sample'));
+  $('pad-tool-mixer').addEventListener('click', () => goPad(selected, 'mixer'));
+  $('pad-tool-more').addEventListener('click', () => openPadActions(selected));
+  for (const [id, destination] of [['pad-action-sample', 'sample'], ['pad-action-mixer', 'mixer'], ['pad-action-effects', 'effects']]) {
+    $(id).addEventListener('click', () => {
+      const pad = actionPad;
+      $('pad-actions').close();
+      if (pad !== null) { goPad(pad, destination); if (destination === 'effects') mixer.setScope('pad'); }
+    });
+  }
+  $('pad-action-clear').addEventListener('click', () => {
+    const pad = actionPad;
+    $('pad-actions').close();
+    if (pad !== null) requestClearPad(pad);
+  });
   const keyToken = (event) => 'key:' + (event.code || event.key);
   const padButtons = padSlots(0).map((slot) => {
     const node = document.createElement('button');
@@ -358,15 +430,42 @@ async function initializeStudio() {
     node.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
       node.setPointerCapture(event.pointerId);
-      strike(bank * BANK_SIZE + slot, event.pointerId);
+      const pad = bank * BANK_SIZE + slot;
+      if (eraseMode) {
+        pressTimers.set(event.pointerId, { pad, erase: true });
+        return;
+      }
+      strike(pad, event.pointerId);
+      if (levels !== 'off') return;
+      const press = { pad, x: event.clientX, y: event.clientY };
+      press.timer = setTimeout(() => {
+        if (pressTimers.get(event.pointerId) !== press || page !== 'pads') return;
+        pressTimers.delete(event.pointerId);
+        transport.release(event.pointerId);
+        transport.stopPad(pad);
+        openPadActions(pad);
+      }, 650);
+      pressTimers.set(event.pointerId, press);
+    });
+    node.addEventListener('pointermove', (event) => {
+      const press = pressTimers.get(event.pointerId);
+      if (press && !press.erase && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 12) cancelPadTimer(event.pointerId);
     });
     for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-      node.addEventListener(eventName, (event) => transport.release(event.pointerId));
+      node.addEventListener(eventName, (event) => {
+        const press = pressTimers.get(event.pointerId);
+        cancelPadTimer(event.pointerId);
+        transport.release(event.pointerId);
+        if (eventName === 'pointerup' && press?.erase && page === 'pads') requestClearPad(press.pad);
+      });
     }
     node.addEventListener('keydown', (event) => {
       if (event.key !== ' ' && event.key !== 'Enter') return;
       event.preventDefault();
-      if (!event.repeat) strike(bank * BANK_SIZE + slot, keyToken(event));
+      if (!event.repeat) {
+        if (eraseMode) requestClearPad(bank * BANK_SIZE + slot);
+        else strike(bank * BANK_SIZE + slot, keyToken(event));
+      }
     });
     node.addEventListener('keyup', (event) => {
       if (event.key === ' ' || event.key === 'Enter') event.preventDefault();
@@ -374,6 +473,7 @@ async function initializeStudio() {
     node.addEventListener('click', (event) => {
       if (event.detail !== 0) return;
       // Accessibility activation has no keyup; treat it as a brief tap.
+      if (eraseMode) { requestClearPad(bank * BANK_SIZE + slot); return; }
       const token = Symbol();
       const mode = strike(bank * BANK_SIZE + slot, token);
       if (mode === 'hold' || mode === 'repeat') setTimeout(() => transport.release(token), 120);
@@ -1488,7 +1588,10 @@ async function initializeStudio() {
     } else if (!event.shiftKey && preferences.keyboardPads) {
       const key = event.key.toLowerCase();
       const pad = key.length === 1 ? KEYS.indexOf(key) : -1;
-      if (pad >= 0 && page === 'pads') strike(bank * BANK_SIZE + pad, keyToken(event));
+      if (pad >= 0 && page === 'pads') {
+        if (eraseMode) requestClearPad(bank * BANK_SIZE + pad);
+        else strike(bank * BANK_SIZE + pad, keyToken(event));
+      }
     }
   });
 

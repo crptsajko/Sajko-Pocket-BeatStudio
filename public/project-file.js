@@ -85,6 +85,7 @@ function validProject(data) {
     validNotes(data.notes, MAX_STRAIGHT_STEPS) && validNotes(data.tripletNotes, MAX_TRIPLET_STEPS) &&
     sized(data.song, LANES.length, (lane) => Array.isArray(lane) && (lane.length === 8 || lane.length === BARS) &&
       lane.every((pattern) => integer(pattern, -1, 3))) &&
+    optional(data.padClearNoConfirm, bool) &&
     optional(data.patternLengths, (lengths) => sized(lengths, 4, (length) => [1, 2, 4].includes(length))) &&
     optional(data.extraBars, (bars) => sized(bars, 4, (items) => sized(items, PATTERN_BARS - 1, bar))) &&
     optional(data.meter, (value) => ['2/4', '3/4', '4/4', '5/4', '6/8', '7/8'].includes(value)) &&
@@ -135,14 +136,14 @@ export function writeProjectFile(project) {
   const parts = [];
   let length = 0;
   for (const [key, sample] of Object.entries({ ...samples, ...(draft && { [DRAFT_ASSET]: draft.sample }) })) {
-    const { name, rate, channels, source } = sample;
+    const { name, rate, channels, source, empty } = sample;
     const frames = channels[0].length;
     for (const channel of channels) {
       length += channel.byteLength;
       if (length > MAX_PROJECT_FILE) throw new Error('This project is too large for a portable file (64 MB limit).');
       parts.push(channelBytes(channel));
     }
-    entries.push({ pad: Number(key), name, rate, frames, channels: channels.length, source: sourceDetails(source),
+    entries.push({ pad: Number(key), name, rate, frames, channels: channels.length, source: sourceDetails(source), ...(empty === true && { empty: true }),
       ...(Number(key) === DRAFT_ASSET && { settings: draft.settings }) });
   }
   const header = new TextEncoder().encode(JSON.stringify({ data, entries }));
@@ -175,7 +176,7 @@ export function readProjectFile(buffer) {
   for (const entry of meta.entries) {
     const isDraft = entry?.pad === DRAFT_ASSET;
     if (!object(entry) || (isDraft ? !hasDraft || draft || !pad(entry.settings) : !integer(entry.pad, 0, PAD_COUNT - 1) || samples[entry.pad]) || !text(entry.name, 400) ||
-      !integer(entry.rate, 8000, 192000) || !integer(entry.frames, 1, entry.rate * 60) || !integer(entry.channels, 1, 2) ||
+      !optional(entry.empty, bool) || (isDraft && entry.empty === true) || !integer(entry.rate, 8000, 192000) || !integer(entry.frames, 1, entry.rate * 60) || !integer(entry.channels, 1, 2) ||
       offset + entry.frames * entry.channels * 4 > buffer.byteLength) throw bad();
     const channels = [];
     for (let ch = 0; ch < entry.channels; ch++) {
@@ -187,7 +188,7 @@ export function readProjectFile(buffer) {
       offset += entry.frames * 4;
     }
     const source = sourceDetails(entry.source);
-    const sample = { name: entry.name, rate: entry.rate, channels, ...(source && { source }) };
+    const sample = { name: entry.name, rate: entry.rate, channels, ...(entry.empty === true && { empty: true }), ...(source && { source }) };
     if (isDraft) draft = { sample, settings: entry.settings };
     else samples[entry.pad] = sample;
   }

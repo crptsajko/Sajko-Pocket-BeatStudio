@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.10-scroll.1">
-  <script type="module" src="studio.js?v=0.14.10-scroll.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.11-pads.1">
+  <script type="module" src="studio.js?v=0.14.11-pads.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -261,6 +261,13 @@
           <div id="pad-fx-knobs" role="group" aria-label="Quick controls for the selected pad"></div>
         </details>
         <div class="pads" id="pads" aria-label="Sample pads"></div>
+        <div class="pad-tools" role="group" aria-label="Pad tools">
+          <button type="button" id="pad-erase" class="secondary" aria-pressed="false" title="Erase: tap a pad to clear its sound"><span data-icon="trash"></span> Erase</button>
+          <button type="button" id="pad-tool-sample" class="secondary"><span data-icon="wave"></span> Sample</button>
+          <button type="button" id="pad-tool-mixer" class="secondary">Mixer</button>
+          <button type="button" id="pad-tool-more" class="secondary" aria-haspopup="dialog">More ▾</button>
+          <span id="pad-tool-hint">Hold a pad for more options.</span>
+        </div>
         <div class="pad-performance">
           <label class="pad-tune" for="pad-pitch"><strong>Pitch</strong><span id="tune-pad"></span><input id="pad-pitch" type="range" min="-24" max="24" step="1" value="0"><output id="pad-pitch-value" for="pad-pitch">0 st</output></label>
           <div class="pad-modes" role="group" aria-label="Live pad playback" aria-describedby="pad-mode-hint">
@@ -442,6 +449,21 @@
     </div>
     <p class="file-status" id="output-status" role="status"></p>
     <div class="file-button-row"><button type="button" class="secondary" id="output-render">Render audio</button><a id="output-download" class="export file-download" hidden></a><button id="output-native" class="export" type="button" hidden></button></div>
+  </dialog>
+  <dialog id="pad-actions" aria-labelledby="pad-actions-title">
+    <div class="dialog-heading"><h2 id="pad-actions-title">Pad actions</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close pad actions" data-icon="close"></button></form></div>
+    <div class="pad-actions-list">
+      <button type="button" class="secondary" id="pad-action-sample">Edit sample</button>
+      <button type="button" class="secondary" id="pad-action-mixer">Edit in mixer</button>
+      <button type="button" class="secondary" id="pad-action-effects">Edit effects</button>
+      <button type="button" class="secondary" id="pad-action-clear">Clear pad</button>
+    </div>
+  </dialog>
+  <dialog id="pad-clear-confirm" aria-labelledby="pad-clear-title">
+    <div class="dialog-heading"><h2 id="pad-clear-title">Clear pad?</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close" data-icon="close"></button></form></div>
+    <p id="pad-clear-description"></p>
+    <label><input type="checkbox" id="pad-clear-skip"> Don't ask again in this project</label>
+    <form method="dialog" class="dialog-actions"><button type="submit" class="secondary">Cancel</button><button type="submit" class="export" value="clear">Clear pad</button></form>
   </dialog>
   <dialog id="pad-picker" aria-labelledby="pad-picker-title">
     <div class="dialog-heading"><h2 id="pad-picker-title">Select pad</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close pad picker" data-icon="close"></button></form></div>

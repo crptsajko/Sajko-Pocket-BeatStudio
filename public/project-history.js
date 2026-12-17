@@ -53,8 +53,10 @@ export function createProjectHistory(project, { limit = 30, maxAudioBytes = 128 
       const { data, samples, draft } = entries[cursor];
       const bank = project.bank;
       const active = project.active;
+      const padClearNoConfirm = project.padClearNoConfirm;
       for (const key of Object.keys(project)) delete project[key];
       Object.assign(project, structuredClone(data), { samples: { ...samples }, bank, active },
+        padClearNoConfirm === undefined ? {} : { padClearNoConfirm },
         draft && { draft: { sample: draft.sample, settings: structuredClone(draft.settings) } });
       return true;
     },

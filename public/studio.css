@@ -1290,3 +1290,10 @@ dialog:has(.dialog-scroll-anchor)::-webkit-scrollbar { display: none; }
 .clip-destinations { display: flex; flex-wrap: wrap; gap: 6px; }
 .clip-destinations button { flex: 1; min-height: 40px; padding-inline: 6px; }
 .video-external-link { display: inline-block; padding: 8px 0; font-size: 12px; }
+
+.pad-tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+.pad-tools button { min-height: 36px; }
+#pad-erase[aria-pressed="true"] { color: #fff; background: #9a3446; border-color: #ff8092; }
+#pad-tool-hint { color: var(--muted); font-size: 11px; }
+.pad-actions-list { display: grid; gap: 7px; margin-top: 12px; }
+.pad-actions-list button { min-height: 44px; }

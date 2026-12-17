@@ -135,7 +135,16 @@ For the web development server, run `npm start` and open [http://localhost:3000]
 
 <!-- coderabbit-ai-generated-section:v1:386e0c8c2ce9a46add64e2d9b84ee4984eaba0a873e0a08bd313c40b36c1018a -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:08cc4aa8fea68f2a17ed5c544ca6db2feedf659b8781cdc1fedaef639602ea08 -->
+
 - In **Pads**, **Import to pad** loads a sound directly on the selected pad. In **Sample Editor**, Import and Mic open a working sample. For built-in sounds and search results in **Find Sample**, choose **Send to pad** or **Send to Sample Editor**. In the editor, play the working sample, use **Assign to pad** for the current trim (Gate), or use **Chop options** to slice it. Each project keeps one working sample and its edit settings, including in a portable `.spbm` file. Loading a new working sample replaces the previous one; Undo restores it. New files with a working sample need a build that supports project format 5.
+
+- In Pads, select **Erase** and tap a pad to remove its sound. The confirmation can be disabled for that project. Patterns and mixer settings remain; use Undo to restore the sound.
+- Hold a pad for its action menu, or use **More** for the selected pad, to open Sample Editor, Mixer, Effects, or clear the pad. Short pad presses continue playing normally.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 

@@ -5,7 +5,7 @@ import { TICKS_PER_QUARTER } from './rhythm.js';
 import { zipTracks } from './track-zip.js';
 import { encodeWav, renderAudio } from './audio.js?v=sample-workflow.1';
 import { encodeMp3 } from './encode-mp-three.js';
-import { MAX_PROJECT_FILE, readProjectFile, writeProjectFile } from './project-file.js?v=sample-workflow.1';
+import { MAX_PROJECT_FILE, readProjectFile, writeProjectFile } from './project-file.js?v=pad-tools.1';
 import { newProjectId, projectAddress } from './project-menu.js?v=0.11.0';
 import { writeProject } from './storage.js?v=sample-workflow.1';
 import { icon } from './icons.js?v=menu.1';
