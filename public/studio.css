@@ -1373,3 +1373,24 @@ dialog:has(.dialog-scroll-anchor)::-webkit-scrollbar { display: none; }
 #sound-packs-dialog .pack-sample-actions button, #sound-packs-dialog .pack-remove { min-height: 40px; border-radius: 3px; padding: 7px 10px; font: inherit; font-size: .78rem; }
 #sound-packs-dialog .pack-send { background: #d3a35b; color: #16160f; border: 1px solid #f1ca81; font-weight: 700; }
 #sound-packs-dialog #packs-status { color: #e9d199; font-size: .72rem; margin: 0; }
+
+/* File-list layout for the sample browser. */
+#sound-packs-dialog { background: #171b1a; border-color: #8b8e78; box-shadow: 0 24px 65px #000c, inset 0 0 0 3px #343b35; }
+#sound-packs-dialog .pack-category { background: #18211b; border-color: #485d4b; }
+#sound-packs-dialog .pack-category > summary { padding: 10px; color: #d4e8b3; }
+#sound-packs-dialog .pack-folder { background: #111a13; border-color: #53604b; }
+#sound-packs-dialog .pack-folder > summary { padding: 9px; }
+#sound-packs-dialog .pack-samples { padding: 0 6px 6px; }
+#sound-packs-dialog .pack-folder-tools { display: grid; gap: 5px; padding: 5px 2px 8px; }
+#sound-packs-dialog .pack-send-all { min-height: 40px; padding: 6px 10px; text-align: left; border: 1px solid #cfaa70; border-radius: 3px; background: #775b37; color: #fff1d0; font: 700 .76rem ui-monospace, monospace; }
+#sound-packs-dialog .pack-credits { border: 1px solid #384a3c; color: #bbd1a9; font-size: .7rem; }
+#sound-packs-dialog .pack-credits summary { padding: 8px; }
+#sound-packs-dialog .pack-credits ul { margin: 0; padding: 0 8px 8px 25px; max-height: 180px; overflow: auto; }
+#sound-packs-dialog .pack-credits li { margin: 5px 0; overflow-wrap: anywhere; }
+#sound-packs-dialog .pack-credits a { color: #e9ce8f; }
+#sound-packs-dialog .pack-credits p { margin: 6px 8px; }
+#sound-packs-dialog .pack-sample { display: flex; flex-wrap: nowrap; gap: 4px; padding: 0; border-top: 1px solid #314236; }
+#sound-packs-dialog .pack-sample-name { flex: 1 1 auto; min-width: 0; min-height: 38px; padding: 4px 7px; text-align: left; overflow-wrap: anywhere; background: transparent; border: 0; border-radius: 0; color: #e3efd9; font: 400 .76rem ui-monospace, monospace; }
+#sound-packs-dialog .pack-sample-name::before { content: '♪ '; color: #a6c987; }
+#sound-packs-dialog .pack-sample-name:hover, #sound-packs-dialog .pack-sample-name:focus-visible { background: #314837; }
+#sound-packs-dialog .pack-sample .pack-send { flex: 0 0 42px; min-height: 38px; padding: 4px; margin: 0; border: 0; border-left: 1px solid #485b45; border-radius: 0; color: #f2d497; background: #26382a; font: 700 1rem ui-monospace, monospace; }

@@ -2,13 +2,13 @@ import { curatedFolders, curatedSoundPacks } from './curated-library.js?v=2';
 import { makeDemoProject } from './demo-project.js?v=credits.1';
 import { connectAppearance, padInk, themeColors } from './appearance.js?v=menu.1';
 import { connectMidi } from './midi.js';
-import { connectSoundPacks } from './sound-packs.js?v=browser.1';
+import { connectSoundPacks } from './sound-packs.js?v=browser.2';
 import { connectStems } from './stem-ui.js?v=sajko.1';
 import { connectPreferences } from './studio-preferences.js?v=menu.1';
 import { connectGuide } from './guide.js?v=guide.1';
 import { BANKS, BANK_SIZE, bankOf, padSlots, padLabel } from './banks.js';
 import {
-  PATTERNS, KEYS, DEFAULT_TRACKS, clamp, duration, emptyPattern,
+  PATTERNS, KEYS, DEFAULT_TRACKS, BUILTIN_SOURCE, clamp, duration, emptyPattern,
   defaultSettings, renderPattern, click,
 } from './audio.js?v=credits.1';
 import { icon } from './icons.js?v=sample-transport.1';
@@ -1868,10 +1868,15 @@ async function initializeStudio() {
   connectSoundPacks({ $, preview: previewSample, getSelected: () => selected,
     curated: curatedSoundPacks(),
     factory: kits.map((kit) => ({ ...kit, items: Array.from({ length: BANK_SIZE }, (_, slot) => ({
-      name: library.title(kit.id, slot), detail: 'Sajko · synthesized',
+      name: library.title(kit.id, slot), source: BUILTIN_SOURCE,
       getSample: () => library.sample(kit.id, slot),
     })) })),
     padName: (pad) => hasSound(pad) ? getName(pad) : '',
+    installPack(entries) {
+      installSamples(entries);
+      selectPad(entries[0].pad);
+      announce('Loaded ' + entries.length + ' sounds.');
+    },
     install(sample, pad) {
       loadOnPad(pad, sample);
       selectPad(pad);

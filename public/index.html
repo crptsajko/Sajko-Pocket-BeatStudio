@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.20-browser.1">
-  <script type="module" src="studio.js?v=0.14.20-browser.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.21-browser.1">
+  <script type="module" src="studio.js?v=0.14.21-browser.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -606,7 +606,7 @@
   </dialog>
   <dialog id="sound-packs-dialog" aria-labelledby="sound-packs-title">
     <div class="dialog-heading"><div><p class="pack-kicker">SAJKO // SAMPLE BROWSER</p><h2 id="sound-packs-title">Sound packs</h2></div><form method="dialog"><button type="submit" class="icon-button" aria-label="Close sound packs" data-icon="close"></button></form></div>
-    <p class="pack-hint">Open a folder, preview a sound and send it to a pad.</p>
+    <p class="pack-hint">Tap a sound to preview; use → to send it to a pad.</p>
     <div class="pack-target"><span>DESTINATION</span><label>Bank <select id="pack-bank"></select></label><label>Pad <select id="pack-pad"></select></label></div>
     <div class="pack-preview-status"><button id="pack-stop-preview" type="button" class="secondary">■ Stop preview</button><p id="packs-status" role="status"></p></div>
     <details class="pack-import-wrap"><summary>＋ Import your sounds</summary><label class="pack-import">Select audio files <input id="pack-files" type="file" multiple accept="audio/*,.wav,.mp3,.aif,.aiff,.ogg,.flac,.m4a"></label></details>
@@ -615,7 +615,7 @@
   <dialog id="pack-replace-confirm" aria-labelledby="pack-replace-title">
     <div class="dialog-heading"><h2 id="pack-replace-title">Replace pad sound?</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close" data-icon="close"></button></form></div>
     <p id="pack-replace-description"></p>
-    <form method="dialog" class="dialog-actions"><button type="submit" class="secondary">Cancel</button><button type="submit" value="replace" class="export">Replace sound</button></form>
+    <form method="dialog" class="dialog-actions"><button type="submit" class="secondary">Cancel</button><button type="submit" id="pack-replace-accept" value="replace" class="export">Replace sound</button></form>
   </dialog>
   <dialog id="stem-dialog" aria-labelledby="stem-title">
     <div class="dialog-heading"><h2 id="stem-title">Separate sample</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close stem separation" data-icon="close"></button></form></div>

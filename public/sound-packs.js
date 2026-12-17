@@ -1,5 +1,5 @@
 import { decodeSample, MAX_BYTES } from './sample-import.js';
-import { BANKS, BANK_SIZE, bankOf, padLabel } from './banks.js';
+import { BANKS, BANK_SIZE, PAD_COUNT, bankOf, padLabel } from './banks.js';
 
 function store() {
   return new Promise((resolve, reject) => {
@@ -22,7 +22,12 @@ async function useStore(mode, use) {
   } finally { db.close(); }
 }
 
-export function connectSoundPacks({ $, factory, curated = [], preview, install, getSelected, padName }) {
+export function packTargets(start, count) {
+  if (!Number.isInteger(start) || !Number.isInteger(count) || start < 0 || count < 1 || start + count > PAD_COUNT) return null;
+  return Array.from({ length: count }, (_, i) => start + i);
+}
+
+export function connectSoundPacks({ $, factory, curated = [], preview, install, installPack, getSelected, padName }) {
   const dialog = $('sound-packs-dialog');
   const input = $('pack-files');
   const list = $('sound-packs-list');
@@ -43,8 +48,10 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
   }
   bankSelect.addEventListener('change', () => updatePads());
   function destination() { return Number(bankSelect.value) * BANK_SIZE + Number(padSelect.value); }
-  function confirmReplacement(pad, name) {
-    $('pack-replace-description').textContent = 'Replace ' + name + ' on ' + padLabel(pad) + '?';
+  function confirmAssignment(title, description, button) {
+    $('pack-replace-title').textContent = title;
+    $('pack-replace-description').textContent = description;
+    $('pack-replace-accept').textContent = button;
     replaceDialog.returnValue = '';
     return new Promise((resolve) => {
       replaceDialog.addEventListener('close', () => resolve(replaceDialog.returnValue === 'replace'), { once: true });
@@ -62,32 +69,10 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
   function sampleRow(item) {
     const row = document.createElement('div');
     row.className = 'pack-sample';
-    const info = document.createElement('div');
-    info.className = 'pack-sample-info';
-    const name = document.createElement('strong');
-    name.textContent = item.name;
-    info.append(name);
-    const credit = document.createElement('small');
-    const source = item.source;
-    const description = [item.detail, source && [source.creator, source.license].filter(Boolean).join(' · ')].filter(Boolean).join(' · ');
-    if (description) credit.append(document.createTextNode(description));
-    if (source?.url) {
-      try {
-        const url = new URL(source.url);
-        if (url.protocol === 'https:' || url.protocol === 'http:') {
-          const link = document.createElement('a');
-          link.href = url.href; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Source';
-          if (description) credit.append(' · ');
-          credit.append(link);
-        }
-      } catch { /* A missing or invalid source link is not navigable. */ }
-    }
-    if (credit.hasChildNodes()) info.append(credit);
-    const actions = document.createElement('div');
-    actions.className = 'pack-sample-actions';
     const play = document.createElement('button');
-    play.type = 'button'; play.className = 'secondary'; play.textContent = '▶ Preview';
+    play.type = 'button'; play.className = 'pack-sample-name'; play.textContent = item.name;
     play.setAttribute('aria-label', 'Preview ' + item.name);
+    play.title = 'Preview ' + item.name;
     play.addEventListener('click', async () => {
       stopPreview();
       const id = previewId;
@@ -102,7 +87,7 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
       } catch (error) { if (id === previewId && error.name !== 'AbortError') status.textContent = error.message || 'Could not preview this sound.'; }
     });
     const send = document.createElement('button');
-    send.type = 'button'; send.className = 'pack-send'; send.textContent = '→ Pad';
+    send.type = 'button'; send.className = 'pack-send'; send.textContent = '→';
     send.setAttribute('aria-label', 'Send ' + item.name + ' to selected pad');
     send.addEventListener('click', async () => {
       if (loadController) return;
@@ -116,7 +101,7 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
         const sample = await item.getSample(controller.signal);
         if (id !== loadId || !dialog.open) return;
         const existing = padName(pad);
-        if (existing && !await confirmReplacement(pad, existing)) {
+        if (existing && !await confirmAssignment('Replace pad sound?', 'Replace ' + existing + ' on ' + padLabel(pad) + '?', 'Replace sound')) {
           if (id === loadId) status.textContent = 'Pad ' + padLabel(pad) + ' was left unchanged.';
           return;
         }
@@ -126,9 +111,40 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
       } catch (error) { if (id === loadId && error.name !== 'AbortError') status.textContent = error.message || 'Could not load this sound.'; }
       finally { if (id === loadId) loadController = undefined; send.disabled = false; }
     });
-    actions.append(play, send);
-    row.append(info, actions);
+    row.append(play, send);
     return row;
+  }
+  function packCredits(items) {
+    const credits = document.createElement('details');
+    credits.className = 'pack-credits';
+    const heading = document.createElement('summary');
+    heading.textContent = 'Credits & licenses';
+    credits.append(heading);
+    const names = document.createElement('ul');
+    for (const item of items) {
+      const source = item.source;
+      if (!source) continue;
+      const entry = document.createElement('li');
+      entry.append(document.createTextNode(item.name + ' · ' + [source.creator, source.license].filter(Boolean).join(' · ')));
+      if (source.url) {
+        try {
+          const url = new URL(source.url);
+          if (url.protocol === 'https:' || url.protocol === 'http:') {
+            const link = document.createElement('a');
+            link.href = url.href; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Source';
+            entry.append(' · ', link);
+          }
+        } catch { /* A missing or invalid source link is not navigable. */ }
+      }
+      names.append(entry);
+    }
+    if (names.childElementCount) credits.append(names);
+    else {
+      const note = document.createElement('p');
+      note.textContent = 'Source information not provided.';
+      credits.append(note);
+    }
+    return credits;
   }
   function packFolder(pack) {
     const folder = document.createElement('details');
@@ -141,7 +157,48 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
       if (!folder.open || folder.dataset.ready) return;
       const contents = document.createElement('div');
       contents.className = 'pack-samples';
-      contents.append(...items.map(sampleRow));
+      const tools = document.createElement('div');
+      tools.className = 'pack-folder-tools';
+      const sendAll = document.createElement('button');
+      sendAll.type = 'button'; sendAll.className = 'pack-send-all'; sendAll.textContent = '→ Send whole pack';
+      sendAll.setAttribute('aria-label', 'Send whole pack ' + pack.name);
+      sendAll.addEventListener('click', async () => {
+        if (loadController) return;
+        stopPreview();
+        const targets = packTargets(destination(), items.length);
+        if (!targets) {
+          status.textContent = 'Not enough pads from ' + padLabel(destination()) + '. Choose an earlier starting pad.';
+          return;
+        }
+        const id = ++loadId;
+        const controller = loadController = new AbortController();
+        sendAll.disabled = true;
+        const occupied = targets.filter((pad) => padName(pad));
+        try {
+          const range = padLabel(targets[0]) + '–' + padLabel(targets[targets.length - 1]);
+          const warning = occupied.length ? ' Existing sounds will be replaced on: ' + occupied.map(padLabel).join(', ') + '.' : ' All target pads are empty.';
+          if (!await confirmAssignment('Send whole pack?', items.length + ' sounds will fill ' + range + ' in order, across banks when needed.' + warning, 'Send pack')) {
+            if (id === loadId) status.textContent = 'Pack was not loaded.';
+            return;
+          }
+          if (id !== loadId || !dialog.open) return;
+          const samples = [];
+          for (let i = 0; i < items.length; i++) {
+            status.textContent = 'Preparing ' + (i + 1) + '/' + items.length + ': ' + items[i].name + '…';
+            samples.push(await items[i].getSample(controller.signal));
+            if (id !== loadId || !dialog.open) return;
+          }
+          installPack(samples.map((sample, i) => ({ sample, pad: targets[i] })));
+          status.textContent = 'Loaded ' + items.length + ' sounds on ' + range + '.';
+        } catch (error) {
+          if (id === loadId && error.name !== 'AbortError') status.textContent = error.message || 'Could not load this pack.';
+        } finally {
+          if (id === loadId) loadController = undefined;
+          sendAll.disabled = false;
+        }
+      });
+      tools.append(sendAll, packCredits(items));
+      contents.append(tools, ...items.map(sampleRow));
       if (added.includes(pack)) {
         const remove = document.createElement('button');
         remove.type = 'button'; remove.className = 'secondary pack-remove'; remove.textContent = 'Remove local pack';
