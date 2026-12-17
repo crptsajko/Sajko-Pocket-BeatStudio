@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createProjectHistory } from '../public/project-history.js';
+import { makeProject } from '../public/project-menu.js';
 
 test('history restores project edits, samples and marker state while preserving navigation', () => {
   const sampleA = { channels: [new Float32Array([.1, .2])] };
@@ -58,4 +59,20 @@ test('history bounds retained sample buffers without copying them', () => {
   while (history.restore(-1)) count++;
   assert.equal(count, 2);
   assert.notEqual(project.samples[0], first);
+});
+
+test('undo restores trimmed working sample and redo removes it without touching the pad samples', () => {
+  const project = makeProject();
+  const history = createProjectHistory(project);
+  const sound = { name: 'Working sample', rate: 48000, channels: [Float32Array.of(.1, .2)] };
+  project.draft = { sample: sound, settings: { ...project.settings[0], start: .25 } };
+  assert.equal(history.capture(), true);
+  delete project.draft;
+  assert.equal(history.capture(), true);
+  assert.equal(history.restore(-1), true);
+  assert.equal(project.draft.sample, sound);
+  assert.equal(project.draft.settings.start, .25);
+  assert.deepEqual(project.samples, {});
+  assert.equal(history.restore(1), true);
+  assert.equal(project.draft, undefined);
 });

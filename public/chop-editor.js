@@ -1,4 +1,4 @@
-import { BANK_SIZE, bankOf, padLabel, padSlots } from './banks.js';
+import { BANKS, BANK_SIZE, bankOf, padLabel, padSlots } from './banks.js';
 import { duration } from './audio.js?v=0.11.0';
 import { analyzeSample, automaticCuts, barCuts, equalCuts, extractSlice, gridCuts, MAX_GRID_CUTS, MIN_SLICE_SECONDS, sliceRegions } from './sample-analysis.js';
 
@@ -10,7 +10,17 @@ export function sliceDestinations(source, bank, first, count) {
   return count <= destinations.length ? destinations.slice(0, count) : [];
 }
 
-export function connectChopper({ pad, padHasSound, destinationBank, trim, audition, stopAudition, transfer, applyTempo, inset, toView, waveformFraction, tempo, beatsPerBar, onAssignMode, playTrim, onAudioError, onCutsChange }) {
+export function sliceChokeGroup(choice, destinations, settings) {
+  if (choice !== 'auto') return { group: BANKS.includes(choice) ? choice : '', full: false };
+  if (destinations.length < 2) return { group: '', full: false };
+  const written = new Set(destinations);
+  const occupied = new Set(settings.flatMap(({ choke }, index) =>
+    choke && !written.has(index) ? [choke] : []));
+  const group = BANKS.find((letter) => !occupied.has(letter)) ?? '';
+  return { group, full: !group };
+}
+
+export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceGroup, trim, audition, stopAudition, transfer, applyTempo, inset, toView, waveformFraction, tempo, beatsPerBar, onAssignMode, playTrim, onAudioError, onCutsChange }) {
   const $ = (id) => document.getElementById(id);
   const cache = new WeakMap();
   let sample;
@@ -123,44 +133,53 @@ export function connectChopper({ pad, padHasSound, destinationBank, trim, auditi
   }
   actionButtons.forEach((node) => node.addEventListener('click', () => setMode(node.dataset.chopMode)));
 
-  function send(parts, destinations, indices) {
-    const transferPlan = { sample, parts, destinations, indices, settings: { ...trim(), start: 0, end: 1 } };
+  function send(parts, destinations, indices, whole = false) {
+    const { group } = whole ? { group: '' } : chooseSliceGroup($('slice-choke').value, destinations);
+    const settings = whole
+      ? { ...trim(), playMode: 'hold', choke: '' }
+      : { ...trim(), start: 0, end: 1, playMode: 'shot', choke: group };
+    const transferPlan = { sample, parts, destinations, indices, settings, whole };
     const occupied = destinations.filter(padHasSound);
     if (!occupied.length) {
       applyTransfer(transferPlan);
       return;
     }
     target = transferPlan;
+    $('chop-confirm-title').textContent = whole ? 'Assign sample to pad?' : 'Send slices to pads?';
     $('chop-targets').textContent = 'This replaces sounds on ' + occupied.map(padLabel).join(', ') +
       '. The original sample and sequencer steps stay in place.';
     $('chop-confirm').returnValue = '';
     $('chop-confirm').showModal();
   }
 
-  function applyTransfer({ sample: original, parts, destinations, indices, settings }) {
+  function applyTransfer({ sample: original, parts, destinations, indices, settings, whole }) {
     transfer(parts.map((region, index) => ({
       pad: destinations[index],
-      sample: extractSlice(original, region, indices?.[index] ?? index),
+      sample: whole ? original : extractSlice(original, region, indices?.[index] ?? index),
       settings: { ...settings },
     })));
-    $('chop-status').textContent = indices
+    renderRoute();
+    $('chop-status').textContent = whole ? 'Sample assigned to ' + padLabel(destinations[0]) + ' · Gate.' : indices
       ? 'Slice ' + (indices[0] + 1) + ' sent to ' + padLabel(destinations[0]) + '.'
-      : parts.length + ' slices sent to ' + padLabel(destinations[0]) + ' → ' + padLabel(destinations.at(-1)) + '.';
+      : parts.length + ' slices sent to ' + padLabel(destinations[0]) + ' → ' + padLabel(destinations.at(-1)) +
+        (settings.choke ? ' · Choke ' + settings.choke : '') + '.';
   }
 
-  function assignOne({ region, index }, destination) {
+  function assignOne(part, destination) {
     if (destination === pad()) {
       $('chop-status').textContent = 'Choose another pad to keep the original sample.';
       return;
     }
     picked = null;
     render();
-    send([region], [destination], [index]);
+    if (part.whole) send([null], [destination], undefined, true);
+    else send([part.region], [destination], [part.index]);
   }
 
   function pick(part) {
     stopPreview();
     picked = part;
+    $('assign-draft').setAttribute('aria-pressed', false);
     $('editor-pad-picker').open = true;
     $('chop-status').textContent = 'Slice ' + (part.index + 1) + ' selected. Tap a destination pad.';
     for (const button of document.querySelectorAll('[data-pick-slice]')) {
@@ -241,6 +260,7 @@ export function connectChopper({ pad, padHasSound, destinationBank, trim, auditi
   function renderRoute(parts = open && sample ? regions() : []) {
     const origin = pad();
     const bank = destinationBank();
+    const hasSourcePad = origin !== null && origin !== undefined;
     const slots = padSlots(bank);
     const key = origin + ':' + bank;
     if (key !== routeKey) {
@@ -251,17 +271,20 @@ export function connectChopper({ pad, padHasSound, destinationBank, trim, auditi
         option.textContent = padLabel(slot);
         return option;
       }));
-      startPad.value = bank === bankOf(origin) ? slots[(origin + 1) % BANK_SIZE] : slots[0];
+      startPad.value = hasSourcePad && bank === bankOf(origin) ? slots[(origin + 1) % BANK_SIZE] : slots[0];
     }
     const destinations = sliceDestinations(origin, bank, Number(startPad.value), parts.length);
     $('chop-assign').disabled = !destinations.length;
     startPad.disabled = !open;
+    $('slice-choke-control').hidden = parts.length < 2;
     const route = $('chop-route');
     if (destinations.length) {
       const wraps = destinations.some((slot, index) => index && slot < destinations[index - 1]);
+      const { group, full } = chooseSliceGroup($('slice-choke').value, destinations);
       route.textContent = parts.length + ' slices · ' + padLabel(destinations[0]) + ' → ' +
         padLabel(destinations.at(-1)) + (wraps ? ' (wraps to first pad)' : '') +
-        (bank === bankOf(origin) ? ' · source pad kept' : '');
+        (hasSourcePad && bank === bankOf(origin) ? ' · source pad kept' : '') +
+        (group ? ' · Choke ' + group : full ? ' · Choke off (all groups in use)' : ' · Choke off');
     } else if (parts.length === BANK_SIZE) {
       route.textContent = 'Choose another bank to send all 16 slices and keep the source pad.';
     } else {
@@ -269,10 +292,24 @@ export function connectChopper({ pad, padHasSound, destinationBank, trim, auditi
     }
   }
   startPad.addEventListener('change', () => renderRoute());
+  $('slice-choke').addEventListener('change', () => renderRoute());
+  $('assign-draft').addEventListener('click', () => {
+    if (!open || pad() !== null) return;
+    if (picked?.whole) {
+      $('chop-status').textContent = '';
+      setMode('assign');
+      return;
+    }
+    setMode('assign');
+    picked = { whole: true };
+    $('assign-draft').setAttribute('aria-pressed', true);
+    $('chop-status').textContent = 'Pick a destination pad for the trimmed sample.';
+  });
 
   function render() {
     if (!sample) return;
     stopPreview();
+    $('assign-draft').setAttribute('aria-pressed', Boolean(picked?.whole));
     const length = duration(sample);
     const { start, end } = trim();
     const parts = regions();

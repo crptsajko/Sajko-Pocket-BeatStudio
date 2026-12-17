@@ -1,10 +1,10 @@
 import { encodeWav } from './audio.js?v=0.11.0';
 import { clipRange, cutPreview, MIN_PREVIEW_CLIP } from './preview-clip.js';
 import { padLabel } from './banks.js';
-import { connectFinder } from './finder.js?v=sajko.1';
+import { connectFinder } from './finder.js?v=sample-workflow.1';
 import { MAX_BYTES, decodeRemote, downloadSample, searchCommons, searchOpenverse } from './sample-import.js';
 
-export function connectImporter({ currentPad, onLoad, announce }) {
+export function connectImporter({ currentTarget, onLoad, announce }) {
   const $ = (id) => document.getElementById(id);
   const dialog = $('import-dialog');
   const results = $('import-results');
@@ -98,7 +98,7 @@ export function connectImporter({ currentPad, onLoad, announce }) {
     $('clip-in').value = '0.000';
     $('clip-in').max = $('clip-out').max = player.duration.toFixed(3);
     $('clip-out').value = player.duration.toFixed(3);
-    $('clip-use').textContent = 'Load clip to ' + padLabel(target);
+    $('clip-use').textContent = target === null ? 'Open clip in editor' : 'Load clip to ' + padLabel(target);
     $('clip-status').textContent = 'Mark a fragment while listening, or enter In and Out in seconds.';
     clipControls.forEach((id) => { $(id).disabled = false; });
   });
@@ -202,12 +202,12 @@ export function connectImporter({ currentPad, onLoad, announce }) {
 
   const finder = connectFinder({ getPad: () => target, onStopPreview: stopPreview, loadLive: (pad, supply) => load(pad, supply, true) });
   function open(find, mic = false) {
-    target = currentPad();
-    $('import-target').textContent = 'PAD ' + padLabel(target);
+    target = currentTarget();
+    $('import-target').textContent = target === null ? 'Sample Editor · working sample' : 'PAD ' + padLabel(target);
     $('import-error').textContent = '';
     $('import-url').value = '';
     $('find-tools').hidden = !find;
-    $('import-title').textContent = find ? 'Find Sample' : 'Import sample';
+    $('import-title').textContent = find ? 'Find Sample' : target === null ? 'Import to editor' : 'Import to pad';
     finder.reset();
     dialog.showModal();
     $(find ? (mic ? 'live-start' : 'import-query') : 'import-local').focus();
@@ -228,7 +228,7 @@ export function connectImporter({ currentPad, onLoad, announce }) {
     $('file').click();
   });
   $('file').addEventListener('change', () => {
-    loadFile($('file').files[0], localTarget ?? currentPad());
+    loadFile($('file').files[0], localTarget === undefined ? currentTarget() : localTarget);
     localTarget = undefined;
     $('file').value = '';
   });
@@ -320,6 +320,6 @@ export function connectImporter({ currentPad, onLoad, announce }) {
   $('waveform').addEventListener('drop', (event) => {
     event.preventDefault();
     $('waveform').classList.remove('drag-over');
-    loadFile(event.dataTransfer.files[0], currentPad());
+    loadFile(event.dataTransfer.files[0], currentTarget());
   });
 }

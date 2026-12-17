@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.3-sample.1">
-  <script type="module" src="studio.js?v=0.14.3-sample.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.4-sampler.1">
+  <script type="module" src="studio.js?v=0.14.4-sampler.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -146,6 +146,7 @@
               <div class="sample-identity">
                 <span class="sample-pad" id="sample-pad">PAD 01</span>
                 <button type="button" id="sample-source-pad" class="sample-pad" aria-haspopup="dialog" aria-controls="pad-picker" hidden>PAD A01 ▾</button>
+                <button type="button" id="sample-draft" class="sample-pad" aria-pressed="false" hidden>Working sample</button>
                 <h3 id="sample-name">Kick</h3>
                 <a class="sample-source" id="sample-source" target="_blank" rel="noopener noreferrer" hidden></a>
                 <button type="button" class="tempo-badge" id="sample-tempo" disabled></button>
@@ -157,7 +158,7 @@
                 </div>
                 <div class="sample-actions">
                   <button type="button" id="record-pad" class="secondary"><span data-icon="record"></span> Mic</button>
-                  <button type="button" id="import" class="secondary"><span data-icon="upload"></span> Import</button>
+                  <button type="button" id="import" class="secondary"><span data-icon="upload"></span> <span id="import-label">Import to pad</span></button>
                 </div>
                 <input id="file" type="file" accept="audio/*,.wav,.mp3,.aif,.aiff,.ogg,.flac,.m4a" hidden>
               </div>
@@ -189,6 +190,7 @@
                 <div class="sample-options">
                   <button type="button" class="secondary" id="sample-edit-toggle" aria-expanded="false" aria-controls="sample-edit-options">Edit options</button>
                   <button type="button" class="secondary" id="sample-chop-toggle" aria-expanded="false" aria-controls="sample-chop-options">Chop options</button>
+                  <button type="button" class="export" id="assign-draft" aria-pressed="false" hidden>Assign to pad</button>
                 </div>
                 <section id="sample-edit-options" class="sample-module" aria-labelledby="sample-edit-toggle" hidden>
                 <div class="wave-edits" aria-label="Sample edits">
@@ -199,13 +201,14 @@
                   <button type="button" class="secondary" id="edit-fade-out">Fade out</button>
                   <label>Fade <input id="edit-fade-ms" type="number" min="1" max="1000" value="15" inputmode="numeric"> ms</label>
                   <button type="button" class="secondary" id="edit-undo">Undo edit</button>
+                  <button type="button" class="secondary" id="discard-draft" hidden>Discard working sample</button>
                 </div>
                 <div class="sample-controls" id="sample-controls"></div>
                 <div class="sample-performance">
                   <button type="button" id="sample-reverse" class="secondary" aria-pressed="false">Reverse</button>
                   <button type="button" id="sample-loop" class="secondary" aria-pressed="false" title="Repeat the trim range while a longer Piano Roll note plays">Note loop</button>
                   <label>RePitch fit <select id="sample-fit"><option value="0">Off</option><option value="1">1 beat</option><option value="2">2 beats</option><option value="4">1 bar</option><option value="8">2 bars</option></select></label>
-                  <label>Choke group <select id="sample-choke"><option value="">Off</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
+                  <label id="sample-choke-control">Choke group <select id="sample-choke"><option value="">Off</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
                 </div>
                 </section>
                 <section id="sample-chop-options" class="sample-module" aria-labelledby="sample-chop-toggle" hidden>
@@ -238,6 +241,7 @@
                     <div id="editor-banks" role="group" aria-label="Destination bank"></div>
                     <label>Start <select id="chop-start-pad" aria-label="First destination pad"></select></label>
                     <button type="button" id="chop-assign" class="export" disabled>Send all</button>
+                    <label id="slice-choke-control" hidden>Choke <select id="slice-choke" aria-label="Slice choke group"><option value="auto">Auto</option><option value="">Off</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
                   </div>
                   <p id="chop-route" class="sample-tool-note"></p>
                   <p id="chop-status" class="sample-tool-note" role="status"></p>
@@ -261,7 +265,7 @@
           <label class="pad-tune" for="pad-pitch"><strong>Pitch</strong><span id="tune-pad"></span><input id="pad-pitch" type="range" min="-24" max="24" step="1" value="0"><output id="pad-pitch-value" for="pad-pitch">0 st</output></label>
           <div class="pad-modes" role="group" aria-label="Live pad playback" aria-describedby="pad-mode-hint">
             <button type="button" class="secondary" data-pad-mode="shot" aria-pressed="true">One Shot</button>
-            <button type="button" class="secondary" data-pad-mode="hold" aria-pressed="false">Hold</button>
+            <button type="button" class="secondary" data-pad-mode="hold" aria-pressed="false">Gate</button>
             <button type="button" class="secondary" data-pad-mode="toggle" aria-pressed="false">Toggle</button>
           </div>
           <p id="pad-mode-hint"></p>
@@ -609,7 +613,7 @@
         </details>
         <details><summary>02 · Pads, banks and live performance</summary>
           <p>Banks A–D each contain 16 pads. Choose a bank, kit or <strong>Sound packs</strong>; you can also load your own sounds onto individual pads. Pads show waveform thumbnails and playback positions. The large waveform shows the selected pad.</p>
-          <p><strong>One Shot</strong> plays the trim once, <strong>Hold</strong> plays until release or the end, and <strong>Toggle</strong> loops until tapped again. <strong>Pitch</strong> tunes the pad. <strong>Pad FX</strong> offers quick level, pan and effect controls.</p>
+          <p><strong>One Shot</strong> plays the trim once and restarts on another tap, <strong>Gate</strong> plays until release or the end, and <strong>Toggle</strong> loops until tapped again. <strong>Pitch</strong> tunes the pad. <strong>Pad FX</strong> offers quick level, pan and effect controls.</p>
           <p><strong>Note Repeat</strong> repeats a held pad at the selected division; Record captures the hits. <strong>16 Levels</strong> spreads the selected sample across the pads with different volumes or pitches. Turn it off to return to normal playing.</p>
         </details>
         <details><summary>03 · Tempo, rhythm and recording</summary>
@@ -618,15 +622,15 @@
         </details>
         <details><summary>04 · Samples: import, recording and editing</summary>
           <p>Select a pad, open <strong>Sample waveform</strong> and use Import or <strong>Mic</strong>. Import accepts device files, direct audio links, and Commons and Openverse results. Find Sample also offers YouTube search and shared-tab recording; availability depends on the platform and permissions.</p>
-          <p>Drag the <strong>IN/OUT</strong> handles to set the trim. Use Play, Pause, Stop and Loop to preview the trim, and the tools above the waveform to zoom and scroll. Open <strong>Sample Editor</strong> for Crop, Normalize, Fade in/out and Undo edit. Reverse, Note loop, RePitch fit and Choke group change how the sample plays.</p>
+          <p>Drag the <strong>IN/OUT</strong> handles to set the trim. Use Play, Pause, Stop and Loop to preview the trim, and the tools above the waveform to zoom and scroll. In <strong>Sample Editor</strong>, Import, Mic and Find Sample open a working sample without taking a pad. Use <strong>Assign to pad</strong> for the trimmed sample (Gate), or <strong>Chop options</strong> to cut it. Crop, Normalize, Fade in/out and Undo edit are in Edit options. Reverse, Note loop, RePitch fit and Choke group change how the sample plays.</p>
           <p><strong>Separate stems</strong> splits the selected trim into drums, bass, vocals and other. The first run downloads a model; you can prepare WAV files or send the stems to four empty pads.</p>
         </details>
         <details><summary>05 · Tutorial: chop a sample and send a slice</summary>
           <ol>
-            <li>Select a pad with a sample and open <strong>Sample Editor</strong>. Open Edit options or Chop options below the waveform. The waveform tools are just above it. Use <strong>Trim / Pan</strong> to drag a zoomed waveform, or choose a Chop tool to work with markers.</li>
+            <li>In <strong>Sample Editor</strong>, import a working sample or choose an existing pad. Open Edit options or Chop options below the waveform. The waveform tools are just above it. Use <strong>Trim / Pan</strong> to drag a zoomed waveform, or choose a Chop tool to work with markers.</li>
             <li>In <strong>Chop options</strong>, choose a Chop style: <strong>By attacks</strong>, <strong>Beat grid</strong> (1/4–1/32), <strong>Bars &amp; loops</strong>, <strong>Equal slices</strong>, <strong>Tap along</strong> or <strong>Manual</strong>. Auto Chop creates markers according to the selected style.</li>
             <li><strong>Mark</strong> edits markers, <strong>Listen</strong> auditions slices, and <strong>Select &amp; drag</strong> selects a slice. In Listen, click the waveform between markers; Loop preview repeats the slice.</li>
-            <li>Choose <strong>Select &amp; drag</strong>, then choose a destination bank and drag a numbered marker to a pad or tap the marker and pad. To send a batch, pick a destination bank and a starting pad, then tap <strong>Send all</strong>. A different bank can take all 16 slices; the source pad is skipped in its own bank. Use individual assignment for longer chops. You will only be asked to confirm if sounds would be replaced.</li>
+            <li>Choose <strong>Select &amp; drag</strong>, then choose a destination bank and drag a numbered marker to a pad or tap the marker and pad. To send a batch, pick a destination bank and a starting pad, then tap <strong>Send all</strong>. An unassigned working sample can fill any bank. A different bank can take all 16 slices from a pad; the source pad is skipped in its own bank. Slices use One Shot. Choke Auto picks a group that won’t cut unrelated pads, or stays off if none is free. Use individual assignment for longer chops. You will only be asked to confirm if sounds would be replaced.</li>
           </ol>
         </details>
         <details><summary>06 · Steps, Piano Roll and Song</summary>
@@ -692,7 +696,7 @@
       </details>
       <details><summary>02 · Pady, banki i granie na żywo</summary>
         <p>Banki A–D zawierają po 16 padów. Wybierz bank, zestaw lub <strong>Sound packs</strong>; możesz też załadować własne dźwięki na poszczególne pady. Na padach widać miniaturę fali i pozycję odtwarzania. Duża fala dotyczy wybranego pada.</p>
-        <p><strong>One Shot</strong> odtwarza fragment raz, <strong>Hold</strong> gra do zwolnienia lub końca, a <strong>Toggle</strong> zapętla do ponownego naciśnięcia. <strong>Pitch</strong> stroi pad. <strong>Pad FX</strong> udostępnia szybkie regulatory poziomu, panoramy i efektów.</p>
+        <p><strong>One Shot</strong> odtwarza fragment raz i zaczyna od nowa po kolejnym stuknięciu, <strong>Gate</strong> gra do zwolnienia lub końca, a <strong>Toggle</strong> zapętla do ponownego naciśnięcia. <strong>Pitch</strong> stroi pad. <strong>Pad FX</strong> udostępnia szybkie regulatory poziomu, panoramy i efektów.</p>
         <p><strong>Note Repeat</strong> powtarza trzymany pad w wybranym podziale; Record zapisuje uderzenia. <strong>16 Levels</strong> rozkłada wybrany sampel na pady z różną głośnością albo wysokością. Wyłącz tę opcję, aby wrócić do normalnego grania.</p>
       </details>
       <details><summary>03 · Tempo, rytm i nagrywanie</summary>
@@ -701,15 +705,15 @@
       </details>
       <details><summary>04 · Sample: import, nagranie i edycja</summary>
         <p>Wybierz pad, otwórz <strong>Sample waveform</strong> i użyj importu albo <strong>Mic</strong>. Import przyjmuje pliki z urządzenia, bezpośrednie linki audio oraz wyniki Commons i Openverse. Find Sample udostępnia też wyszukiwanie YouTube i nagrywanie udostępnionej karty; dostępność zależy od systemu i uprawnień.</p>
-        <p>Przeciągnij uchwyty <strong>IN/OUT</strong>, aby ustalić fragment. Przyciski Play, Pause, Stop i Loop sterują odsłuchem; narzędzia nad falą pozwalają ją powiększać i przesuwać. W <strong>Sample Editor</strong> są Crop, Normalize, Fade in/out i Undo edit; Reverse, Note loop, RePitch fit oraz Choke group zmieniają sposób grania sampla.</p>
+        <p>Przeciągnij uchwyty <strong>IN/OUT</strong>, aby ustalić fragment. Przyciski Play, Pause, Stop i Loop sterują odsłuchem; narzędzia nad falą pozwalają ją powiększać i przesuwać. W <strong>Sample Editor</strong> Import, Mic i Find Sample otwierają próbkę roboczą bez zajmowania pada. <strong>Assign to pad</strong> wysyła przyciętą próbkę w trybie Gate. Opcje Edit udostępniają Crop, Normalize, Fade in/out i Undo edit; Reverse, Note loop, RePitch fit oraz Choke group zmieniają sposób grania sampla.</p>
         <p><strong>Separate stems</strong> dzieli zaznaczony fragment na drums, bass, vocals i other. Pierwsze uruchomienie pobiera model; można przygotować WAV-y lub wysłać stemsy na cztery wolne pady.</p>
       </details>
       <details><summary>05 · Tutorial: potnij sampel i wyślij fragment</summary>
         <ol>
-          <li>Wybierz pad z samplem i otwórz <strong>Sample Editor</strong>. Pod falą rozwiń Edit options lub Chop options. Narzędzia fali są tuż nad nią. Wybierz <strong>Trim / Pan</strong>, aby przesuwać powiększoną falę, lub narzędzie Chop do pracy z markerami.</li>
+          <li>W <strong>Sample Editor</strong> zaimportuj próbkę roboczą lub wybierz istniejący pad. Pod falą rozwiń Edit options lub Chop options. Narzędzia fali są tuż nad nią. Wybierz <strong>Trim / Pan</strong>, aby przesuwać powiększoną falę, lub narzędzie Chop do pracy z markerami.</li>
           <li>W <strong>Chop options</strong> wybierz Chop style: <strong>By attacks</strong>, <strong>Beat grid</strong> (1/4–1/32), <strong>Bars &amp; loops</strong>, <strong>Equal slices</strong>, <strong>Tap along</strong> albo <strong>Manual</strong>. Auto Chop tworzy markery według wybranego trybu.</li>
           <li><strong>Mark</strong> służy do edycji markerów, <strong>Listen</strong> do odsłuchu fragmentów, a <strong>Select &amp; drag</strong> do wybrania fragmentu. W Listen kliknij falę między markerami; Loop preview zapętla odsłuch.</li>
-          <li>Wybierz <strong>Select &amp; drag</strong> i przeciągnij marker na pad albo naciśnij marker i pad. Aby wysłać całą serię, wybierz bank i pierwszy pad, a potem naciśnij <strong>Send all</strong>. Inny bank pomieści 16 fragmentów, a w banku źródłowym aplikacja pominie oryginalny pad. Dłuższe serie przypisuj pojedynczo. Potwierdzenie pojawi się tylko przed zastąpieniem zajętych padów.</li>
+          <li>Wybierz <strong>Select &amp; drag</strong> i przeciągnij marker na pad albo naciśnij marker i pad. Aby wysłać całą serię, wybierz bank i pierwszy pad, a potem naciśnij <strong>Send all</strong>. Próbka robocza może zająć wszystkie 16 padów dowolnego banku. Przy cięciu sampla z pada w jego banku aplikacja pominie oryginalny pad. Fragmenty używają One Shot. Choke Auto wybiera wolną grupę lub pozostaje wyłączony. Dłuższe serie przypisuj pojedynczo. Potwierdzenie pojawi się tylko przed zastąpieniem zajętych padów.</li>
         </ol>
       </details>
       <details><summary>06 · Steps, Piano Roll i Song</summary>

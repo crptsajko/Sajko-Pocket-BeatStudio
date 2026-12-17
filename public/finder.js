@@ -18,6 +18,8 @@ export function youtubeId(value) {
   }
 }
 
+const targetLabel = (pad) => pad === null ? 'Sample Editor' : padLabel(pad);
+
 export function connectFinder({ getPad, loadLive, onStopPreview }) {
   const $ = (id) => document.getElementById(id);
   const native = globalThis.SajoFiles;
@@ -135,10 +137,10 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
         if (webTake !== take) return;
         if (data.state === 'recording') {
           take.started = true;
-          webStatus.textContent = 'Recording ' + range.durationMs / 1000 + ' s to ' + padLabel(pad) + '…';
+          webStatus.textContent = 'Recording ' + range.durationMs / 1000 + ' s to ' + targetLabel(pad) + '…';
         }
         else if (data.state === 'ready') {
-          resetWebTake('Loading take to ' + padLabel(pad) + '…');
+          resetWebTake('Loading take to ' + targetLabel(pad) + '…');
           void loadLive(pad, async () => ({ bytes: encodeWav(data.tracks, data.rate), name: 'Tab audio take' }));
         } else resetWebTake('No audio reached SAJKO Pocket BeatStudio. Check the tab audio setting and press Play in the shared tab.');
       };
@@ -158,8 +160,11 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
     syncMic();
     if (!session) status.textContent = $('record-source').value === 'device'
       ? 'Records audio from other Android apps that allow capture. The built-in YouTube player is for listening.'
-      : 'Saves a microphone recording to this pad. Up to 60 seconds.';
+      : takeStatus();
   });
+  function takeStatus() {
+    return getPad() === null ? 'Opens the recording in Sample Editor. Up to 60 seconds.' : 'Saves a recording to this pad. Up to 60 seconds.';
+  }
   function changeView(youtube) {
     videoMode = youtube;
     onStopPreview();
@@ -179,7 +184,7 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
       syncMic();
       status.textContent = youtube
         ? native ? 'Set IN and OUT in the Android video window to record from an external player.' : 'Play a link to preview it and set a recording range.'
-        : 'Saves a recording to this pad. Up to 60 seconds.';
+        : takeStatus();
     }
     $('youtube-panel').hidden = !youtube;
     $('sample-library').hidden = youtube;
@@ -200,7 +205,7 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
     if (native) {
       if (session) return;
       const pad = getPad();
-      native.playVideo(id, padLabel(pad));
+      native.playVideo(id, targetLabel(pad));
       clearInterval(videoPoll);
       videoPoll = setInterval(() => {
         const state = native.videoCaptureStatus();
@@ -420,7 +425,7 @@ export function connectFinder({ getPad, loadLive, onStopPreview }) {
       $('record-source').value = 'mic';
       syncMic();
       requestInputs();
-      status.textContent = 'Saves a recording to this pad. Up to 60 seconds.';
+      status.textContent = takeStatus();
     },
     close() {
       resetWebTake();

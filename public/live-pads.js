@@ -1,5 +1,5 @@
 export const PAD_PLAY_MODES = Object.freeze({
-  shot: 'Plays the selected sound once, even after you lift your finger.',
+  shot: 'Plays through after release. Tap the same pad to restart.',
   hold: 'Plays while you hold the pad. Release it to cut the sound.',
   toggle: 'Tap to loop the selected sound. Tap the same pad again to stop.',
 });
@@ -9,6 +9,7 @@ export const padPlayMode = (mode) => Object.hasOwn(PAD_PLAY_MODES, mode) ? mode 
 // Keep live presses separate from the sequencer's note durations.
 export function createLivePads(play, onToggle = () => {}) {
   const held = new Map();
+  const shots = new Map();
   const toggles = new Map();
   let generation = 0;
 
@@ -28,15 +29,16 @@ export function createLivePads(play, onToggle = () => {}) {
   return {
     async press(pad, mode, token, note) {
       const toggle = mode === 'toggle';
-      const map = toggle ? toggles : mode === 'hold' ? held : null;
-      const key = toggle ? pad : token;
-      const previous = map?.get(key);
+      const map = toggle ? toggles : mode === 'hold' ? held : shots;
+      const key = map === held ? token : pad;
+      const previous = map.get(key);
       if (previous) {
-        if (toggle) forget(previous, true);
-        return;
+        if (map === held) return;
+        forget(previous, true);
+        if (toggle) return;
       }
       const entry = { map, key, pad };
-      if (map) map.set(key, entry);
+      map.set(key, entry);
       const currentGeneration = generation;
       const current = () => !entry.cancelled && generation === currentGeneration;
       try {
@@ -44,7 +46,7 @@ export function createLivePads(play, onToggle = () => {}) {
         if (!voice || !current()) {
           voice?.release();
           forget(entry);
-        } else if (map) {
+        } else {
           entry.voice = voice;
           voice.onEnd(() => forget(entry));
           if (toggle) onToggle(pad, true);
@@ -60,14 +62,16 @@ export function createLivePads(play, onToggle = () => {}) {
     },
     releaseHeld,
     stopPad(pad) {
-      const entry = toggles.get(pad);
-      if (entry) forget(entry, true);
+      for (const map of [shots, toggles]) {
+        const entry = map.get(pad);
+        if (entry) forget(entry, true);
+      }
       for (const item of held.values()) if (item.pad === pad) forget(item, true);
     },
     stop() {
       generation++;
       releaseHeld();
-      for (const entry of toggles.values()) forget(entry, true);
+      for (const map of [shots, toggles]) for (const entry of map.values()) forget(entry, true);
     },
     toggled: (pad) => toggles.has(pad),
   };

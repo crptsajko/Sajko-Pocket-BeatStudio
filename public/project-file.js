@@ -8,6 +8,7 @@ import { EQ_BANDS, EQ_TYPES } from './eq.js';
 import { ADVANCED_FX, FILTER_TYPES, FX_CONTROLS, FX_SELECTS } from './fx-options.js';
 
 export const MAX_PROJECT_FILE = 64 * 1024 * 1024;
+const DRAFT_ASSET = -1;
 const MAX_HEADER = 2 * 1024 * 1024;
 const MAGIC = [83, 65, 74, 79];
 const littleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
@@ -77,7 +78,7 @@ function validProject(data) {
   const bar = (value) => object(value) &&
     ['patterns', 'tripletPatterns'].every((field) => sized(value[field], PAD_COUNT, (mask) => integer(mask, 0, 1048575))) &&
     noteRow(value.notes, MAX_STRAIGHT_STEPS) && noteRow(value.tripletNotes, MAX_TRIPLET_STEPS);
-  return object(data) && !Object.hasOwn(data, 'samples') && text(data.name, 120) && between(data.bpm, 40, 240) &&
+  return object(data) && !Object.hasOwn(data, 'samples') && !Object.hasOwn(data, 'draft') && text(data.name, 120) && between(data.bpm, 40, 240) &&
     between(data.swing, 0, 75) && between(data.master, 0, 100) && bool(data.metronome) &&
     integer(data.active, 0, 3) && integer(data.bank, 0, 3) && sized(data.kits, 4, (kit) => bankKits.has(kit)) &&
     sized(data.settings, PAD_COUNT, pad) && hits(data.patterns) && hits(data.tripletPatterns) &&
@@ -129,11 +130,11 @@ function needsFxVersion(project) {
 }
 
 export function writeProjectFile(project) {
-  const { samples, ...data } = project;
+  const { samples, draft, ...data } = project;
   const entries = [];
   const parts = [];
   let length = 0;
-  for (const [key, sample] of Object.entries(samples)) {
+  for (const [key, sample] of Object.entries({ ...samples, ...(draft && { [DRAFT_ASSET]: draft.sample }) })) {
     const { name, rate, channels, source } = sample;
     const frames = channels[0].length;
     for (const channel of channels) {
@@ -141,7 +142,8 @@ export function writeProjectFile(project) {
       if (length > MAX_PROJECT_FILE) throw new Error('This project is too large for a portable file (64 MB limit).');
       parts.push(channelBytes(channel));
     }
-    entries.push({ pad: Number(key), name, rate, frames, channels: channels.length, source: sourceDetails(source) });
+    entries.push({ pad: Number(key), name, rate, frames, channels: channels.length, source: sourceDetails(source),
+      ...(Number(key) === DRAFT_ASSET && { settings: draft.settings }) });
   }
   const header = new TextEncoder().encode(JSON.stringify({ data, entries }));
   const padded = Math.ceil(header.length / 4) * 4;
@@ -149,7 +151,7 @@ export function writeProjectFile(project) {
     throw new Error('This project is too large for a portable file (64 MB limit).');
   }
   const prefix = new Uint8Array(12 + padded);
-  prefix.set([...MAGIC, needsProFxVersion(project) ? 4 : needsFxVersion(project) ? 3 : project.patternLengths || project.extraBars || project.song?.some((lane) => lane.length > 8) ? 2 : 1, 0, 0, 0]);
+  prefix.set([...MAGIC, draft ? 5 : needsProFxVersion(project) ? 4 : needsFxVersion(project) ? 3 : project.patternLengths || project.extraBars || project.song?.some((lane) => lane.length > 8) ? 2 : 1, 0, 0, 0]);
   new DataView(prefix.buffer).setUint32(8, header.length, true);
   prefix.set(header, 12);
   return new Blob([prefix, ...parts], { type: 'application/octet-stream' });
@@ -159,17 +161,20 @@ export function readProjectFile(buffer) {
   if (buffer.byteLength < 12 || buffer.byteLength > MAX_PROJECT_FILE) throw bad();
   const view = new DataView(buffer);
   if (!MAGIC.every((value, index) => view.getUint8(index) === value) ||
-      ![1, 2, 3, 4].includes(view.getUint8(4)) || [5, 6, 7].some((index) => view.getUint8(index) !== 0)) throw bad();
+      ![1, 2, 3, 4, 5].includes(view.getUint8(4)) || [5, 6, 7].some((index) => view.getUint8(index) !== 0)) throw bad();
   const length = view.getUint32(8, true);
   let offset = 12 + Math.ceil(length / 4) * 4;
   if (length > MAX_HEADER || offset > buffer.byteLength) throw bad();
   let meta;
   try { meta = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(buffer, 12, length))); }
   catch { throw bad(); }
-  if (!object(meta) || !validProject(meta.data) || !Array.isArray(meta.entries) || meta.entries.length > PAD_COUNT) throw bad();
+  const hasDraft = view.getUint8(4) === 5;
+  if (!object(meta) || !validProject(meta.data) || !Array.isArray(meta.entries) || meta.entries.length > PAD_COUNT + Number(hasDraft)) throw bad();
   const samples = {};
+  let draft;
   for (const entry of meta.entries) {
-    if (!object(entry) || !integer(entry.pad, 0, PAD_COUNT - 1) || samples[entry.pad] || !text(entry.name, 400) ||
+    const isDraft = entry?.pad === DRAFT_ASSET;
+    if (!object(entry) || (isDraft ? !hasDraft || draft || !pad(entry.settings) : !integer(entry.pad, 0, PAD_COUNT - 1) || samples[entry.pad]) || !text(entry.name, 400) ||
       !integer(entry.rate, 8000, 192000) || !integer(entry.frames, 1, entry.rate * 60) || !integer(entry.channels, 1, 2) ||
       offset + entry.frames * entry.channels * 4 > buffer.byteLength) throw bad();
     const channels = [];
@@ -182,8 +187,10 @@ export function readProjectFile(buffer) {
       offset += entry.frames * 4;
     }
     const source = sourceDetails(entry.source);
-    samples[entry.pad] = { name: entry.name, rate: entry.rate, channels, ...(source && { source }) };
+    const sample = { name: entry.name, rate: entry.rate, channels, ...(source && { source }) };
+    if (isDraft) draft = { sample, settings: entry.settings };
+    else samples[entry.pad] = sample;
   }
-  if (offset !== buffer.byteLength) throw bad();
-  return { ...meta.data, samples };
+  if (offset !== buffer.byteLength || hasDraft !== Boolean(draft)) throw bad();
+  return { ...meta.data, samples, ...(draft && { draft }) };
 }

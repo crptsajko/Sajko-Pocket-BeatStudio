@@ -1138,7 +1138,7 @@ footer strong { color: var(--text); }
 .sample-editor > h2.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .sample-editor-main { min-width: 0; }
 .sample-editor-main .sample-identity { flex-wrap: wrap; }
-#sample-source-pad { min-height: 36px; border: 1px solid var(--line); }
+#sample-source-pad, #sample-draft { min-height: 36px; border: 1px solid var(--line); }
 #sample-project-controls { margin-top: 8px; }
 #sample-project-controls summary { min-height: 38px; padding: 7px 0; cursor: pointer; font-size: 12px; }
 .sample-editor-main .wave-toolbar label:has(input:disabled) { display: none; }
@@ -1158,7 +1158,7 @@ footer strong { color: var(--text); }
 #editor-banks { display: flex; gap: 3px; }
 #editor-banks button { min-width: 38px; padding-inline: 5px; }
 .slice-routing label { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; }
-#chop-start-pad { min-width: 0; padding: 4px; color: var(--text); background: var(--button); border: 1px solid var(--line); border-radius: 5px; }
+#chop-start-pad, #slice-choke { min-width: 0; padding: 4px; color: var(--text); background: var(--button); border: 1px solid var(--line); border-radius: 5px; }
 #editor-pad-picker summary { display: list-item; min-height: 30px; padding: 5px 0; cursor: pointer; font-size: 12px; }
 #editor-pads, #chop-pieces { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
 #chop-pieces { margin: 0; }
@@ -1229,3 +1229,5 @@ footer strong { color: var(--text); }
   transform: rotate(var(--dial-rotation, -135deg)); border-radius: 2px;
 }
 .fx-control:has(input:disabled) .fx-dial { opacity: .45; cursor: default; }
+
+#sample-draft[aria-pressed="true"], #assign-draft[aria-pressed="true"] { border-color: var(--accent-edge); background: var(--selected); color: var(--text); }

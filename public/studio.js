@@ -8,18 +8,18 @@ import { BANKS, BANK_SIZE, bankOf, padSlots, padLabel } from './banks.js';
 import {
   PATTERNS, KEYS, DEFAULT_TRACKS, clamp, duration, emptyPattern,
   defaultSettings, renderPattern,
-} from './audio.js?v=fx.1';
+} from './audio.js?v=sample-workflow.1';
 import { icon } from './icons.js?v=history.1';
 import { bindScrub } from './scrub.js';
 import { makeProject, newProjectId, projectAddress, showProjectMenu } from './project-menu.js?v=setup.1';
 import { connectProjectSetup } from './project-setup.js?v=sajko.1';
-import { createProjectHistory } from './project-history.js';
+import { createProjectHistory } from './project-history.js?v=sample-workflow.1';
 import { serializeSaves } from './save-queue.js';
-import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=0.11.0';
-import { createTransport } from './transport.js?v=fx.1';
+import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=sample-workflow.1';
+import { createTransport } from './transport.js?v=sample-workflow.1';
 import { createTapTempo } from './tap-tempo.js';
-import { connectImporter } from './import-dialog.js?v=sajko.1';
-import { connectChopper } from './chop-editor.js?v=sample-tools.1';
+import { connectImporter } from './import-dialog.js?v=sample-workflow.1';
+import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=sample-workflow.1';
 import { connectArranger } from './arranger.js?v=sequence.1';
 import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
 import { createKitLibrary, kits } from './kits.js?v=sajko.1';
@@ -32,7 +32,7 @@ import { REPEAT_RATES } from './note-repeat.js';
 import { connectPadKnobs } from './pad-knobs.js?v=fx.1';
 import { connectMixer } from './mixer-ui.js?v=fx.1';
 import { connectRangeReset } from './range-reset.js?v=mixer.2';
-import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=sajko.1';
+import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=sample-workflow.1';
 import { decodeSample } from './sample-import.js';
 
 async function initializeStudio() {
@@ -109,6 +109,7 @@ async function initializeStudio() {
   const selectedSlots = BANKS.map(() => 0);
   let selected = bank * BANK_SIZE;
   let page = 'pads';
+  let editingDraft = Boolean(project.draft);
   const empty = { name: 'Empty pad', rate: 32000, channels: [new Float32Array(3200)] };
   let showTracks = false;
   let recording = false;
@@ -130,6 +131,15 @@ async function initializeStudio() {
   const getSample = (pad) => project.samples[pad] ?? (hasSound(pad) ? library.sample(project.kits[bankOf(pad)], pad % BANK_SIZE) : null);
   const getName = (pad) => project.samples[pad]?.name ?? (hasSound(pad) ? library.title(project.kits[bankOf(pad)], pad % BANK_SIZE) : 'Empty pad');
   const settings = () => project.settings[selected];
+  const showingDraft = () => page === 'sample' && editingDraft && Boolean(project.draft);
+  const editorSample = () => showingDraft() ? project.draft.sample : getSample(selected);
+  const editorSettings = () => showingDraft() ? project.draft.settings : settings();
+  const editorSource = () => showingDraft() ? null : selected;
+  function auditionEditor(options, loop = false) {
+    return showingDraft()
+      ? transport.auditionDraft(project.draft.sample, options, loop)
+      : transport.audition(selected, options, null, selected, loop);
+  }
   const transport = createTransport(project, getSample, (step, bar, count, patternBar = 0) => {
     playhead = step;
     playingBar = patternBar;
@@ -227,7 +237,10 @@ async function initializeStudio() {
   const pageButtons = [...document.querySelectorAll('[data-page]')];
   function showPage(next) {
     if (page === 'pads' && next !== page) transport.releaseRepeat();
-    if (page === 'sample' && next !== page) chopper.close();
+    if (page === 'sample' && next !== page) {
+      stopSamplePreview();
+      chopper.close();
+    }
     page = next;
     $('pads-page').hidden = page !== 'pads';
     $('sample-editor-page').hidden = page !== 'sample';
@@ -237,12 +250,13 @@ async function initializeStudio() {
     pageButtons.forEach((node) => node.setAttribute('aria-pressed', node.dataset.page === page));
     $('sample-edit').hidden = $('wave-modes').hidden = $('sample-source-pad').hidden = page !== 'sample';
     $('sample-pad').hidden = page === 'sample';
+    $('import-label').textContent = page === 'sample' ? 'Import' : 'Import to pad';
     (page === 'sample' ? $('sample-project-controls') : $('studio-controls-home')).append($('studio-controls'));
     (page === 'sample' ? $('editor-timeline-slot') : $('sample-panel').querySelector('.sample-panel-body')).append($('sample-timeline'));
     if (page === 'pads' || page === 'sample') {
       updatePads();
       updateEditor();
-      if (page === 'sample' && hasSound(selected)) chopper.open();
+      if (page === 'sample' && editorSample()) chopper.open();
       requestAnimationFrame(paintTrim);
     }
     if (page === 'sequence') {
@@ -439,6 +453,8 @@ async function initializeStudio() {
     queueSave();
   }
   function selectPad(pad) {
+    const draftWasShowing = showingDraft();
+    if (page === 'sample') editingDraft = false;
     const nextBank = bankOf(pad);
     if (nextBank !== bank) {
       flashes.forEach((timer, node) => { clearTimeout(timer); node.classList.remove('hit'); });
@@ -448,7 +464,13 @@ async function initializeStudio() {
       project.bank = nextBank;
       queueSave();
     }
-    if (selected === pad) return;
+    if (selected === pad) {
+      if (draftWasShowing) {
+        stopSamplePreview();
+        updateEditor();
+      }
+      return;
+    }
     stopSamplePreview();
     selected = pad;
     selectedSlots[bank] = pad % BANK_SIZE;
@@ -492,6 +514,22 @@ async function initializeStudio() {
   }
   $('pad-display').addEventListener('click', openPadPicker);
   $('sample-source-pad').addEventListener('click', openPadPicker);
+  $('sample-draft').addEventListener('click', () => {
+    if (showingDraft()) return;
+    stopSamplePreview();
+    editingDraft = true;
+    updateEditor();
+  });
+  $('discard-draft').addEventListener('click', () => {
+    if (!showingDraft()) return;
+    stopSamplePreview();
+    delete project.draft;
+    editingDraft = false;
+    lastEdit = undefined;
+    updateEditor();
+    queueSave();
+    announce('Working sample discarded. Use Undo to restore it.');
+  });
 
   function strike(pad, token, midiVelocity) {
     if (chopper.assignTo(pad)) return;
@@ -570,20 +608,22 @@ async function initializeStudio() {
     input.min = min;
     input.max = max;
     input.step = 1;
-    bindScrub(input, () => settings()[key]);
+    bindScrub(input, () => editorSettings()[key]);
     const output = label.querySelector('output');
     input.addEventListener('input', () => {
       if (!input.value || !input.validity.valid) return;
-      settings()[key] = Number(input.value);
-      if (key !== 'pitch') transport.updateMix(selected);
+      editorSettings()[key] = Number(input.value);
+      if (key !== 'pitch' && !showingDraft()) transport.updateMix(selected);
       paintRange(input, output, format);
+      if (showingDraft()) stopSamplePreview();
       queueSave();
     });
     input.addEventListener('change', () => {
-      if (input.value) settings()[key] = clamp(Math.round(Number(input.value)), min, max);
-      input.value = settings()[key];
-      if (key !== 'pitch') transport.updateMix(selected);
+      if (input.value) editorSettings()[key] = clamp(Math.round(Number(input.value)), min, max);
+      input.value = editorSettings()[key];
+      if (key !== 'pitch' && !showingDraft()) transport.updateMix(selected);
       paintRange(input, output, format);
+      if (showingDraft()) stopSamplePreview();
       queueSave();
     });
     $('sample-controls').append(label);
@@ -597,13 +637,17 @@ async function initializeStudio() {
   }
 
   function updateEditor() {
-    const sample = getSample(selected) ?? empty;
+    const sample = editorSample() ?? empty;
     $('sample-panel').style.setProperty('--pad-color', 'var(' + padInk(selected) + ')');
     $('sample-timeline').style.setProperty('--pad-color', 'var(' + padInk(selected) + ')');
     $('sample-panel-name').textContent = padLabel(selected) + ' · ' + sample.name;
     $('sample-pad').textContent = 'PAD ' + padLabel(selected);
-    $('sample-source-pad').textContent = 'PAD ' + padLabel(selected) + ' ▾';
-    $('sample-source-pad').setAttribute('aria-label', 'Choose source pad · ' + padLabel(selected));
+    $('sample-source-pad').textContent = showingDraft() ? 'Choose pad ▾' : 'PAD ' + padLabel(selected) + ' ▾';
+    $('sample-source-pad').setAttribute('aria-label', showingDraft() ? 'Choose source pad' : 'Choose source pad · ' + padLabel(selected));
+    $('sample-draft').hidden = page !== 'sample' || !project.draft;
+    $('sample-draft').setAttribute('aria-pressed', showingDraft());
+    $('assign-draft').hidden = $('discard-draft').hidden = !showingDraft();
+    $('sample-choke-control').hidden = showingDraft();
     $('sample-name').textContent = sample.name;
     const source = $('sample-source');
     source.hidden = !sample.source;
@@ -620,19 +664,19 @@ async function initializeStudio() {
     $('trim-start').hidden = $('trim-end').hidden = sample === empty;
     for (const key of ['reverse', 'loop']) {
       $('sample-' + key).disabled = sample === empty;
-      $('sample-' + key).setAttribute('aria-pressed', Boolean(settings()[key]));
+      $('sample-' + key).setAttribute('aria-pressed', Boolean(editorSettings()[key]));
     }
     $('sample-fit').disabled = $('sample-choke').disabled = sample === empty;
-    $('sample-fit').value = settings().fitBeats ?? 0;
-    $('sample-choke').value = settings().choke ?? '';
+    $('sample-fit').value = editorSettings().fitBeats ?? 0;
+    $('sample-choke').value = editorSettings().choke ?? '';
     for (const { key, input, output, format } of controls) {
-      input.value = settings()[key];
+      input.value = editorSettings()[key];
       input.style.setProperty('--fill-color', 'var(' + padInk(selected) + ')');
       paintRange(input, output, format);
     }
-    if (waveformSample !== sample || waveformPad !== selected) {
+    if (waveformSample !== sample || waveformPad !== editorSource()) {
       waveformSample = sample;
-      waveformPad = selected;
+      waveformPad = editorSource();
       waveView.reset();
       chopper.change(sample);
       if (page === 'sample' && sample !== empty) chopper.open();
@@ -642,16 +686,16 @@ async function initializeStudio() {
   }
 
   for (const key of ['reverse', 'loop']) $('sample-' + key).addEventListener('click', () => {
-    settings()[key] = !settings()[key];
-    $('sample-' + key).setAttribute('aria-pressed', settings()[key]);
+    editorSettings()[key] = !editorSettings()[key];
+    $('sample-' + key).setAttribute('aria-pressed', editorSettings()[key]);
     queueSave();
   });
   $('sample-fit').addEventListener('change', () => {
-    settings().fitBeats = Number($('sample-fit').value);
+    editorSettings().fitBeats = Number($('sample-fit').value);
     queueSave();
   });
   $('sample-choke').addEventListener('change', () => {
-    settings().choke = $('sample-choke').value;
+    editorSettings().choke = $('sample-choke').value;
     queueSave();
   });
 
@@ -732,7 +776,7 @@ async function initializeStudio() {
         if (levels !== 'off' && matches && (!timeline || timeline.at <= position.at)) timeline = position;
       });
     }
-    timeline ??= positions.get(selected);
+    timeline ??= positions.get(editorSource());
     putCursor($('wave-play-position'), timeline?.sample === waveformSample ? waveView.toView(timeline.progress) : null, WAVE_INSET);
     if (playVoices.size) playbackFrame = requestAnimationFrame(paintPlayback);
   }
@@ -742,7 +786,7 @@ async function initializeStudio() {
     return waveView.toFraction((clientX - left - WAVE_INSET) / (width - WAVE_INSET * 2));
   }
 
-  function syncWaveTools(sample = getSample(selected) ?? empty) {
+  function syncWaveTools(sample = editorSample() ?? empty) {
     const { start, span, zoom } = waveView.state();
     $('wave-zoom').textContent = Number(zoom.toFixed(1)) + '×';
     const length = duration(sample);
@@ -754,7 +798,7 @@ async function initializeStudio() {
     $('wave-pan').value = span >= 1 ? 0 : Math.round(1000 * start / (1 - span));
     $('waveform').classList.toggle('zoomed', zoom > 1);
     editButtons.forEach((key) => { $('edit-' + key).disabled = sample === empty; });
-    $('edit-undo').disabled = lastEdit?.pad !== selected;
+    $('edit-undo').disabled = lastEdit?.pad !== editorSource();
   }
 
   function changeView(mutator) {
@@ -780,7 +824,7 @@ async function initializeStudio() {
       distance: Math.max(1, Math.hypot(one.x - two.x, one.y - two.y)) };
   }
   canvas.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || !hasSound(selected)) return;
+    if (event.button !== 0 || !editorSample()) return;
     if (event.pointerType === 'touch') {
       if (!touches.size) pinched = false;
       touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -819,10 +863,10 @@ async function initializeStudio() {
   }, true);
   $('wave-minus').addEventListener('click', () => changeView(() => waveView.zoom(.5)));
   $('wave-plus').addEventListener('click', () => changeView(() => {
-    if (waveView.state().span === 1) waveView.zoom(2, (settings().start + settings().end) / 2);
+    if (waveView.state().span === 1) waveView.zoom(2, (editorSettings().start + editorSettings().end) / 2);
     else waveView.zoom(2);
   }));
-  $('wave-fit').addEventListener('click', () => changeView(() => waveView.fit(settings().start, settings().end)));
+  $('wave-fit').addEventListener('click', () => changeView(() => waveView.fit(editorSettings().start, editorSettings().end)));
   $('wave-full').addEventListener('click', () => changeView(waveView.reset));
   $('wave-pan').addEventListener('input', () => changeView(() => waveView.scroll(Number($('wave-pan').value) / 1000)));
 
@@ -840,8 +884,8 @@ async function initializeStudio() {
     const ctx = canvas.getContext('2d');
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    const sample = getSample(selected) ?? empty;
-    const { start, end } = settings();
+    const sample = editorSample() ?? empty;
+    const { start, end } = editorSettings();
     const length = duration(sample);
     const span = width - WAVE_INSET * 2;
     const view = waveView.state();
@@ -907,15 +951,21 @@ async function initializeStudio() {
   }
 
   for (const operation of editButtons) $('edit-' + operation).addEventListener('click', () => {
-    const sample = getSample(selected);
+    const sample = editorSample();
     if (!sample) return;
-    const { start, end } = settings();
+    const { start, end } = editorSettings();
     const fade = clamp(Number($('edit-fade-ms').value) || 15, 1, 1000);
     const result = editWave(sample, start, end, operation, fade);
     if (!result) { announce('The selected range has no audio to normalize.'); return; }
-    lastEdit = { pad: selected, stored: project.samples[selected], settings: { ...settings() } };
-    project.samples[selected] = result;
-    if (operation === 'crop') { settings().start = 0; settings().end = 1; }
+    stopSamplePreview();
+    if (showingDraft()) {
+      lastEdit = { pad: null, stored: project.draft.sample, settings: { ...editorSettings() } };
+      project.draft.sample = result;
+    } else {
+      lastEdit = { pad: selected, stored: project.samples[selected], settings: { ...editorSettings() } };
+      project.samples[selected] = result;
+    }
+    if (operation === 'crop') { editorSettings().start = 0; editorSettings().end = 1; }
     updatePads();
     updateEditor();
     queueSave();
@@ -923,10 +973,15 @@ async function initializeStudio() {
     announce(edited[operation]);
   });
   $('edit-undo').addEventListener('click', () => {
-    if (lastEdit?.pad !== selected) return;
-    if (lastEdit.stored) project.samples[selected] = lastEdit.stored;
-    else delete project.samples[selected];
-    project.settings[selected] = lastEdit.settings;
+    if (lastEdit?.pad !== editorSource()) return;
+    stopSamplePreview();
+    if (showingDraft()) {
+      project.draft = { sample: lastEdit.stored, settings: lastEdit.settings };
+    } else {
+      if (lastEdit.stored) project.samples[selected] = lastEdit.stored;
+      else delete project.samples[selected];
+      project.settings[selected] = lastEdit.settings;
+    }
     lastEdit = undefined;
     updatePads();
     updateEditor();
@@ -938,8 +993,8 @@ async function initializeStudio() {
     return Math.min(1, .001 / length);
   }
   function setTrim(edge, value) {
-    const config = settings();
-    const gap = trimGap(duration(getSample(selected) ?? empty));
+    const config = editorSettings();
+    const gap = trimGap(duration(editorSample() ?? empty));
     stopSamplePreview();
     config[edge] = edge === 'start' ? clamp(value, 0, config.end - gap) : clamp(value, config.start + gap, 1);
     paintTrim();
@@ -949,11 +1004,11 @@ async function initializeStudio() {
   for (const edge of ['start', 'end']) {
     const handle = $('trim-' + edge);
     const time = $(edge + '-time');
-    bindScrub(time, () => settings()[edge] * duration(getSample(selected) ?? empty));
+    bindScrub(time, () => editorSettings()[edge] * duration(editorSample() ?? empty));
     function applyTime() {
-      const length = duration(getSample(selected) ?? empty);
+      const length = duration(editorSample() ?? empty);
       if (time.value) setTrim(edge, Number(time.value) / length);
-      time.value = (settings()[edge] * length).toFixed(3);
+      time.value = (editorSettings()[edge] * length).toFixed(3);
     }
     time.addEventListener('input', () => { if (time.classList.contains('scrubbing')) applyTime(); });
     time.addEventListener('change', applyTime);
@@ -969,11 +1024,11 @@ async function initializeStudio() {
       if (handle.hasPointerCapture(event.pointerId)) move(event);
     });
     handle.addEventListener('keydown', (event) => {
-      const delta = (event.shiftKey ? .01 : .001) / duration(getSample(selected) ?? empty);
+      const delta = (event.shiftKey ? .01 : .001) / duration(editorSample() ?? empty);
       const change = { ArrowRight: delta, ArrowUp: delta, ArrowLeft: -delta, ArrowDown: -delta, Home: -1, End: 1 }[event.key];
       if (change === undefined) return;
       event.preventDefault();
-      setTrim(edge, settings()[edge] + change);
+      setTrim(edge, editorSettings()[edge] + change);
     });
   }
   document.addEventListener('sajo:appearance', paintTrim);
@@ -1270,14 +1325,14 @@ async function initializeStudio() {
     updateSamplePreview();
   }
   async function playSamplePreview() {
-    if (samplePreviewPlaying || !hasSound(selected)) return;
+    if (samplePreviewPlaying || !editorSample()) return;
     chopper.stopPlayback();
     const request = ++samplePreviewRequest;
     samplePreviewPlaying = true;
     updateSamplePreview();
     try {
-      const previewSettings = { ...settings(), previewStart: samplePreviewPosition };
-      const voice = await transport.audition(selected, previewSettings, null, selected, $('audition-loop').getAttribute('aria-pressed') === 'true');
+      const previewSettings = { ...editorSettings(), previewStart: samplePreviewPosition };
+      const voice = await auditionEditor(previewSettings, $('audition-loop').getAttribute('aria-pressed') === 'true');
       if (request !== samplePreviewRequest) { voice?.release(); return; }
       if (!voice) { stopSamplePreview(); announce('No sound from this pad. Check its level, mute and solo.'); return; }
       samplePreviewVoice = voice;
@@ -1287,7 +1342,7 @@ async function initializeStudio() {
   $('audition').addEventListener('click', playSamplePreview);
   $('audition-pause').addEventListener('click', () => {
     if (!samplePreviewPlaying) return;
-    samplePreviewPosition = samplePreviewVoice?.progress() ?? samplePreviewPosition ?? (settings().reverse ? settings().end : settings().start);
+    samplePreviewPosition = samplePreviewVoice?.progress() ?? samplePreviewPosition ?? (editorSettings().reverse ? editorSettings().end : editorSettings().start);
     samplePreviewRequest++;
     samplePreviewVoice?.release();
     samplePreviewVoice = undefined;
@@ -1478,7 +1533,7 @@ async function initializeStudio() {
   $('kit-select').addEventListener('change', () => {
     for (const pad of padSlots(bank)) if (!project.samples[pad]) transport.stopPad(pad);
     project.kits[bank] = $('kit-select').value;
-    if (lastEdit && bankOf(lastEdit.pad) === bank && !lastEdit.stored) lastEdit = undefined;
+    if (lastEdit && lastEdit.pad !== null && bankOf(lastEdit.pad) === bank && !lastEdit.stored) lastEdit = undefined;
     updatePads();
     if (page === 'pads' || page === 'sample') updateEditor();
     renderGrid(true);
@@ -1491,17 +1546,18 @@ async function initializeStudio() {
   });
 
   const chopper = connectChopper({
-    pad: () => selected,
+    pad: editorSource,
     padHasSound: hasSound,
     destinationBank: () => editorBank,
+    chooseSliceGroup: (choice, destinations) => sliceChokeGroup(choice, destinations, project.settings),
     onCutsChange: queueSave,
-    trim: settings,
+    trim: editorSettings,
     inset: WAVE_INSET,
     toView: waveView.toView,
     waveformFraction,
     tempo: () => project.bpm,
     beatsPerBar: () => rhythmFor(project).ticks / TICKS_PER_QUARTER,
-    playTrim: () => { stopSamplePreview(); return transport.audition(selected, { ...settings(), reverse: false, pitch: 0, fitBeats: 0 }); },
+    playTrim: () => { stopSamplePreview(); return auditionEditor({ ...editorSettings(), reverse: false, pitch: 0, fitBeats: 0 }); },
     onAudioError: audioError,
     onAssignMode: () => {
       $('editor-pad-picker').open = true;
@@ -1511,7 +1567,7 @@ async function initializeStudio() {
       $('levels-mode').value = 'off';
       updatePads();
     },
-    audition: (region, loop, ended) => { stopSamplePreview(); return transport.auditionSlice(selected, region, loop, ended); },
+    audition: (region, loop, ended) => { stopSamplePreview(); return transport.auditionSlice(selected, region, loop, ended, showingDraft() ? project.draft : undefined); },
     stopAudition: transport.stopSlice,
     applyTempo: (bpm) => {
       tapTempo.reset();
@@ -1521,9 +1577,9 @@ async function initializeStudio() {
       slices.forEach(({ pad, sample, settings }) => {
         if (lastEdit?.pad === pad) lastEdit = undefined;
         transport.stopPad(pad);
-        const { mute, solo, playMode } = project.settings[pad];
+        const { mute, solo } = project.settings[pad];
         project.samples[pad] = sample;
-        project.settings[pad] = { ...settings, mute, solo, playMode };
+        project.settings[pad] = { ...settings, mute, solo };
         transport.updateMix(pad);
       });
       queueSave();
@@ -1579,7 +1635,7 @@ async function initializeStudio() {
     return { release() { source.stop(); } };
   }
 
-  connectStems({ $, getSample, getPad: () => selected, getTrim: settings, preview: previewSample,
+  connectStems({ $, getSample: editorSample, getPad: editorSource, getTrim: editorSettings, preview: previewSample,
     emptyPads: (source) => [bankOf(source), ...BANKS.map((_, i) => i).filter((i) => i !== bankOf(source))]
       .flatMap(padSlots).filter((pad) => !hasSound(pad)),
     install(entries) {
@@ -1648,7 +1704,23 @@ async function initializeStudio() {
     },
   });
 
-  connectImporter({ currentPad: () => selected, announce, onLoad: loadOnPad });
+  connectImporter({
+    currentTarget: () => page === 'sample' ? null : selected,
+    announce,
+    onLoad(pad, sample) {
+      if (pad !== null) {
+        loadOnPad(pad, sample);
+        return;
+      }
+      stopSamplePreview();
+      project.draft = { sample, settings: defaultSettings() };
+      lastEdit = undefined;
+      editingDraft = true;
+      showPage('sample');
+      queueSave();
+      announce('Sample opened in the editor. Trim or chop it, then assign it to pads.');
+    },
+  });
 
   function mixHasAudio(song) {
     const solo = project.settings.some((settings) => settings.solo);
@@ -1716,7 +1788,9 @@ async function initializeStudio() {
     if (direction < 0 ? !history.canUndo() : !history.canRedo()) return;
     halt(true);
     historyGroup = undefined;
+    const previousDraft = project.draft;
     if (!history.restore(direction)) return;
+    if (!previousDraft && project.draft && page === 'sample') editingDraft = true;
     lastEdit = undefined;
     refreshProjectView();
     chopper.restoreHistory(history.aux());

@@ -106,3 +106,18 @@ test('new project setup values survive a portable project round trip', async () 
     assert.deepEqual(reopened[key], project[key]);
   }
 });
+
+test('a working sample round trips without occupying a pad or changing saved pad playback', async () => {
+  const project = upgradeProject(makeProject());
+  const sound = { name: 'Unassigned', rate: 48000, channels: [Float32Array.of(.4, -.2, .1)] };
+  project.draft = { sample: sound, settings: { ...project.settings[0], start: .25, reverse: true } };
+  project.settings[0].playMode = 'toggle';
+  const file = await writeProjectFile(project).arrayBuffer();
+  assert.equal(new Uint8Array(file)[4], 5);
+  const reopened = readProjectFile(file);
+  assert.deepEqual(reopened, project);
+  assert.deepEqual(Object.keys(reopened.samples), []);
+  const wrongVersion = file.slice(0);
+  new Uint8Array(wrongVersion)[4] = 4;
+  assert.throws(() => readProjectFile(wrongVersion), /not a valid/);
+});

@@ -81,7 +81,13 @@ For the web development server, run `npm start` and open [http://localhost:3000]
 <!-- coderabbit-ai-generated-section:v1:b7f190d3cbca27ce85f7708e4ced079b939cdba27a431a4349993abf02dd99fc -->
 
 - Tap the pads or play them with `1 2 3 4 / Q W E R / A S D F / Z X C V`. Press Space from the workspace to play or pause.
-- Under the pads, select a live playback mode for the current pad. **One Shot** plays the trimmed sample once. **Hold** plays it until it ends or you release the pad or its key. **Toggle** loops the trimmed sample until you tap that pad again. Use transport **Stop** to stop all playback. Step and Piano Roll events keep their own lengths.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:636513808d51007d71cf15878654d09d3269581dd839e3e62e9f10679b46c52d -->
+
+- Under the pads, select a live playback mode. **One Shot** plays the trim after release; tapping the same pad again restarts it. **Gate** (previously Hold) plays until the pad or key is released or the sample ends. **Toggle** starts or stops a loop on the same pad. Pads in the same **Choke group** cut each other. Play modes control live presses; Step and Piano Roll events keep their own lengths.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - The **Pitch** slider under the pads tunes the selected pad by up to 24 semitones in either direction. It shares the pitch setting with the Sample editor and mixer; the next hit uses the new tuning. Playback modes and pitch are saved with the project.
 
 <!-- /coderabbit-ai-generated:v1 -->
@@ -105,7 +111,13 @@ For the web development server, run `npm start` and open [http://localhost:3000]
 
 <!-- coderabbit-ai-generated-section:v1:bd6ef61b19c4594ce9dcaa59dc47729a4a9b69e3150083d644d8da797c669966 -->
 
-- Select a pad and choose **Import**. Pick a local file, paste a direct link to an audio file, or search Wikimedia Commons. Drag the waveform handles to trim the sample.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:7f389ba0f3bc3ac7439404f0462996f297f496af01effd9ae13091093b4a91da -->
+
+- In **Pads**, **Import to pad** loads a sound directly on the selected pad. In **Sample Editor**, Import, Mic and Find Sample open a working sample without taking a pad. Preview it with Play, then use **Assign to pad** for the current trim (Gate), or use **Chop options** to slice it. Each project keeps one working sample and its edit settings, including in a portable `.sajo` file. Loading a new working sample replaces the previous one; Undo restores it. New files with a working sample need a build that supports project format 5.
+
+<!-- /coderabbit-ai-generated:v1 -->
 <!-- coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated-section:v1:0bd140cafe45701e194f6f23042cf04ca157ed1a7aca9777b213a7de36be6dba -->
@@ -179,7 +191,13 @@ On **Pads**, open **Sample waveform** above the pads. The **Sample** tab opens t
 
 In **Sample Editor**, the waveform tools sit above the waveform. Open **Edit options** for actions like Normalize and Reverse, or **Chop options** for slicing and preview settings. Use **Mark** to edit markers and **Listen** to hear slices. Select **Select & drag**, choose a destination bank, and tap a numbered slice on the waveform or in the slice list, then tap a pad. You can also drag a waveform marker onto a pad.
 
-To send all slices in order, choose a destination bank and the first pad under **Start**, then tap **Send all**. Assignment wraps within the chosen bank and skips the source pad. A different bank can take all 16 slices; the source bank can take up to 15. Larger sets can be assigned individually. Replacing any occupied pad requires confirmation. The original sample, markers and sequencer steps stay in place.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:f6753bd48d8f2463cc1a04b791cd29967dfd58098fa709f3cde9145015a9ad32 -->
+
+To send all slices in order, choose a destination bank and the first pad under **Start**, then tap **Send all**. Working samples can fill any bank. When chopping a pad, assignment wraps within the chosen bank and skips the source pad. Slices use **One Shot**. **Choke → Auto** assigns batches to a group not used by the other pads; if all groups are in use, it sends the slices with Choke off. Choose an explicit group or Off to override Auto. Replacing occupied pads requires confirmation. The original sample, markers and sequencer steps stay in place.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 Chop styles include attacks, beat grid (1/4 through 1/32), bars and loops, equal slices, tap along and manual markers. Beat and bar cuts start at trim IN and follow the project tempo. Tap along adds markers during playback. Use **Loop preview** to repeat a slice until stopped.
 
@@ -402,7 +420,13 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:10a35d6d19e18f36b643b849f67e751b705a7f3b74844d9b57662214508efed3 -->
 
-- Tap **Play & record to [pad]** and approve Android capture. SAJKO Pocket BeatStudio opens the external player at IN; press Play there if autoplay is unavailable. The recorder listens for the first audible signal, then stops after OUT minus IN and queues the take for the original pad. The external player may keep playing. If it blocks capture, no silent take is saved. This mode uses device playback audio and excludes the app's own player.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:cce1056bfe34fa89ec4813538147218cc8d971fce4fb958d4754a69a7f56876e -->
+
+- Tap **Play & record** and approve Android capture. SAJKO Pocket BeatStudio opens the external player at IN; press Play there if autoplay is unavailable. The recorder listens for the first audible signal, then stops after OUT minus IN and queues the take for the pad or Sample Editor, according to where you opened Find Sample. The external player may keep playing. If it blocks capture, no silent take is saved. This mode uses device playback audio and excludes the app's own player.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 

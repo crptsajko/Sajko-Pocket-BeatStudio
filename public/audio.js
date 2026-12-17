@@ -181,6 +181,8 @@ function startVoice(context, destination, sample, settings, at) {
   };
 }
 
+export { startVoice as playSampleVoice };
+
 export function playSample(context, destination, sample, settings, at) {
   return startVoice(context, destination, sample, settings, at).source;
 }

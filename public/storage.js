@@ -1,5 +1,6 @@
 const snapshots = new WeakMap();
 const LEGACY_ID = 'legacy';
+const DRAFT_ASSET = -1;
 
 export function openStorage() {
   return new Promise((resolve, reject) => {
@@ -70,23 +71,24 @@ export function readProject(db, id) {
   const assets = tx.objectStore('sessionSamples').index('session').getAll(id);
   return complete(tx, () => {
     if (!session.result) return null;
-    const samples = Object.fromEntries(assets.result.map(({ pad, sample }) => [pad, sample]));
-    // Studio mutates its sample map in place; the saved baseline must stay independent.
-    dbSnapshots(db).set(id, { ...samples });
-    return { ...session.result.data, samples };
+    const stored = Object.fromEntries(assets.result.map(({ pad, sample }) => [pad, sample]));
+    dbSnapshots(db).set(id, stored);
+    const { [DRAFT_ASSET]: draftSample, ...samples } = stored;
+    const { draftSettings, ...data } = session.result.data;
+    return { ...data, samples, ...(draftSample && draftSettings && { draft: { sample: draftSample, settings: draftSettings } }) };
   });
 }
 
 export function writeProject(db, id, project) {
-  const { samples, ...data } = project;
+  const { samples, draft, ...data } = project;
   const before = dbSnapshots(db).get(id) ?? {};
-  const current = { ...samples };
+  const current = { ...samples, ...(draft && { [DRAFT_ASSET]: draft.sample }) };
   const tx = db.transaction(['sessions', 'sessionSamples'], 'readwrite');
   const assets = tx.objectStore('sessionSamples');
   for (const [pad, sample] of Object.entries(current)) {
     if (before[pad] !== sample) assets.put({ id, pad: Number(pad), sample });
   }
   for (const pad of Object.keys(before)) if (!current[pad]) assets.delete([id, Number(pad)]);
-  tx.objectStore('sessions').put({ id, updated: Date.now(), data });
+  tx.objectStore('sessions').put({ id, updated: Date.now(), data: { ...data, ...(draft && { draftSettings: draft.settings }) } });
   return complete(tx, () => { dbSnapshots(db).set(id, current); });
 }

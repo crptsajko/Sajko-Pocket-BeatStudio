@@ -1,9 +1,9 @@
 import { prepareEffects, rateCrusherReady } from './fx-worklet.js';
 import { createMixGraph } from './mix.js?v=fx.1';
 import { eachEvent, songBars, patternLength } from './song.js';
-import { click, createPadPlayer } from './audio.js?v=fx.1';
+import { click, createPadPlayer, playSampleVoice } from './audio.js?v=sample-workflow.1';
 import { rhythmFor, tickTime } from './rhythm.js';
-import { createLivePads } from './live-pads.js';
+import { createLivePads } from './live-pads.js?v=sample-workflow.1';
 import { createNoteRepeat, REPEAT_RATES } from './note-repeat.js';
 
 export function createTransport(project, getSample, onStep, onToggle, { onRepeat, isRecording, onVoice, latency = "interactive", countIn = () => true }) {
@@ -76,6 +76,14 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
     const sample = getSample(pad);
     const voice = player.play(pad, sample, settings, note, project.bpm, at, sustain);
     if (voice) onVoice?.(visualPad, sample, voice, context, at);
+    return voice;
+  }
+
+  function playDraft(sample, settings, sustain) {
+    const at = context.currentTime + .006;
+    const voice = playSampleVoice(context, context.destination, sample,
+      { ...settings, volume: settings.volume * project.master / 100, bpm: project.bpm, sustain }, at);
+    onVoice?.(null, sample, voice, context, at);
     return voice;
   }
 
@@ -209,13 +217,19 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
       await ready();
       return playPad(pad, settings, note, context.currentTime + .006, sustain, visualPad);
     },
+    auditionDraft: async (sample, settings, sustain = false) => {
+      await ready();
+      return playDraft(sample, settings, sustain);
+    },
     stopSlice,
-    auditionSlice: async (pad, region, loop, ended) => {
+    auditionSlice: async (pad, region, loop, ended, draft) => {
       stopSlice();
       const request = sliceRequest;
       await ready();
       if (request !== sliceRequest) return;
-      const voice = playPad(pad, { ...project.settings[pad], ...region }, null, context.currentTime + .006, loop);
+      const voice = draft
+        ? playDraft(draft.sample, { ...draft.settings, ...region }, loop)
+        : playPad(pad, { ...project.settings[pad], ...region }, null, context.currentTime + .006, loop);
       sliceVoice = voice;
       if (voice) voice.onEnd(() => {
         if (sliceVoice !== voice) return;
