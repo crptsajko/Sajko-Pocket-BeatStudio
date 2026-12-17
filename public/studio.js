@@ -342,12 +342,7 @@ async function initializeStudio() {
   let eraseMode = false;
   let actionPad = null;
   let padClearTarget = null;
-  const pressTimers = new Map();
-  function cancelPadTimer(pointer) {
-    const press = pressTimers.get(pointer);
-    if (press) clearTimeout(press.timer);
-    pressTimers.delete(pointer);
-  }
+  const erasePointers = new Map();
   function openPadActions(pad) {
     selectPad(pad);
     actionPad = pad;
@@ -388,7 +383,7 @@ async function initializeStudio() {
   $('pad-erase').addEventListener('click', () => {
     eraseMode = !eraseMode;
     $('pad-erase').setAttribute('aria-pressed', String(eraseMode));
-    $('pad-tool-hint').textContent = eraseMode ? 'Tap a pad to clear its sound.' : 'Hold a pad for more options.';
+    $('pad-tool-hint').textContent = eraseMode ? 'Tap a pad to clear its sound.' : 'Select a pad, then tap More for its options.';
   });
   const goPad = (pad, destination) => {
     selectPad(pad);
@@ -420,32 +415,15 @@ async function initializeStudio() {
       if (event.button !== 0) return;
       node.setPointerCapture(event.pointerId);
       const pad = bank * BANK_SIZE + slot;
-      if (eraseMode) {
-        pressTimers.set(event.pointerId, { pad, erase: true });
-        return;
-      }
-      strike(pad, event.pointerId);
-      if (levels !== 'off') return;
-      const press = { pad, x: event.clientX, y: event.clientY };
-      press.timer = setTimeout(() => {
-        if (pressTimers.get(event.pointerId) !== press || page !== 'pads') return;
-        pressTimers.delete(event.pointerId);
-        transport.release(event.pointerId);
-        transport.stopPad(pad);
-        openPadActions(pad);
-      }, 650);
-      pressTimers.set(event.pointerId, press);
-    });
-    node.addEventListener('pointermove', (event) => {
-      const press = pressTimers.get(event.pointerId);
-      if (press && !press.erase && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 12) cancelPadTimer(event.pointerId);
+      if (eraseMode) erasePointers.set(event.pointerId, pad);
+      else strike(pad, event.pointerId);
     });
     for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) {
       node.addEventListener(eventName, (event) => {
-        const press = pressTimers.get(event.pointerId);
-        cancelPadTimer(event.pointerId);
+        const pad = erasePointers.get(event.pointerId);
+        erasePointers.delete(event.pointerId);
         transport.release(event.pointerId);
-        if (eventName === 'pointerup' && press?.erase && page === 'pads') requestClearPad(press.pad);
+        if (eventName === 'pointerup' && pad !== undefined && page === 'pads') requestClearPad(pad);
       });
     }
     node.addEventListener('keydown', (event) => {
