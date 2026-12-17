@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#eae1cf">
+  <meta name="theme-color" content="#121310">
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.24-display.1">
-  <script type="module" src="studio.js?v=0.14.24-display.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.25-pixel.1">
+  <script type="module" src="studio.js?v=0.14.25-pixel.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -37,7 +37,6 @@
         <button type="button" class="icon-button" id="history-undo" data-project-file-action hidden disabled aria-label="Undo" title="Undo (Ctrl+Z)" data-icon="undo"></button>
         <button type="button" class="icon-button" id="history-redo" data-project-file-action hidden disabled aria-label="Redo" title="Redo (Ctrl+Shift+Z)" data-icon="redo"></button>
         <button type="button" class="secondary" id="tutorial-open">Guide</button>
-        <button type="button" class="icon-button" id="theme-toggle" aria-pressed="false" aria-label="Dark mode" title="Dark mode"></button>
         <button type="button" class="icon-button" id="fullscreen" aria-label="Full screen" title="Full screen" data-icon="fullscreen"></button>
       </nav>
       <div class="header-actions" id="studio-actions" hidden>
@@ -151,7 +150,7 @@
         <details class="sample-panel" id="sample-panel" open>
           <summary><span data-icon="wave"></span> Sample waveform <span id="sample-panel-name"></span></summary>
           <div class="sample-panel-body">
-            <div id="sample-timeline">
+            <div id="sample-timeline" data-preview-mode="pad">
               <div class="sample-identity">
                 <span class="sample-pad" id="sample-pad">PAD 01</span>
                 <button type="button" id="sample-source-pad" class="sample-pad" aria-haspopup="dialog" aria-controls="pad-picker" hidden>PAD A01 ▾</button>
@@ -198,7 +197,7 @@
               </fieldset>
               <div class="waveform" id="waveform">
                 <canvas id="wave" aria-label="Waveform of the selected sample"></canvas>
-                <div class="wave-label"><span data-icon="wave"></span> <span id="wave-duration">0.45 s</span></div>
+                <div class="wave-label"><span id="pad-wave-state" hidden>▶ LOOP</span><span data-icon="wave"></span> <span id="wave-duration">0.45 s</span></div>
                 <div id="chop-highlight" hidden></div>
                 <span id="wave-play-position" class="wave-cursor" aria-hidden="true" hidden></span>
                 <div class="chop-markers" id="chop-markers" hidden></div>
@@ -474,6 +473,8 @@
       <button type="button" class="secondary" id="pad-action-sample">Edit sample</button>
       <button type="button" class="secondary" id="pad-action-mixer">Edit in mixer</button>
       <button type="button" class="secondary" id="pad-action-effects">Edit effects</button>
+      <button type="button" class="secondary" id="pad-action-import"><span data-icon="upload"></span> Import to pad</button>
+      <button type="button" class="secondary" id="pad-action-record"><span data-icon="microphone"></span> Record to pad</button>
       <button type="button" class="secondary" id="pad-action-clear">Clear pad</button>
     </div>
   </dialog>
@@ -684,8 +685,8 @@
           <p>The meter button next to the metronome opens <strong>Rhythm &amp; metronome</strong>: time signature, straight or triplet grid, click volume and count-in. Settings can restrict the count-in to recording. Changing the grid does not delete notes outside the visible positions.</p>
         </details>
         <details><summary>04 · Samples: import, recording and editing</summary>
-          <p>Select a pad, open <strong>Sample waveform</strong> and use Import or <strong>Mic</strong>. Import accepts device files, direct audio links, and Commons and Openverse results. Find Sample also offers YouTube search and shared-tab recording; availability depends on the platform and permissions.</p>
-          <p>Drag the <strong>IN/OUT</strong> handles to set the trim. Use Play, Pause, Stop and Loop to preview the trim, and the tools above the waveform to zoom and scroll. In <strong>Sample Editor</strong>, Import, Mic and Find Sample open a working sample without taking a pad. Use <strong>Assign to pad</strong> for the trimmed sample (Gate), or <strong>Chop options</strong> to cut it. Crop, Normalize, Fade in/out and Undo edit are in Edit options. Reverse, Note loop, RePitch fit and Choke group change how the sample plays.</p>
+          <p>Select a pad, then use <strong>More → Import to pad</strong> or <strong>Record to pad</strong>. Import accepts device files, direct audio links, and Commons and Openverse results. Find Sample also offers YouTube search and shared-tab recording; availability depends on the platform and permissions.</p>
+          <p>Drag the <strong>IN/OUT</strong> handles to set the trim. In Pads, tap the waveform to loop the trim, then tap it again or use the main Stop button. Use the tools above the waveform to zoom and scroll. In <strong>Sample Editor</strong>, Import, Mic and Find Sample open a working sample without taking a pad. Use <strong>Assign to pad</strong> for the trimmed sample (Gate), or <strong>Chop options</strong> to cut it. Crop, Normalize, Fade in/out and Undo edit are in Edit options. Reverse, Note loop, RePitch fit and Choke group change how the sample plays.</p>
           <p><strong>Separate stems</strong> splits the selected trim into drums, bass, vocals and other. The first run downloads a model; you can prepare WAV files or send the stems to four empty pads.</p>
         </details>
         <details><summary>05 · Tutorial: chop a sample and send a slice</summary>
@@ -767,8 +768,8 @@
         <p>Przycisk metrum obok metronomu otwiera <strong>Rhythm &amp; metronome</strong>: metrum, siatka prosta lub triolowa, głośność kliku i count-in. W Settings możesz ograniczyć count-in do nagrywania. Zmiana siatki nie usuwa nut spoza widocznych pozycji.</p>
       </details>
       <details><summary>04 · Sample: import, nagranie i edycja</summary>
-        <p>Wybierz pad, otwórz <strong>Sample waveform</strong> i użyj importu albo <strong>Mic</strong>. Import przyjmuje pliki z urządzenia, bezpośrednie linki audio oraz wyniki Commons i Openverse. Find Sample udostępnia też wyszukiwanie YouTube i nagrywanie udostępnionej karty; dostępność zależy od systemu i uprawnień.</p>
-        <p>Przeciągnij uchwyty <strong>IN/OUT</strong>, aby ustalić fragment. Przyciski Play, Pause, Stop i Loop sterują odsłuchem; narzędzia nad falą pozwalają ją powiększać i przesuwać. W <strong>Sample Editor</strong> Import, Mic i Find Sample otwierają próbkę roboczą bez zajmowania pada. <strong>Assign to pad</strong> wysyła przyciętą próbkę w trybie Gate. Opcje Edit udostępniają Crop, Normalize, Fade in/out i Undo edit; Reverse, Note loop, RePitch fit oraz Choke group zmieniają sposób grania sampla.</p>
+        <p>Wybierz pad, a potem <strong>More → Import to pad</strong> lub <strong>Record to pad</strong>. Import przyjmuje pliki z urządzenia, bezpośrednie linki audio oraz wyniki Commons i Openverse. Find Sample udostępnia też wyszukiwanie YouTube i nagrywanie udostępnionej karty; dostępność zależy od systemu i uprawnień.</p>
+        <p>Przeciągnij uchwyty <strong>IN/OUT</strong>, aby ustalić fragment. W Pads dotknij fali, aby zapętlić fragment. Dotknij jej ponownie lub użyj głównego Stop. Narzędzia nad falą pozwalają ją powiększać i przesuwać. W <strong>Sample Editor</strong> Import, Mic i Find Sample otwierają próbkę roboczą bez zajmowania pada. <strong>Assign to pad</strong> wysyła przyciętą próbkę w trybie Gate. Opcje Edit udostępniają Crop, Normalize, Fade in/out i Undo edit; Reverse, Note loop, RePitch fit oraz Choke group zmieniają sposób grania sampla.</p>
         <p><strong>Separate stems</strong> dzieli zaznaczony fragment na drums, bass, vocals i other. Pierwsze uruchomienie pobiera model; można przygotować WAV-y lub wysłać stemsy na cztery wolne pady.</p>
       </details>
       <details><summary>05 · Tutorial: potnij sampel i wyślij fragment</summary>

@@ -1,6 +1,6 @@
 import { curatedFolders, curatedSoundPacks } from './curated-library.js?v=3';
 import { makeDemoProject } from './demo-project.js?v=credits.1';
-import { connectAppearance, padInk, themeColors } from './appearance.js?v=menu.1';
+import { connectAppearance, padInk, themeColors } from './appearance.js?v=pixel.1';
 import { connectMidi } from './midi.js';
 import { connectSoundPacks } from './sound-packs.js?v=display.1';
 import { connectStems } from './stem-ui.js?v=sajko.1';
@@ -297,7 +297,10 @@ async function initializeStudio() {
   });
   const pageButtons = [...document.querySelectorAll('[data-page]')];
   function showPage(next) {
-    if (page === 'pads' && next !== page) transport.releaseRepeat();
+    if (page === 'pads' && next !== page) {
+      transport.releaseRepeat();
+      stopSamplePreview();
+    }
     if (page === 'sample' && next !== page) {
       stopSamplePreview();
       chopper.close();
@@ -311,6 +314,7 @@ async function initializeStudio() {
     pageButtons.forEach((node) => node.setAttribute('aria-pressed', node.dataset.page === page || (page === 'effects' && node.dataset.page === 'mixer')));
     $('sample-edit').hidden = $('wave-modes').hidden = $('sample-source-pad').hidden = page !== 'sample';
     $('sample-pad').hidden = page === 'sample';
+    $('sample-timeline').dataset.previewMode = page === 'sample' ? 'editor' : 'pad';
     $('sample-transport-tools').hidden = $('sample-record').hidden = page !== 'sample';
     if (page === 'sample') $('sample-preview-bpm').value = samplePreviewBpm ?? project.bpm;
     $('import-label').textContent = page === 'sample' ? 'Import' : 'Import to pad';
@@ -462,6 +466,13 @@ async function initializeStudio() {
       const pad = actionPad;
       $('pad-actions').close();
       if (pad !== null) { goPad(pad, destination); if (destination === 'effects') mixer.setScope('pad'); }
+    });
+  }
+  for (const [id, control] of [['pad-action-import', 'import'], ['pad-action-record', 'record-pad']]) {
+    $(id).addEventListener('click', () => {
+      const pad = actionPad;
+      $('pad-actions').close();
+      if (pad !== null) { selectPad(pad); $(control).click(); }
     });
   }
   $('pad-action-clear').addEventListener('click', () => {
@@ -934,6 +945,15 @@ async function initializeStudio() {
     $('wave-pan').disabled = span >= 1;
     $('wave-pan').value = span >= 1 ? 0 : Math.round(1000 * start / (1 - span));
     $('waveform').classList.toggle('zoomed', zoom > 1);
+    if (page === 'pads' && sample !== empty) {
+      canvas.tabIndex = 0;
+      canvas.setAttribute('role', 'button');
+      canvas.setAttribute('aria-label', 'Loop selected pad waveform');
+      canvas.setAttribute('aria-pressed', String(samplePreviewPlaying));
+    } else {
+      for (const attr of ['tabindex', 'role', 'aria-pressed']) canvas.removeAttribute(attr);
+      canvas.setAttribute('aria-label', 'Waveform of the selected sample');
+    }
     editButtons.forEach((key) => { $('edit-' + key).disabled = sample === empty; });
     $('edit-undo').disabled = lastEdit?.pad !== editorSource();
   }
@@ -950,6 +970,7 @@ async function initializeStudio() {
   }
 
   let waveDrag;
+  let waveTap;
   let pinch;
   let pinched = false;
   const touches = new Map();
@@ -962,6 +983,7 @@ async function initializeStudio() {
   }
   canvas.addEventListener('pointerdown', (event) => {
     if (event.button !== 0 || !editorSample()) return;
+    if (page === 'pads') waveTap = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
     if (event.pointerType === 'touch') {
       if (!touches.size) pinched = false;
       touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -978,6 +1000,7 @@ async function initializeStudio() {
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener('pointermove', (event) => {
+    if (waveTap?.id === event.pointerId && Math.hypot(event.clientX - waveTap.x, event.clientY - waveTap.y) > 6) waveTap.moved = true;
     if (touches.has(event.pointerId)) {
       touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
       if (pinch && touches.size === 2) {
@@ -996,8 +1019,20 @@ async function initializeStudio() {
   }
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(event, finishWavePointer);
   canvas.addEventListener('click', (event) => {
-    if (pinched && event.pointerType === 'touch') event.stopImmediatePropagation();
+    if (pinched && event.pointerType === 'touch') { event.stopImmediatePropagation(); return; }
+    if (page === 'pads' && !waveTap?.moved) togglePadWave();
+    waveTap = undefined;
   }, true);
+  canvas.addEventListener('keydown', (event) => {
+    if (page !== 'pads' || !['Enter', ' '].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) togglePadWave();
+  });
+  function togglePadWave() {
+    if (samplePreviewPlaying) stopSamplePreview();
+    else void playSamplePreview();
+  }
   $('wave-minus').addEventListener('click', () => changeView(() => waveView.zoom(.5)));
   $('wave-plus').addEventListener('click', () => changeView(() => {
     if (waveView.state().span === 1) waveView.zoom(2, (editorSettings().start + editorSettings().end) / 2);
@@ -1067,7 +1102,8 @@ async function initializeStudio() {
       const amplitude = (Math.min(1, peak / max)) ** .65 * height * .39 + .6;
       const cursor = waveView.toFraction((i + .5) / bars);
       ctx.fillStyle = ink + (cursor >= start && cursor <= end ? 'da' : '42');
-      ctx.fillRect(timeX(cursor), height / 2 - amplitude, 1.6, amplitude * 2);
+      const pixels = Math.max(1, Math.round(amplitude / 2)) * 2;
+      ctx.fillRect(Math.floor(timeX(cursor)), Math.round(height / 2) - pixels, 2, pixels * 2);
     }
     for (const [edge, fraction] of [['start', start], ['end', end]]) {
       const handle = $('trim-' + edge);
@@ -1523,6 +1559,8 @@ async function initializeStudio() {
     $('record-pad').click();
   });
   function updateSamplePreview() {
+    if (canvas.hasAttribute('aria-pressed')) canvas.setAttribute('aria-pressed', String(page === 'pads' && samplePreviewPlaying));
+    $('pad-wave-state').hidden = page !== 'pads' || !samplePreviewPlaying;
     $('audition-pause').disabled = !samplePreviewPlaying;
     $('audition-stop').disabled = !samplePreviewPlaying && samplePreviewPosition == null;
   }
@@ -1546,7 +1584,7 @@ async function initializeStudio() {
       const previewSettings = { ...editorSettings(), previewStart: samplePreviewPosition };
       const context = await transport.ready();
       if (request !== samplePreviewRequest) return;
-      const voice = await auditionEditor(previewSettings, $('audition-loop').getAttribute('aria-pressed') === 'true',
+      const voice = await auditionEditor(previewSettings, page === 'pads' || $('audition-loop').getAttribute('aria-pressed') === 'true',
         page === 'sample' ? samplePreviewBpm : undefined);
       if (request !== samplePreviewRequest) { voice?.release(); return; }
       if (!voice) { stopSamplePreview(); announce('No sound from this pad. Check its level, mute and solo.'); return; }

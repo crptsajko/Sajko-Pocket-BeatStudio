@@ -1484,3 +1484,83 @@ dialog :is(button, select, input):focus-visible { outline: 2px solid var(--accen
 #sound-packs-dialog .pack-destination select { min-height: 42px; padding: 2px; color: var(--text); background: transparent; border: 0; }
 #sound-packs-dialog .pack-sample .pack-send { flex-basis: 42px; min-height: 42px; color: var(--accent-edge); background: transparent; border: 0; }
 #sound-packs-dialog .pack-sample .pack-send:hover, #sound-packs-dialog .pack-send-all:hover { background: var(--selected); }
+
+/* Hardware-inspired chassis and pixel display. Theme customizations remain authoritative. */
+:root[data-theme="dark"] {
+  --background: #121310;
+  --case: #1b1d18;
+  --panel: #21231d;
+  --inset: #171914;
+  --line: #515146;
+  --text: #f2eee0;
+  --muted: #bbb6a5;
+  --button: #292b24;
+  --button-hover: #373a2e;
+  --accent: #efca7c;
+  --accent-edge: #c99f57;
+  --accent-ink: #22190d;
+  --selected: #3d3423;
+  --well: #303026;
+  --pad-surface: #30322a;
+  --pad-empty: #24261f;
+  --display: #ebdcad;
+  --display-ink: #252015;
+  --scope: #10120f;
+  --scope-grid: #414138;
+  --scope-ink: #eae4d3;
+  --scope-trace: #efca7c;
+}
+:root[data-theme="dark"] :is(.topbar, .pads-panel) { background: var(--case); }
+:root :is(.panel, dialog, .pad, .project, .bank-panel, .waveform, .sequence-panel .seq-scroll) { border-radius: 0; }
+.topbar { box-shadow: inset 0 -3px var(--inset); }
+.brand > span { font-family: var(--mono); letter-spacing: .15em; }
+.panel-heading h2, .seq-header h2, .dialog-heading h2 { font: 800 1rem var(--mono); text-transform: uppercase; }
+:root :is(.page-tabs, .seq-views) button { border-radius: 0; text-transform: uppercase; }
+.page-tabs button[aria-pressed="true"] { box-shadow: inset 0 -2px var(--accent-edge); }
+.pad { background: var(--pad-surface); }
+.pad[aria-pressed="true"] { box-shadow: inset 3px 0 var(--accent-edge); }
+.pad.hit { background: var(--accent); }
+.pad-name, .bank-button, .seq-label, #pad-display { font-family: var(--mono); }
+#pad-display { border-radius: 0; }
+.waveform { image-rendering: pixelated; }
+.waveform:has(canvas[aria-pressed="true"]) { border-color: var(--accent-edge); }
+#wave[role="button"] { cursor: pointer; }
+#waveform.zoomed #wave[role="button"] { cursor: grab; }
+#waveform.zoomed #wave[role="button"]:active { cursor: grabbing; }
+#wave:focus-visible { outline: 2px solid var(--accent-edge); outline-offset: -3px; }
+#pad-wave-state { color: var(--scope-trace); font-weight: 700; }
+[data-preview-mode="pad"] :is(.sample-actions, .sample-preview-controls, #sample-tempo, #sample-pad) { display: none; }
+[data-preview-mode="pad"] .wave-toolbar { margin-block: 6px; }
+#sound-packs-dialog { border-radius: 0; }
+
+/* The three sequencer views share one continuous, backlit matrix. */
+.sequence-panel { --seq-grid-gap: 1px; }
+.sequence-panel .seq-view { border-radius: 0; border: 0; padding-inline: 0; background: transparent; }
+.sequence-panel .seq-grid {
+  --matrix-bg: color-mix(in srgb, var(--panel) 86%, var(--accent-edge));
+  --matrix-alt: color-mix(in srgb, var(--panel) 72%, var(--accent-edge));
+  --matrix-hit: color-mix(in srgb, var(--accent) 72%, var(--accent-edge));
+  background: var(--line);
+}
+.seq-grid :is(.seq-corner, .seq-beat, .step-index, .seq-track) {
+  border-radius: 0;
+  background: var(--inset);
+  color: var(--text);
+  font-family: var(--mono);
+}
+.seq-grid .seq-beat { border-inline-start-color: var(--accent-edge); }
+.seq-grid .step-index.current { background: var(--accent); color: var(--accent-ink); }
+.seq-grid .step, .seq-grid .song-clip { border: 1px solid transparent; border-radius: 0; background: var(--matrix-bg); }
+.seq-grid .step.alt { background: var(--matrix-alt); }
+.seq-grid .step[aria-pressed="true"], .sequence-panel #piano-grid .piano-note.seq-note, .seq-song-block {
+  background: repeating-linear-gradient(0deg, var(--matrix-hit) 0 3px, color-mix(in srgb, var(--matrix-hit), var(--panel) 18%) 3px 4px);
+  border-color: var(--accent-edge);
+  border-radius: 0;
+  color: var(--accent-ink);
+}
+.seq-grid .step.current { box-shadow: inset 0 0 0 2px var(--text); }
+.seq-grid .seq-track { border-width: 0 0 0 3px; }
+.seq-views button[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); }
+.seq-views button[aria-pressed="true"] small { color: inherit; }
+/* Pattern identity stays visible in the Song view. */
+.seq-song-block { --matrix-hit: color-mix(in srgb, var(--clip-color) 57%, var(--accent)); }
