@@ -31,7 +31,7 @@ import { createWaveView, editWave } from './wave-edit.js';
 import { channelAudible } from './mix.js?v=fx.1';
 import { PAD_PLAY_MODES, padPlayMode } from './live-pads.js';
 import { REPEAT_RATES } from './note-repeat.js';
-import { connectPadKnobs } from './pad-knobs.js?v=fx.1';
+import { connectPadKnobs } from './pad-knobs.js?v=numeric.1';
 import { connectMixer } from './mixer-ui.js?v=fx.1';
 import { connectRangeReset } from './range-reset.js?v=mixer.2';
 import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=pad-tools.1';
@@ -275,7 +275,6 @@ async function initializeStudio() {
     document.querySelector('[data-page="sample"]').focus({ preventScroll: true });
   });
 
-  const padPitch = $('pad-pitch');
   const repeatButton = $('note-repeat');
   const rateSelect = $('repeat-rate');
   const repeatHint = $('repeat-hint');
@@ -311,7 +310,6 @@ async function initializeStudio() {
     if (levels !== 'off') announce('16 Levels uses ' + padLabel(selected) + '. Choose another source with the pad display.');
   });
   const modeButtons = [...document.querySelectorAll('[data-pad-mode]')];
-  const semitones = (value) => (value > 0 ? '+' : '') + value + ' st';
   const refreshPadKnobs = connectPadKnobs({
     container: $('pad-fx-knobs'), project, getPad: () => selected,
     onChange(pad, key) {
@@ -324,20 +322,11 @@ async function initializeStudio() {
     $('pad-fx-target').textContent = padLabel(selected);
     refreshPadKnobs();
     const mode = padPlayMode(settings().playMode);
-    $('tune-pad').textContent = padLabel(selected);
-    padPitch.value = settings().pitch;
-    $('pad-pitch-value').value = semitones(settings().pitch);
-    padPitch.setAttribute('aria-valuetext', settings().pitch + ' semitones');
     for (const node of modeButtons) node.setAttribute('aria-pressed', node.dataset.padMode === mode);
     $('pad-mode-hint').textContent = levels === 'off' ? PAD_PLAY_MODES[mode] :
       '16 Levels plays one-shot variations of ' + padLabel(selected) + '. Use the pad display to choose the source.';
   }
 
-  padPitch.addEventListener('input', () => {
-    settings().pitch = Number(padPitch.value);
-    renderPadPerformance();
-    queueSave();
-  });
   for (const node of modeButtons) node.addEventListener('click', () => {
     const mode = node.dataset.padMode;
     if (mode === padPlayMode(settings().playMode)) return;

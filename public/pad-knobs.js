@@ -12,7 +12,7 @@ const controls = [
 
 export function connectPadKnobs({ container, project, getPad, onChange }) {
   const knobs = controls.map(([key, name, min, max, unit, fx]) => {
-    const label = document.createElement('label');
+    const label = document.createElement('div');
     label.className = 'pad-knob';
     const dial = document.createElement('span');
     dial.className = 'pad-knob-dial';
@@ -24,19 +24,49 @@ export function connectPadKnobs({ container, project, getPad, onChange }) {
     input.step = 1;
     input.dataset.reset = fx ? DEFAULT_FX[key] : defaultPadSettings()[key];
     input.setAttribute('aria-label', name);
-    const output = document.createElement('span');
-    output.className = 'pad-knob-value';
+    const field = document.createElement('span');
+    field.className = 'pad-knob-value';
+    const number = document.createElement('input');
+    number.type = 'number';
+    number.inputMode = min < 0 ? 'text' : 'numeric';
+    number.min = min;
+    number.max = max;
+    number.step = 1;
+    number.setAttribute('aria-label', name + ' value' + (key === 'pan' ? ', negative is left and positive is right' : ''));
+    const suffix = document.createElement('span');
+    suffix.textContent = unit.trim();
+    suffix.setAttribute('aria-hidden', 'true');
+    field.append(number, suffix);
     dial.append(input);
-    label.append(name, dial, output);
+    label.append(name, dial, field);
     container.append(label);
 
     function paint(value) {
       const display = key === 'pan' ? value === 0 ? 'Center' : Math.abs(value) + (value < 0 ? '% L' : '% R') : value + unit;
-      output.textContent = display;
       input.setAttribute('aria-valuetext', display);
       dial.style.setProperty('--knob-angle', ((value - min) / (max - min) * 270 - 135) + 'deg');
     }
     let drag;
+    let editingPad = null;
+    const showNumber = () => { number.value = input.value; };
+    number.addEventListener('focus', () => { editingPad = getPad(); });
+    function commitNumber() {
+      if (editingPad === null || editingPad !== getPad()) { showNumber(); return; }
+      const value = number.valueAsNumber;
+      if (!Number.isFinite(value)) { showNumber(); return; }
+      const next = Math.round(Math.max(min, Math.min(max, value)));
+      if (next !== Number(input.value)) {
+        input.value = next;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      showNumber();
+    }
+    number.addEventListener('change', commitNumber);
+    number.addEventListener('blur', () => { commitNumber(); editingPad = null; });
+    number.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') { event.preventDefault(); number.blur(); }
+      if (event.key === 'Escape') { showNumber(); number.blur(); }
+    });
     input.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || drag) return;
       event.preventDefault();
@@ -63,12 +93,14 @@ export function connectPadKnobs({ container, project, getPad, onChange }) {
       if (fx) editFx(project, pad, key, value);
       else project.settings[pad][key] = value;
       paint(value);
+      showNumber();
       onChange(pad, key);
     });
     return () => {
       const pad = getPad();
       input.value = fx ? fxReader(project, pad)[key] ?? DEFAULT_FX[key] : project.settings[pad][key];
       paint(Number(input.value));
+      if (editingPad !== pad) { showNumber(); editingPad = null; }
     };
   });
   return () => knobs.forEach((refresh) => refresh());

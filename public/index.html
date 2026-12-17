@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.11-pads.1">
-  <script type="module" src="studio.js?v=0.14.11-pads.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.12-knobs.1">
+  <script type="module" src="studio.js?v=0.14.12-knobs.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -257,7 +257,7 @@
         </details>
         <details class="pad-fx-panel">
           <summary><span data-icon="volume"></span> Pad FX <span id="pad-fx-target"></span></summary>
-          <p>Drag a knob up or down. Use the Effects tab for more settings.</p>
+          <p>Drag a knob or enter a value below it. Pan: negative is left, positive is right.</p>
           <div id="pad-fx-knobs" role="group" aria-label="Quick controls for the selected pad"></div>
         </details>
         <div class="pads" id="pads" aria-label="Sample pads"></div>
@@ -269,7 +269,6 @@
           <span id="pad-tool-hint">Hold a pad for more options.</span>
         </div>
         <div class="pad-performance">
-          <label class="pad-tune" for="pad-pitch"><strong>Pitch</strong><span id="tune-pad"></span><input id="pad-pitch" type="range" min="-24" max="24" step="1" value="0"><output id="pad-pitch-value" for="pad-pitch">0 st</output></label>
           <div class="pad-modes" role="group" aria-label="Live pad playback" aria-describedby="pad-mode-hint">
             <button type="button" class="secondary" data-pad-mode="shot" aria-pressed="true">One Shot</button>
             <button type="button" class="secondary" data-pad-mode="hold" aria-pressed="false">Gate</button>
@@ -646,7 +645,7 @@
         </details>
         <details><summary>02 · Pads, banks and live performance</summary>
           <p>Banks A–D each contain 16 pads. Choose a bank, kit or <strong>Sound packs</strong>; you can also load your own sounds onto individual pads. Pads show waveform thumbnails and playback positions. The large waveform shows the selected pad.</p>
-          <p><strong>One Shot</strong> plays the trim once and restarts on another tap, <strong>Gate</strong> plays until release or the end, and <strong>Toggle</strong> loops until tapped again. <strong>Pitch</strong> tunes the pad. <strong>Pad FX</strong> offers quick level, pan and effect controls.</p>
+          <p><strong>One Shot</strong> plays the trim once and restarts on another tap, <strong>Gate</strong> plays until release or the end, and <strong>Toggle</strong> loops until tapped again. <strong>Pad FX</strong> offers quick pitch, level, pan and effect controls. Drag a knob or enter a value below it.</p>
           <p><strong>Note Repeat</strong> repeats a held pad at the selected division; Record captures the hits. <strong>16 Levels</strong> spreads the selected sample across the pads with different volumes or pitches. Turn it off to return to normal playing.</p>
         </details>
         <details><summary>03 · Tempo, rhythm and recording</summary>
@@ -729,7 +728,7 @@
       </details>
       <details><summary>02 · Pady, banki i granie na żywo</summary>
         <p>Banki A–D zawierają po 16 padów. Wybierz bank, zestaw lub <strong>Sound packs</strong>; możesz też załadować własne dźwięki na poszczególne pady. Na padach widać miniaturę fali i pozycję odtwarzania. Duża fala dotyczy wybranego pada.</p>
-        <p><strong>One Shot</strong> odtwarza fragment raz i zaczyna od nowa po kolejnym stuknięciu, <strong>Gate</strong> gra do zwolnienia lub końca, a <strong>Toggle</strong> zapętla do ponownego naciśnięcia. <strong>Pitch</strong> stroi pad. <strong>Pad FX</strong> udostępnia szybkie regulatory poziomu, panoramy i efektów.</p>
+        <p><strong>One Shot</strong> odtwarza fragment raz i zaczyna od nowa po kolejnym stuknięciu, <strong>Gate</strong> gra do zwolnienia lub końca, a <strong>Toggle</strong> zapętla do ponownego naciśnięcia. <strong>Pad FX</strong> udostępnia strojenie oraz regulatory poziomu, panoramy i efektów. Przeciągnij pokrętło albo wpisz wartość poniżej.</p>
         <p><strong>Note Repeat</strong> powtarza trzymany pad w wybranym podziale; Record zapisuje uderzenia. <strong>16 Levels</strong> rozkłada wybrany sampel na pady z różną głośnością albo wysokością. Wyłącz tę opcję, aby wrócić do normalnego grania.</p>
       </details>
       <details><summary>03 · Tempo, rytm i nagrywanie</summary>

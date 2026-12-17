@@ -100,7 +100,13 @@ For the web development server, run `npm start` and open [http://localhost:3000]
 - Under the pads, select a live playback mode. **One Shot** plays the trim after release; tapping the same pad again restarts it. **Gate** (previously Hold) plays until the pad or key is released or the sample ends. **Toggle** starts or stops a loop on the same pad. Pads in the same **Choke group** cut each other. Play modes control live presses; Step and Piano Roll events keep their own lengths.
 
 <!-- /coderabbit-ai-generated:v1 -->
-- The **Pitch** slider under the pads tunes the selected pad by up to 24 semitones in either direction. It shares the pitch setting with the Sample editor and mixer; the next hit uses the new tuning. Playback modes and pitch are saved with the project.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:bd74699f9fe868e74ab409456ce85add8c34f0243d58244dd51ea5c66134282f -->
+
+- **Pitch** in Pad FX tunes the selected pad by up to 24 semitones in either direction. It shares the pitch setting with the Sample Editor and mixer; the next hit uses the new tuning. Playback modes and pitch are saved with the project.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 <!-- coderabbit-ai-generated:v1 -->
@@ -240,7 +246,13 @@ Chop styles include attacks, beat grid (1/4 through 1/32), bars and loops, equal
 
 <!-- /coderabbit-ai-generated:v1 -->
 
-On **Pads**, open **Pad FX** to adjust Pitch, Level, Pan, Drive, Echo, and Reverb for the selected pad. Drag up/down or use the arrow keys. Drive, Echo and Reverb share the settings on the Effects tab.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:71d660e3a53bcd56f757921e584e034a1953434c33d48e94918bc1cf69f8c79a -->
+
+On **Pads**, open **Pad FX** to adjust Pitch, Level, Pan, Drive, Echo, and Reverb for the selected pad. Drag up/down, use the arrow keys, or type a value in the field below each knob and confirm with Enter or by leaving the field. Negative Pan values move left; positive values move right. Values are rounded to whole numbers and limited to each control’s range. Drive, Echo and Reverb share the settings on the Effects tab.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 
