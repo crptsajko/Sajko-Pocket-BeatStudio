@@ -416,7 +416,14 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 - **Steps** shows the current bank. Tap a cell to toggle a hit. Choose **Paint** and drag along a row to fill it; start on an existing hit to erase. In **Tap** mode, swipe to scroll the grid. The ruler groups the beat and the left column stays visible.
 - Choose a pattern length of 1, 2, or 4 bars and use **Edit bar** in Steps or Piano Roll. Shortening a pattern hides later bars without erasing them. Playback, recording, Note Repeat, copy, resampling, and export still use the full pattern. Turn on **Follow playback** to follow the current bar without switching by hand.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:bced0cd9a37bbb8ffe05bb01e96796e89320a99d081b2375bb4af932179a9034 -->
+
 - **Piano Roll:** **Draw** adds a note; **Select** lets you tap any visible part of a note, then adjust length or velocity with **Apply to note**. **Erase** removes that note. Use the keys on the left to audition pitches.
+- **Slice Roll:** In Sample Editor, set at least two cuts and choose **Send cuts to Slice Roll** to copy them to unused pads and open their group. Draw, select or erase slice notes in the current pattern. Select a note to change its start step, length (12 ticks = quarter note), pitch or velocity. Note length stays inside the bar; a note longer than its cut loops it. Use **Sounds** to reopen a group or sequence loaded pads. The original sample stays unchanged; copied cuts and Slice Roll notes travel with the .spbm project. Follow **Guide → Tutorial: arrange sample cuts over drums in Slice Roll** for a worked example.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - **Song** has 32 bars and four tracks per bank. Select A–D and tap an empty bar to place the full pattern as a block. Choose **Move** and drag the block or tap it and its destination. **Erase bar** removes a single bar. Use **Go to bar** or swipe to reach later measures. Song playback and export include every bank.
 
 <!-- /coderabbit-ai-generated:v1 -->

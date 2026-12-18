@@ -742,38 +742,47 @@
           </ol>
         </details>
         <details><summary>06 · Steps, Piano Roll, Slice Roll and Song</summary>
-          <p>To sequence cuts over drums, chop a sample, then choose <strong>Send cuts to Slice Roll</strong>. The app copies them to free pads and opens <strong>Sequence → Slice Roll</strong>. Tap a row label to audition a cut. Draw hits over the existing beat, then use Select to edit the start step, length in ticks, pitch and velocity. A quarter note is 12 ticks; if a note is longer than the cut, it loops until the note ends. The cuts and notes are saved with the project.</p>
           <p>Patterns A–D can be 1, 2 or 4 bars long; <strong>Edit bar</strong> selects the bar to edit. <strong>Copy pattern</strong> copies steps and notes across all banks; <strong>Clear pattern</strong> removes the pattern data. Overwriting a pattern also changes the Song clips that use it.</p>
           <p>In <strong>Steps</strong>, Tap toggles individual hits, while Paint adds or removes them by dragging. <strong>Piano Roll</strong> uses the selected pad sample: Draw places notes, Select chooses them for length and Velocity edits, and Erase removes them.</p>
           <p>In <strong>Song</strong>, arrange patterns as blocks across up to 32 bars. Move shifts a block by dragging or two taps; Erase bar removes one bar. Follow playback scrolls the view with playback.</p>
         </details>
-        <details><summary>07 · Tutorial: make a melody from a sample</summary>
+        <details><summary>07 · Tutorial: arrange sample cuts over drums in Slice Roll</summary>
+          <ol>
+            <li>Start with drums in <strong>Pattern A</strong>, with 4/4 and a Straight grid. In <strong>Sample Editor</strong>, open <strong>Chop options</strong>, choose <strong>Equal slices</strong> and <strong>4</strong>, then tap <strong>Auto Chop</strong>. You can move the markers or use <strong>Listen</strong> to audition the cuts first.</li>
+            <li>Tap <strong>Send cuts to Slice Roll</strong>. The app copies the cuts to free pads and opens <strong>Sequence → Slice Roll</strong> with their group selected in <strong>Sounds</strong>. It needs one free, unused pad per cut. If there isn’t room, try fewer cuts. The original sample and drum pattern stay in place.</li>
+            <li>Choose <strong>Pattern A → Bar 1</strong>. Tap a row label to hear the cut. With <strong>Draw</strong>, place Cut 01 on step 1, Cut 03 on step 7 and Cut 02 on step 11. On a narrow screen, swipe the grid sideways to reach later steps. Press <strong>Play</strong> to hear the cuts and drums together.</li>
+            <li>Switch to <strong>Select</strong> and tap a note. Change <strong>Start step</strong>, <strong>Length (ticks)</strong>, <strong>Pitch (semitones)</strong> or <strong>Velocity</strong>, then press <strong>Apply to note</strong>. Try 6 ticks for an eighth note or 12 for a quarter note. A shorter note stops the cut early; a note longer than the cut loops it until the note ends. Length stays within the edited bar. <strong>Erase</strong> removes a note; use Undo to bring it back.</li>
+            <li>To try another version, use <strong>Copy pattern</strong> to copy A to an unused pattern. For a <strong>Song</strong> arrangement, place the pattern on the lanes for both the drum and cut pads. Use <strong>File → Save project file</strong> to keep the cuts and notes in a <strong>.spbm</strong> file.</li>
+          </ol>
+          <p>When reopening the project, choose the cut group in <strong>Sounds</strong>. Choose <strong>Loaded pads</strong> to sequence sounds already assigned to the current bank. The cuts are copies: moving source markers later does not move their boundaries in an existing group.</p>
+        </details>
+        <details><summary>08 · Tutorial: make a melody from a sample</summary>
           <ol><li>Load a sound onto a pad and select it in <strong>Sequence → Piano Roll → Sound</strong>.</li><li>Choose an octave, length and Velocity, then use <strong>Draw</strong> to place notes on the grid.</li><li>Listen, choose a note with <strong>Select</strong>, change its length or Velocity and press Apply to note. Erase removes notes.</li><li>To loop a longer sample for the note, enable <strong>Note loop</strong> in Sample Editor. Add the pattern to Song or export it as audio.</li></ol>
         </details>
-        <details><summary>08 · Mixer and Effects</summary>
+        <details><summary>09 · Mixer and Effects</summary>
           <p>Mixer shows the current bank's channels and a fixed Master. Use the arrows and slider above the channels to scroll. Each channel has level, pan, Pitch, Mute, Solo and FX. L/R meters show the signal while playing; you can turn them off in Settings.</p>
           <p>Select a channel or Master and choose an insert on the right, or use its FX button to open the <strong>Effects</strong> editor. Use ← Mixer to return. It offers EQ, Filter, Bitcrusher, Compressor, Saturation/Wavefold, Chorus, Phaser, Tremolo, Delay, Reverb and Limiter. Open an effect, choose a preset, and use Bypass or A/B to compare. The eight-band Parametric EQ shows the filter response and input spectrum. Limiter offers peak compression and optional sample clipping; it does not measure true peak.</p>
           <p>Double-click or double-tap a slider to restore its initial value. <strong>Resample to pad</strong> renders a pattern or Song onto a pad; the pre-Master option bypasses Master effects and level.</p>
         </details>
-        <details><summary>09 · Projects, files and export</summary>
+        <details><summary>10 · Projects, files and export</summary>
           <p><strong>File → New project</strong> opens project setup; <strong>Settings → Project setup</strong> edits the same options later. <strong>Undo / Redo</strong> covers project edits and Chop markers in the current session. History keeps up to 30 edits, is limited by retained audio memory, and resets when the project closes. Chop markers are session-only. The project saves locally on the device. <strong>File → Save on this device</strong> saves pending changes; <strong>Save project file</strong> prepares a portable .spbm file. <strong>Open project file</strong> opens a copy on this device; Projects returns to the project list.</p>
           <p>Click the project name beside the logo to rename it. <strong>File → Project settings</strong> sets export defaults. In Project setup you can also change the name, BPM, swing, meter, grid, count-in and click volume. Export audio supports WAV, AIFF, MP3 and MIDI; a ZIP of aligned pad tracks before Master is also available. MIDI contains note and tempo data, not recorded audio.</p>
           <p>An .spbm file contains the project and its used samples, but not the whole local Sound packs library. Back it up before deleting the app or browser data.</p>
         </details>
-        <details><summary>10 · MIDI, settings and keyboard shortcuts</summary>
+        <details><summary>11 · MIDI, settings and keyboard shortcuts</summary>
           <p><strong>Settings → Studio settings</strong> includes appearance, step audition, count-in, pad response, keyboard pads, and stop when hidden. Pad response changes apply after reopening the studio. Themes and custom colors are under <strong>Settings → Theme &amp; colors</strong>. Under <strong>Settings → Interface size</strong>, use the separate sliders for icons, buttons, pads and windows. Changes are saved on this device; Reset sizes restores the defaults. Pad width stays within the screen while larger settings increase height. Dialogs close with X or by tapping outside; scroll the content to see more.</p>
           <p>In MIDI, connect a controller, choose the current pad bank or pitched notes on the selected pad, and optionally follow the incoming BPM clock. MIDI Learn maps a CC to level, pan, pitch, effects or Master. Android also supports Bluetooth MIDI scanning.</p>
           <p>On Pads, use <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> / <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> / <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> / <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd> to play pads; <kbd>Space</kbd> starts or pauses the sequencer. Use <kbd>Ctrl</kbd> (or <kbd>⌘</kbd> on Mac) + <kbd>Z</kbd> to undo and <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> or <kbd>Ctrl</kbd> + <kbd>Y</kbd> to redo outside text fields. Typing in fields does not trigger pads.</p>
         </details>
-        <details><summary>11 · If you cannot hear sound</summary>
+        <details><summary>12 · If you cannot hear sound</summary>
           <p>Check the Master level, mixer Mute/Solo, device output and volume, and whether the selected pad has a sample. In a browser, click a pad to unlock audio. If Bitcrusher sample-rate reduction is unavailable, use a browser with AudioWorklet support. If the screen feels slow, open <strong>Settings → Performance → Lightweight</strong>. You can also adjust the pad waveforms, moving playheads, waveform height in Pads and mixer meters separately. If sound breaks up, choose Stable for Pad response and reopen the studio; disabling the meters also reduces load.</p>
         </details>
-        <details><summary>12 · Effect controls and comparison</summary>
+        <details><summary>13 · Effect controls and comparison</summary>
           <p>In <strong>Effects</strong>, choose <strong>Selected pad</strong> or <strong>Master</strong>, then open an insert from the list. A pad's effects affect that pad; Master effects affect the full mix. The list shows On, Off or Bypassed. Each insert has its own preset and parameters.</p>
           <p>Choose a preset and adjust a value with its slider, number field or dial. Drag a dial up or down. <strong>Bypass</strong> lets you compare the unprocessed signal without removing the settings. <strong>Reset</strong> returns that effect to its default settings. The A and B buttons compare two settings for the selected effect and target: switch to B, make changes, then switch between A and B. The comparison slots last for the current session.</p>
           <p>Effects are included in playback, audio export and resampling. Separate pad tracks are exported before the Master. Selecting <strong>Record before Master FX and volume</strong> for resampling similarly omits Master processing.</p>
         </details>
-        <details><summary>13 · Tutorial: shape a sound with Parametric EQ</summary>
+        <details><summary>14 · Tutorial: shape a sound with Parametric EQ</summary>
           <ol>
             <li>Play the beat. In <strong>Effects</strong>, select a pad or Master and open <strong>Parametric EQ</strong>. Start with <strong>Flat / Off</strong>, or try <strong>Mix cleanup</strong> or <strong>Telephone band</strong> from the preset list.</li>
             <li>Select one of the eight numbered bands and turn <strong>Band on</strong>. Choose a low cut, low shelf, bell, notch, high shelf or high cut. Drag its point or enter Frequency, Gain and Q. Gain is available on bell and shelf filters; Q controls the width or resonance where applicable. Cut filters offer 12 or 24 dB/oct slopes.</li>
@@ -781,7 +790,7 @@
             <li>Use <strong>Reset</strong> to return the EQ to flat, or save the project to keep the current settings.</li>
           </ol>
         </details>
-        <details><summary>14 · Effect reference and practical starting points</summary>
+        <details><summary>15 · Effect reference and practical starting points</summary>
           <p><strong>Filter</strong> offers low-pass, high-pass, band-pass, notch and all-pass modes, resonance, slope and mix. <strong>Bitcrusher</strong> changes bit depth, input drive and wet output; sample rate 0 keeps the audio processing rate. Sample-rate reduction requires AudioWorklet support.</p>
           <p><strong>Compressor</strong> offers threshold, ratio, knee, attack, release, makeup and parallel mix; GR shows gain reduction. <strong>Saturation</strong> has Soft, Hard, Tape and Wavefold shapes, bias, mix, output trim and oversampling. Start with modest settings and check the level.</p>
           <p><strong>Chorus</strong> adds a moving delayed voice with rate, depth, delay and stereo spread. <strong>Phaser</strong> controls sweep center, resonance, rate, depth and mix. <strong>Tremolo</strong> modulates volume with a choice of LFO wave, rate, depth and mix.</p>
@@ -828,38 +837,47 @@
         </ol>
       </details>
       <details><summary>06 · Steps, Piano Roll, Slice Roll i Song</summary>
-        <p>Aby ułożyć cięcia pod gotową perkusję, potnij sampel i wybierz <strong>Send cuts to Slice Roll</strong>. Apka skopiuje fragmenty na wolne pady i otworzy <strong>Sequence → Slice Roll</strong>. Dotknij nazwy rzędu, aby odsłuchać fragment. Wstawiaj nuty przez Draw, a w Select zmień krok startu, długość w tickach, wysokość i głośność. Ćwierćnuta to 12 ticków; nuta dłuższa od fragmentu zapętla go do końca nuty. Cięcia i nuty zapisują się z projektem.</p>
         <p>Patterny A–D mają długość 1, 2 lub 4 taktów; <strong>Edit bar</strong> wybiera edytowany takt. <strong>Copy pattern</strong> kopiuje kroki i nuty wszystkich banków; <strong>Clear pattern</strong> usuwa dane patternu. Jeśli kopia nadpisze pattern używany w Song, jego klipy też się zmienią.</p>
         <p>W <strong>Steps</strong> tryb Tap przełącza pojedyncze uderzenia, a Paint dodaje lub usuwa je przeciągnięciem. <strong>Piano Roll</strong> używa sampla wybranego pada: Draw rysuje nuty, Select wybiera je do edycji długości i Velocity, Erase usuwa.</p>
         <p>W <strong>Song</strong> układaj patterny jako bloki na osi do 32 taktów. Move przesuwa blok przeciągnięciem lub dwoma stuknięciami; Erase bar usuwa jeden takt. Follow playback przewija widok wraz z odtwarzaniem.</p>
       </details>
-      <details><summary>07 · Tutorial: melodia z sampla</summary>
+      <details><summary>07 · Tutorial: ułóż cięcia sampla pod perkusję w Slice Roll</summary>
+        <ol>
+          <li>Zacznij od perkusji w <strong>Pattern A</strong>, w metrum 4/4 i z siatką Straight. W <strong>Sample Editor</strong> otwórz <strong>Chop options</strong>, wybierz <strong>Equal slices</strong> i <strong>4</strong>, a potem <strong>Auto Chop</strong>. Możesz przesunąć markery lub odsłuchać cięcia w trybie <strong>Listen</strong>.</li>
+          <li>Naciśnij <strong>Send cuts to Slice Roll</strong>. Apka skopiuje cięcia na wolne pady i otworzy <strong>Sequence → Slice Roll</strong> z grupą wybraną w polu <strong>Sounds</strong>. Każde cięcie potrzebuje wolnego, nieużywanego pada. Jeśli brakuje miejsca, wybierz mniej cięć. Oryginalny sampel i perkusja pozostają na miejscu.</li>
+          <li>Wybierz <strong>Pattern A → Bar 1</strong>. Dotknij nazwy rzędu, żeby odsłuchać fragment. W trybie <strong>Draw</strong> wstaw Cut 01 na kroku 1, Cut 03 na kroku 7 i Cut 02 na kroku 11. Na wąskim ekranie przesuń siatkę w bok, żeby dotrzeć do dalszych kroków. Naciśnij <strong>Play</strong>, żeby usłyszeć cięcia razem z perkusją.</li>
+          <li>Przełącz na <strong>Select</strong> i dotknij nuty. Zmień krok startu (<strong>Start step</strong>), długość w tickach (<strong>Length</strong>), wysokość w półtonach (<strong>Pitch</strong>) lub siłę uderzenia (<strong>Velocity</strong>), a następnie wciśnij <strong>Apply to note</strong>. Spróbuj 6 ticków na ósemkę lub 12 na ćwierćnutę. Krótsza nuta ucina fragment wcześniej, a dłuższa zapętla go do końca nuty. Długość mieści się w edytowanym takcie. <strong>Erase</strong> usuwa nutę, a Undo ją przywraca.</li>
+          <li>Jeśli chcesz spróbować innej wersji, skopiuj A do wolnego patternu przez <strong>Copy pattern</strong>. W <strong>Song</strong> wstaw pattern na ścieżki padów z perkusją i z cięciami. Przez <strong>File → Save project file</strong> zapiszesz cięcia i nuty w pliku <strong>.spbm</strong>.</li>
+        </ol>
+        <p>Po ponownym otwarciu projektu wybierz grupę w <strong>Sounds</strong>. Opcja <strong>Loaded pads</strong> pozwala układać dźwięki już wgrane do bieżącego banku. Cięcia są kopiami: późniejsze przesunięcie markerów w źródle nie zmienia granic cięć w istniejącej grupie.</p>
+      </details>
+      <details><summary>08 · Tutorial: melodia z sampla</summary>
         <ol><li>Wczytaj dźwięk na pad i wybierz go w <strong>Sequence → Piano Roll → Sound</strong>.</li><li>Wybierz oktawę, długość i Velocity, a w trybie <strong>Draw</strong> wstaw kilka nut na siatce.</li><li>Odsłuchaj, wybierz nutę w <strong>Select</strong>, zmień długość lub Velocity i naciśnij Apply to note. Erase usuwa nuty.</li><li>Jeśli nuta ma zapętlać długi sampel, w Sample Editor włącz <strong>Note loop</strong>. Dodaj pattern do Song albo wyeksportuj go jako audio.</li></ol>
       </details>
-      <details><summary>08 · Mixer i Effects</summary>
+      <details><summary>09 · Mixer i Effects</summary>
         <p>Mixer pokazuje kanały bieżącego banku oraz stały Master. Strzałki i suwak nad kanałami przewijają konsoletę. Kanał ma poziom, panoramę, Pitch, Mute, Solo i FX. Mierniki L/R pokazują sygnał podczas grania; w Settings można je wyłączyć.</p>
         <p>Zaznacz kanał lub Master i wybierz insert po prawej albo użyj przycisku FX, aby otworzyć edytor <strong>Effects</strong>. Do kanałów wrócisz przez ← Mixer. Edytor zawiera EQ, Filter, Bitcrusher, Compressor, Saturation/Wavefold, Chorus, Phaser, Tremolo, Delay, Reverb i Limiter. Otwórz efekt, wybierz preset i porównaj brzmienie przez Bypass lub A/B. Ośmiopasmowy Parametric EQ pokazuje charakterystykę filtrów i widmo wejścia. Limiter oferuje kompresję szczytów i opcjonalne obcinanie próbek; nie mierzy true peak.</p>
         <p>Dwuklik albo podwójne stuknięcie suwaka przywraca jego wartość początkową. <strong>Resample to pad</strong> renderuje pattern lub Song na pad; opcja pre-Master pomija efekty i poziom Mastera.</p>
       </details>
-      <details><summary>09 · Projekty, pliki i eksport</summary>
+      <details><summary>10 · Projekty, pliki i eksport</summary>
         <p><strong>File → New project</strong> otwiera ustawienia projektu; te same opcje można zmienić w <strong>Settings → Project setup</strong>. <strong>Undo / Redo</strong> obejmuje zmiany projektu i markery Chop w bieżącej sesji. Historia obejmuje do 30 zmian, jest ograniczona ilością przechowywanego audio i znika po zamknięciu projektu. Markery Chop istnieją tylko w bieżącej sesji. Projekt zapisuje się lokalnie na urządzeniu. <strong>File → Save on this device</strong> zapisuje oczekujące zmiany, a <strong>Save project file</strong> przygotowuje przenośny plik .spbm. <strong>Open project file</strong> otwiera kopię na tym urządzeniu; Projects wraca do listy projektów.</p>
         <p>Aby zmienić nazwę projektu, dotknij jej obok logo. <strong>File → Project settings</strong> ustawia domyślne parametry eksportu. W Project setup zmienisz także nazwę, BPM, swing, metrum, siatkę, count-in i głośność kliku. Export audio obsługuje WAV, AIFF, MP3 i MIDI; dostępny jest również ZIP z wyrównanymi ścieżkami padów przed Masterem. MIDI zawiera dane nut i tempa, nie nagranie audio.</p>
         <p>Plik .spbm zawiera projekt i użyte sample, lecz nie całą lokalną bibliotekę Sound packs. Zrób jego kopię przed usunięciem aplikacji lub danych przeglądarki.</p>
       </details>
-      <details><summary>10 · MIDI, ustawienia i skróty klawiatury</summary>
+      <details><summary>11 · MIDI, ustawienia i skróty klawiatury</summary>
         <p><strong>Settings → Studio settings</strong> zawiera wygląd, odsłuch nowych kroków, count-in, reakcję padów, klawisze padów, i zatrzymanie po ukryciu. Zmiana Pad response działa po ponownym otwarciu studia. Motywy i własne kolory są w <strong>Settings → Theme &amp; colors</strong>. W <strong>Settings → Interface size</strong> osobnymi suwakami ustawisz wielkość ikon, przycisków, padów i okien. Zmiany zapisują się na urządzeniu, a Reset sizes przywraca wartości początkowe. Szerokość padów mieści się w ekranie, a większy rozmiar zwiększa ich wysokość. Okna zamkniesz przez X lub dotknięcie tła; przewiń ich zawartość, aby zobaczyć więcej.</p>
         <p>W sekcji MIDI połącz kontroler, wybierz bank padów lub nuty wybranego pada i opcjonalnie śledzenie zegara BPM. MIDI Learn przypisuje kontroler CC do poziomu, panoramy, wysokości, efektów lub Mastera. Android obsługuje również skanowanie Bluetooth MIDI.</p>
         <p>Na ekranie Pads klawisze <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> / <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> / <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> / <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd> grają pady; <kbd>Space</kbd> uruchamia lub wstrzymuje sekwencer. <kbd>Ctrl</kbd> (lub <kbd>⌘</kbd> na Macu) + <kbd>Z</kbd> cofa, a <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> lub <kbd>Ctrl</kbd> + <kbd>Y</kbd> ponawia poza polami tekstowymi. Pisanie w polach nie uruchamia padów.</p>
       </details>
-      <details><summary>11 · Gdy nie słychać dźwięku</summary>
+      <details><summary>12 · Gdy nie słychać dźwięku</summary>
         <p>Sprawdź poziom Mastera, Mute/Solo w mikserze, wyjście i głośność urządzenia oraz czy wybrany pad ma sampel. W przeglądarce kliknij pad, by odblokować audio. Jeśli zmiana częstotliwości próbkowania w Bitcrusher jest niedostępna, użyj przeglądarki obsługującej AudioWorklet. Jeśli interfejs się zacina, wybierz <strong>Settings → Performance → Lightweight</strong>. Możesz też osobno ustawić miniatury fal na padach, ruch kursora fali, wysokość fali w Pads i mierniki miksera. Jeżeli dźwięk przerywa, wybierz Stable w Pad response i otwórz studio ponownie; wyłączenie mierników też zmniejsza obciążenie.</p>
       </details>
-      <details><summary>12 · Regulatory efektów i porównywanie</summary>
+      <details><summary>13 · Regulatory efektów i porównywanie</summary>
         <p>W <strong>Effects</strong> wybierz <strong>Selected pad</strong> lub <strong>Master</strong>, a potem efekt z listy. Efekty pada dotyczą tego pada, a efekty Master całego miksu. Lista pokazuje On, Off lub Bypassed. Każdy efekt ma własny preset i parametry.</p>
         <p>Wybierz preset i zmień wartość suwakiem, polem liczbowym lub pokrętłem. Przeciągaj pokrętło w górę lub w dół. <strong>Bypass</strong> pozwala porównać dźwięk bez efektu, zachowując ustawienia. <strong>Reset</strong> przywraca ustawienia domyślne efektu. A i B porównują dwa ustawienia wybranego efektu i celu: przełącz na B, wprowadź zmiany i porównuj A z B. Pamięć porównania działa w bieżącej sesji.</p>
         <p>Efekty działają podczas odtwarzania, eksportu audio i resamplingu. Osobne ścieżki padów są eksportowane przed Masterem. Opcja <strong>Record before Master FX and volume</strong> również pomija przetwarzanie Mastera podczas resamplingu.</p>
       </details>
-      <details><summary>13 · Tutorial: kształtowanie brzmienia w Parametric EQ</summary>
+      <details><summary>14 · Tutorial: kształtowanie brzmienia w Parametric EQ</summary>
         <ol>
           <li>Odtwórz beat. W <strong>Effects</strong> wybierz pad lub Master i otwórz <strong>Parametric EQ</strong>. Zacznij od <strong>Flat / Off</strong> albo wypróbuj preset <strong>Mix cleanup</strong> lub <strong>Telephone band</strong>.</li>
           <li>Wybierz jedno z ośmiu ponumerowanych pasm i włącz <strong>Band on</strong>. Wybierz low cut, low shelf, bell, notch, high shelf lub high cut. Przeciągnij punkt albo wpisz Frequency, Gain i Q. Gain działa dla bell i półek; Q reguluje szerokość lub rezonans tam, gdzie jest dostępne. Filtry cut mają nachylenie 12 lub 24 dB/oct.</li>
@@ -867,7 +885,7 @@
           <li>Użyj <strong>Reset</strong>, aby wyzerować EQ, albo zapisz projekt, by zachować ustawienia.</li>
         </ol>
       </details>
-      <details><summary>14 · Opis efektów i punkty wyjścia</summary>
+      <details><summary>15 · Opis efektów i punkty wyjścia</summary>
         <p><strong>Filter</strong> ma tryby low-pass, high-pass, band-pass, notch i all-pass, rezonans, nachylenie i mix. <strong>Bitcrusher</strong> zmienia głębię bitową, input drive i poziom wet; sample rate 0 zachowuje częstotliwość przetwarzania audio. Redukcja częstotliwości próbkowania wymaga obsługi AudioWorklet.</p>
         <p><strong>Compressor</strong> ma threshold, ratio, knee, attack, release, makeup i parallel mix; GR pokazuje redukcję wzmocnienia. <strong>Saturation</strong> oferuje kształty Soft, Hard, Tape i Wavefold, bias, mix, output trim i oversampling. Zacznij od niewielkich wartości i kontroluj poziom.</p>
         <p><strong>Chorus</strong> dodaje modulowany opóźniony głos z regulacją rate, depth, delay i stereo spread. <strong>Phaser</strong> ma sweep center, resonance, rate, depth i mix. <strong>Tremolo</strong> moduluje głośność, oferując wybór fali LFO, rate, depth i mix.</p>
