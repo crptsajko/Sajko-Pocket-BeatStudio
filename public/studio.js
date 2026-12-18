@@ -4,7 +4,7 @@ import { connectAppearance, padInk, themeColors } from './appearance.js?v=pixel.
 import { connectMidi } from './midi.js';
 import { connectSoundPacks } from './sound-packs.js?v=kitlist.1';
 import { connectStems } from './stem-ui.js?v=sajko.1';
-import { connectPreferences } from './studio-preferences.js?v=sliders.1';
+import { connectPreferences } from './studio-preferences.js?v=performance.1';
 import { connectGuide } from './guide.js?v=guide.1';
 import { BANKS, BANK_SIZE, bankOf, padSlots, padLabel } from './banks.js';
 import {
@@ -34,7 +34,7 @@ import { channelAudible } from './mix.js?v=fx.1';
 import { PAD_PLAY_MODES, padPlayMode } from './live-pads.js';
 import { REPEAT_RATES } from './note-repeat.js';
 import { connectPadKnobs } from './pad-knobs.js?v=numeric.1';
-import { connectMixer } from './mixer-ui.js?v=fx.1';
+import { connectMixer } from './mixer-ui.js?v=performance.1';
 import { connectRangeReset } from './range-reset.js?v=mixer.2';
 import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=credits.1';
 import { decodeSample } from './sample-import.js?v=credits.1';
@@ -327,6 +327,7 @@ async function initializeStudio() {
       if (page === 'sample' && editorSample()) chopper.open();
       requestAnimationFrame(paintTrim);
     }
+    syncPlaybackVisibility();
     if (page === 'sequence') {
       renderGrid();
       arranger.render();
@@ -563,7 +564,24 @@ async function initializeStudio() {
     $('editor-pads').append(node);
     return node;
   });
+  const padWavePaths = padButtons.map((node) => node.querySelector('.pad-wave path'));
+  const padWaveSamples = [];
+  const padCursors = padButtons.map((node) => node.querySelector('.wave-cursor'));
+  const waveCursor = $('wave-play-position');
+
+  function updatePadWaveforms() {
+    if (page !== 'pads' || !preferences.padWaveforms) return;
+    const levelSample = levels === 'off' ? null : getSample(selected);
+    for (const [slot, path] of padWavePaths.entries()) {
+      const sample = levels === 'off' ? getSample(bank * BANK_SIZE + slot) : levelSample;
+      if (padWaveSamples[slot] === sample) continue;
+      padWaveSamples[slot] = sample;
+      path.setAttribute('d', sample ? thumbnail(sample) : '');
+    }
+  }
+
   function updatePads() {
+    updatePadWaveforms();
     $('kit-select').value = project.kits[bank];
     $('pad-display-id').textContent = padLabel(selected);
     $('pad-display-name').textContent = getName(selected);
@@ -573,10 +591,6 @@ async function initializeStudio() {
       const pad = bank * BANK_SIZE + slot;
       const name = getName(pad);
       node.dataset.destination = pad;
-      if (page === 'pads') {
-        const sample = getSample(levels === 'off' ? pad : selected);
-        node.querySelector('.pad-wave path').setAttribute('d', sample ? thumbnail(sample) : '');
-      }
       const levelLabel = levels === 'velocity' ? Math.round(10 + slot * 6) + '%' :
         ((slot - 8 > 0 ? '+' : '') + (slot - 8) + ' st');
       node.firstElementChild.firstElementChild.textContent = levels === 'off' ? padLabel(pad) : String(slot + 1).padStart(2, '0');
@@ -900,44 +914,85 @@ async function initializeStudio() {
 
   const playVoices = new Map();
   let playbackFrame;
+  let activeCursors = new Set();
+  const showWaveMotion = () => preferences.waveMotion && !document.hidden && (page === 'pads' || page === 'sample');
+
+  function queuePlaybackPaint() {
+    if (playbackFrame === undefined && playVoices.size && showWaveMotion()) {
+      playbackFrame = requestAnimationFrame(paintPlayback);
+    }
+  }
+
   function trackVoice(pad, sample, voice, context, at) {
     const active = playVoices.get(pad) ?? [];
-    playVoices.set(pad, [...active.slice(-3), { sample, voice, context, at }]);
-    if (playbackFrame === undefined) playbackFrame = requestAnimationFrame(paintPlayback);
+    if (active.length === 4) active.shift();
+    active.push({ sample, voice, context, at });
+    playVoices.set(pad, active);
+    queuePlaybackPaint();
   }
 
   function putCursor(node, position, inset = 0) {
-    node.hidden = position == null || position < 0 || position > 1;
-    if (!node.hidden) node.style.left = 'calc(' + position * 100 + '% + ' + (inset * (1 - 2 * position)) + 'px)';
+    const hidden = position == null || position < 0 || position > 1;
+    if (node.hidden !== hidden) node.hidden = hidden;
+    if (!hidden) node.style.left = 'calc(' + position * 100 + '% + ' + (inset * (1 - 2 * position)) + 'px)';
+  }
+
+  function syncPlaybackVisibility() {
+    cancelAnimationFrame(playbackFrame);
+    playbackFrame = undefined;
+    for (const cursor of activeCursors) putCursor(cursor, null);
+    activeCursors.clear();
+    putCursor(waveCursor, null);
+    queuePlaybackPaint();
   }
 
   function paintPlayback() {
     playbackFrame = undefined;
-    const positions = new Map();
+    if (!showWaveMotion()) return;
+    let timeline, newestLevel;
+    const source = editorSource();
+    const isPads = page === 'pads';
+    const showPadCursors = isPads && preferences.padWaveforms;
+    const showLevels = isPads && levels !== 'off';
+    const touched = new Set();
     for (const [pad, entries] of playVoices) {
-      const alive = entries.filter(({ voice, context }) => context.currentTime < voice.end);
-      if (alive.length) playVoices.set(pad, alive);
-      else playVoices.delete(pad);
-      for (const entry of alive) {
-        const progress = entry.voice.progress(entry.context.currentTime);
-        if (progress !== null) positions.set(pad, { ...entry, progress });
+      let remaining = 0;
+      let position;
+      const slot = pad != null && bankOf(pad) === bank ? pad % BANK_SIZE : -1;
+      const onPad = slot >= 0 && (showPadCursors || showLevels);
+      for (const entry of entries) {
+        const now = entry.context.currentTime;
+        if (now >= entry.voice.end) continue;
+        entries[remaining++] = entry;
+        if (onPad || pad === source) {
+          const progress = entry.voice.progress(now);
+          if (progress !== null) position = { entry, progress };
+        }
       }
+      entries.length = remaining;
+      if (!remaining) playVoices.delete(pad);
+      if (!position) continue;
+      if (pad === source) timeline = position;
+      if (!onPad || position.entry.sample !== (showPadCursors ? padWaveSamples[slot] : waveformSample)) continue;
+      if (showPadCursors) {
+        const cursor = padCursors[slot];
+        putCursor(cursor, position.progress);
+        touched.add(cursor);
+      }
+      if (showLevels && (!newestLevel || newestLevel.entry.at <= position.entry.at)) newestLevel = position;
     }
-    let timeline;
-    if (page === 'pads') {
-      const source = levels === 'off' ? null : getSample(selected);
-      padButtons.forEach((node, slot) => {
-        const pad = bank * BANK_SIZE + slot;
-        const position = positions.get(pad);
-        const matches = position && position.sample === (source ?? getSample(pad));
-        putCursor(node.querySelector('.wave-cursor'), matches ? position.progress : null);
-        if (levels !== 'off' && matches && (!timeline || timeline.at <= position.at)) timeline = position;
-      });
-    }
-    timeline ??= positions.get(editorSource());
-    putCursor($('wave-play-position'), timeline?.sample === waveformSample ? waveView.toView(timeline.progress) : null, WAVE_INSET);
-    if (playVoices.size) playbackFrame = requestAnimationFrame(paintPlayback);
+    for (const cursor of activeCursors) if (!touched.has(cursor)) putCursor(cursor, null);
+    activeCursors = touched;
+    timeline = newestLevel ?? timeline;
+    putCursor(waveCursor, timeline?.entry.sample === waveformSample ? waveView.toView(timeline.progress) : null, WAVE_INSET);
+    queuePlaybackPaint();
   }
+
+  document.addEventListener('visibilitychange', syncPlaybackVisibility);
+  document.addEventListener('sajo:preferences', ({ detail }) => {
+    if (detail === 'performance' || detail === 'padWaveforms') updatePadWaveforms();
+    if (['performance', 'padWaveforms', 'waveMotion'].includes(detail)) syncPlaybackVisibility();
+  });
 
   function waveformFraction(clientX) {
     const { left, width } = $('wave').getBoundingClientRect();
@@ -1052,6 +1107,7 @@ async function initializeStudio() {
   $('wave-full').addEventListener('click', () => changeView(waveView.reset));
   $('wave-pan').addEventListener('input', () => changeView(() => waveView.scroll(Number($('wave-pan').value) / 1000)));
 
+  let lastWavePaint;
   function paintTrim() {
     const canvas = $('wave');
     const { width, height } = canvas.getBoundingClientRect();
@@ -1063,9 +1119,6 @@ async function initializeStudio() {
       canvas.width = targetW;
       canvas.height = targetH;
     }
-    const ctx = canvas.getContext('2d');
-    ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    ctx.clearRect(0, 0, width, height);
     const sample = editorSample() ?? empty;
     const { start, end } = editorSettings();
     const length = duration(sample);
@@ -1074,46 +1127,54 @@ async function initializeStudio() {
     const timeX = (fraction) => WAVE_INSET + waveView.toView(fraction) * span;
     const palette = themeColors();
     const ink = palette(padInk(selected).slice(2));
-    const left = Math.max(start, view.start);
-    const right = Math.min(end, view.end);
-    if (right > left) {
-      ctx.fillStyle = ink + '0b';
-      ctx.fillRect(timeX(left), 0, timeX(right) - timeX(left), height);
-    }
-    ctx.strokeStyle = palette('scope-grid');
-    ctx.lineWidth = .6;
-    ctx.beginPath();
-    for (let i = 0; i <= 8; i++) {
-      const x = WAVE_INSET + i / 8 * span;
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-    }
-    ctx.moveTo(0, height / 2);
-    ctx.lineTo(width, height / 2);
-    ctx.stroke();
-    const peaks = peaksFor(sample);
-    const bars = Math.max(1, Math.floor(span / 3));
-    const max = Math.max(.01, ...peaks);
-    const frames = sample.channels[0].length;
-    for (let i = 0; i < bars; i++) {
-      let peak = 0;
-      if (view.zoom === 1) {
-        const from = Math.floor(i * WAVE_BINS / bars);
-        const to = Math.ceil((i + 1) * WAVE_BINS / bars);
-        for (let bin = from; bin < to; bin++) peak = Math.max(peak, peaks[bin]);
-      } else {
-        const from = Math.floor(waveView.toFraction(i / bars) * frames);
-        const to = Math.min(frames, Math.ceil(waveView.toFraction((i + 1) / bars) * frames));
-        const stride = Math.max(1, Math.floor((to - from) / 18));
-        for (const channel of sample.channels) {
-          for (let frame = from; frame < to; frame += stride) peak = Math.max(peak, Math.abs(channel[frame]));
-        }
+    const gridInk = palette('scope-grid');
+    const paint = [sample, width, height, scale, view.start, view.span, start, end, ink, gridInk];
+    if (!lastWavePaint || paint.some((value, i) => value !== lastWavePaint[i])) {
+      lastWavePaint = paint;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      const left = Math.max(start, view.start);
+      const right = Math.min(end, view.end);
+      if (right > left) {
+        ctx.fillStyle = ink + '0b';
+        ctx.fillRect(timeX(left), 0, timeX(right) - timeX(left), height);
       }
-      const amplitude = (Math.min(1, peak / max)) ** .65 * height * .39 + .6;
-      const cursor = waveView.toFraction((i + .5) / bars);
-      ctx.fillStyle = ink + (cursor >= start && cursor <= end ? 'da' : '42');
-      const pixels = Math.max(1, Math.round(amplitude / 2)) * 2;
-      ctx.fillRect(Math.floor(timeX(cursor)), Math.round(height / 2) - pixels, 2, pixels * 2);
+      ctx.strokeStyle = gridInk;
+      ctx.lineWidth = .6;
+      ctx.beginPath();
+      for (let i = 0; i <= 8; i++) {
+        const x = WAVE_INSET + i / 8 * span;
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+      }
+      ctx.moveTo(0, height / 2);
+      ctx.lineTo(width, height / 2);
+      ctx.stroke();
+      const peaks = peaksFor(sample);
+      const bars = Math.max(1, Math.floor(span / 3));
+      const max = Math.max(.01, ...peaks);
+      const frames = sample.channels[0].length;
+      for (let i = 0; i < bars; i++) {
+        let peak = 0;
+        if (view.zoom === 1) {
+          const from = Math.floor(i * WAVE_BINS / bars);
+          const to = Math.ceil((i + 1) * WAVE_BINS / bars);
+          for (let bin = from; bin < to; bin++) peak = Math.max(peak, peaks[bin]);
+        } else {
+          const from = Math.floor(waveView.toFraction(i / bars) * frames);
+          const to = Math.min(frames, Math.ceil(waveView.toFraction((i + 1) / bars) * frames));
+          const stride = Math.max(1, Math.floor((to - from) / 18));
+          for (const channel of sample.channels) {
+            for (let frame = from; frame < to; frame += stride) peak = Math.max(peak, Math.abs(channel[frame]));
+          }
+        }
+        const amplitude = (Math.min(1, peak / max)) ** .65 * height * .39 + .6;
+        const cursor = waveView.toFraction((i + .5) / bars);
+        ctx.fillStyle = ink + (cursor >= start && cursor <= end ? 'da' : '42');
+        const pixels = Math.max(1, Math.round(amplitude / 2)) * 2;
+        ctx.fillRect(Math.floor(timeX(cursor)), Math.round(height / 2) - pixels, 2, pixels * 2);
+      }
     }
     for (const [edge, fraction] of [['start', start], ['end', end]]) {
       const handle = $('trim-' + edge);
@@ -1220,6 +1281,7 @@ async function initializeStudio() {
   const grid = $('step-grid');
   bindGridArrows(grid, 'pad', 'step');
   let renderedTracks = [];
+  let gridNeedsRebuild = true;
   let paintSteps = false;
   let stroke;
   let ignoreStepClick = false;
@@ -1293,10 +1355,12 @@ async function initializeStudio() {
     queueSave();
   }
   function renderGrid(force = false) {
+    gridNeedsRebuild ||= force;
+    if (page !== 'sequence') return;
     const tracks = visibleTracks();
     const rhythm = rhythmFor(project);
     grid.style.setProperty('--step-count', rhythm.steps.length);
-    if (!force && String(tracks) === String(renderedTracks)) {
+    if (!gridNeedsRebuild && String(tracks) === String(renderedTracks)) {
       grid.querySelectorAll('.step').forEach((cell) => {
         cell.setAttribute('aria-pressed', hasHit(project, project.active, Number(cell.dataset.pad), rhythm.steps[Number(cell.dataset.step)].tick, editBar));
       });
@@ -1306,6 +1370,7 @@ async function initializeStudio() {
     }
     const focusedTrack = document.activeElement?.dataset.track;
     renderedTracks = tracks;
+    gridNeedsRebuild = false;
     const content = document.createDocumentFragment();
     appendBeatRuler(content, rhythm, 'Pad / beat', 'step');
     for (const pad of tracks) {

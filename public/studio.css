@@ -1677,3 +1677,8 @@ dialog { max-width: min(calc(430px * var(--window-size-scale)), calc((100vw - 28
 }
 /* Trim handles use waveform coordinates; keep their positioning independent of button scaling. */
 #waveform .trim-handle { zoom: 1; }
+
+.performance-controls { display: grid; gap: 10px; }
+.performance-controls label { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.hide-pad-waves #pads .pad-wave { display: none; }
+.compact-pad-wave #sample-timeline[data-preview-mode="pad"] #waveform { height: clamp(100px, 16vh, 144px); }

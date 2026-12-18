@@ -560,7 +560,7 @@ export function connectMixer({ project, getBank, getPad, getName, selectPad, ope
     if (page === 'effects') renderEffects();
   }
   document.addEventListener('sajo:preferences', (event) => {
-    if (event.detail === 'mixerMeters' && visiblePage === 'mixer') show('mixer');
+    if ((event.detail === 'mixerMeters' || event.detail === 'performance') && visiblePage === 'mixer') show('mixer');
   });
 
   return { show, setScope, openEffect, renderFaders, renderEffects, setMasterValue: () => {
