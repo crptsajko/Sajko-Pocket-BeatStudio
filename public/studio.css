@@ -1667,3 +1667,13 @@ dialog { max-width: min(calc(430px * var(--window-size-scale)), calc((100vw - 28
 .interface-size-controls output { color: var(--accent-edge); font: 700 12px var(--mono); }
 .interface-size-controls p { margin: 0; }
 #interface-size-dialog { width: min(calc(430px * var(--window-size-scale)), calc((100vw - 28px) * var(--window-size-scale)), calc(100vw - 28px)); }
+
+/* Keep primary navigation legible and the editor shortcut beside the waveform. */
+:root .page-tabs button { min-height: 44px; font-size: 14px; font-weight: 800; padding-inline: 5px; letter-spacing: 0; }
+#edit-pad.sample-editor-launch { margin: 6px 0 0 auto; }
+@media (max-width: 460px) {
+  .page-tabs { display: flex; flex-wrap: wrap; }
+  :root .page-tabs button { flex: 1 1 auto; min-width: max-content; }
+}
+/* Trim handles use waveform coordinates; keep their positioning independent of button scaling. */
+#waveform .trim-handle { zoom: 1; }

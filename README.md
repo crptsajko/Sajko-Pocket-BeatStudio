@@ -76,7 +76,13 @@ For the web development server, run `npm start` and open [http://localhost:3000]
 
 <!-- coderabbit-ai-generated-section:v1:0b48346305f9382128a708eae0b77218df94dc3a0e992ea86f6b67fd4955e1fa -->
 
-- **File → Save project file** downloads a **.spbm** file containing patterns, clips, mixer settings, effects and loaded samples, up to 64 MB. **Open project file** creates a local copy and also accepts older **.sajo** files. Regular editing still autosaves to the current browser or Android app storage.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:50ec6d57014cda5c0dc7f1ee7671aa9dba1270773d5fae20c53dda28e0488194 -->
+
+- **File → Save project file** downloads a **.spbm** file containing patterns, clips, mixer settings, effects and loaded samples, up to 64 MB. **Open project file** creates a local copy. Regular editing still autosaves to the current browser or Android app storage.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 - **File → Project settings** saves defaults for output format, sample rate and WAV bit depth or MP3 bitrate.
@@ -358,7 +364,13 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:e4f01cc72b6c22852265ffd28ef1e5dc4b9de97fe96b371e0399e248eab4685f -->
 
-- For sharper harmonics, open **Mixer → Saturation**, select **Wavefold**, and raise the amount. Use Mix to blend it with the original sound. Wavefold works on a pad or Master and is included in audio export. Opening a `.spbm` or `.sajo` project that uses Wavefold requires a build with this shape.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:1b870d2789261e1c0b70b5a3c4bba17389c79a36c27e44803b62f8fab5a7a150 -->
+
+- For sharper harmonics, open **Mixer → Saturation**, select **Wavefold**, and raise the amount. Use Mix to blend it with the original sound. Wavefold works on a pad or Master and is included in audio export. Opening a `.spbm` project that uses Wavefold requires a build with this shape.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 
@@ -421,7 +433,13 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:b1bf491721bcda6e9e9cb20453c5f435cb71e6339db933e2e2390be40d727611 -->
 
-- Projects save as **.spbm** files. Older **.sajo** files are still accepted. The binary format is unchanged, and older app versions can only open project content they support.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:29304466c68d10a96458237850a85a1aee6775534b0742c6042c6a425c2823a0 -->
+
+- Projects save as **.spbm** files. The binary format is unchanged, and older app versions can only open project content they support.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 

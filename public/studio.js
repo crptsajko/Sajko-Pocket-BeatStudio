@@ -316,6 +316,7 @@ async function initializeStudio() {
     $('sample-edit').hidden = $('wave-modes').hidden = $('sample-source-pad').hidden = page !== 'sample';
     $('sample-pad').hidden = page === 'sample';
     $('sample-timeline').dataset.previewMode = page === 'sample' ? 'editor' : 'pad';
+    $('edit-pad').hidden = page !== 'pads';
     $('sample-transport-tools').hidden = $('sample-record').hidden = page !== 'sample';
     if (page === 'sample') $('sample-preview-bpm').value = samplePreviewBpm ?? project.bpm;
     $('import-label').textContent = page === 'sample' ? 'Import' : 'Import to pad';
