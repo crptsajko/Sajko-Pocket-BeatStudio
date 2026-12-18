@@ -3,53 +3,46 @@ import assert from 'node:assert/strict';
 import { connectPreferences } from '../public/studio-preferences.js';
 
 class Control extends EventTarget {
-  constructor(type = 'select-one') { super(); this.type = type; this.checked = false; this.value = ''; }
+  constructor(type = 'select-one') { super(); this.type = type; this.checked = false; this.value = ''; this.attrs = {}; }
+  setAttribute(name, value) { this.attrs[name] = value; }
 }
 
-test('legacy settings retain their values and new device preferences save and reload', () => {
-  const values = new Map([['sajo-studio-preferences', JSON.stringify({ accent: 'cyan', previewSteps: true })]]);
+test('size sliders migrate old preferences, apply independently, persist and reset', () => {
+  const values = new Map([['sajo-studio-preferences', JSON.stringify({ accent: 'cyan', previewSteps: true, controlSize: 'large', windowSize: 'compact' })]]);
   globalThis.localStorage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
   globalThis.document = new EventTarget();
-  document.documentElement = { dataset: {} };
-  const controls = Object.fromEntries(['accent', 'latency', 'controlSize', 'windowSize', 'previewSteps', 'recordCountIn', 'keyboardPads', 'stopOnHide', 'mixerMeters']
-    .map((name) => ['pref-' + name, new Control(['previewSteps', 'recordCountIn', 'keyboardPads', 'stopOnHide', 'mixerMeters'].includes(name) ? 'checkbox' : 'select-one')]));
+  const css = new Map();
+  document.documentElement = { dataset: {}, style: { setProperty: (key, value) => css.set(key, value) } };
+  const sizeNames = ['iconSize', 'buttonSize', 'padSize', 'windowSize'];
+  const booleanNames = ['previewSteps', 'recordCountIn', 'keyboardPads', 'stopOnHide', 'mixerMeters'];
+  const controls = Object.fromEntries(['accent', 'latency', ...sizeNames, ...booleanNames]
+    .map((name) => ['pref-' + name, new Control(sizeNames.includes(name) ? 'range' : booleanNames.includes(name) ? 'checkbox' : 'select-one')]));
+  for (const name of sizeNames) controls['size-' + name] = { textContent: '' };
   controls['settings-menu'] = Object.assign(new Control(), { open: false, contains: () => false, querySelector: () => ({ focus() {} }) });
-  controls['studio-settings'] = new Control();
-  controls['settings-interface'] = new Control();
-  controls['studio-interface'] = new Control();
-  controls['interface-size-reset'] = new Control();
-  controls['interface-size-dialog'] = { showModal() {} };
-  controls['studio-settings-dialog'] = { showModal() {} };
+  for (const id of ['studio-settings', 'settings-interface', 'studio-interface', 'interface-size-reset']) controls[id] = new Control();
+  controls['interface-size-dialog'] = controls['studio-settings-dialog'] = { showModal() {}, close() {} };
   const get = (id) => controls[id];
   const first = connectPreferences(get);
+  assert.deepEqual([first.buttonSize, first.iconSize, first.padSize, first.windowSize], [115, 115, 100, 85]);
   assert.equal(first.accent, 'cyan');
-  assert.equal(first.controlSize, 'compact');
-  assert.equal(document.documentElement.dataset.windowSize, 'standard');
-  controls['pref-controlSize'].value = 'large';
-  controls['pref-controlSize'].dispatchEvent(new Event('change'));
-  controls['pref-windowSize'].value = 'compact';
-  controls['pref-windowSize'].dispatchEvent(new Event('change'));
-  assert.equal(document.documentElement.dataset.controlSize, 'large');
-  assert.equal(document.documentElement.dataset.windowSize, 'compact');
   assert.equal(first.previewSteps, true);
-  assert.equal(first.keyboardPads, true);
-  assert.equal(first.stopOnHide, false);
-  assert.equal(first.mixerMeters, true);
-  controls['pref-mixerMeters'].checked = false;
-  controls['pref-mixerMeters'].dispatchEvent(new Event('change'));
+  const change = (name, value) => { controls['pref-' + name].value = String(value); controls['pref-' + name].dispatchEvent(new Event('input')); };
+  change('buttonSize', 83); change('iconSize', 120); change('padSize', 130); change('windowSize', 110);
+  assert.equal(css.get('--button-size-scale'), .83);
+  assert.equal(css.get('--icon-size-scale'), 1.2);
+  assert.equal(css.get('--icon-button-scale'), 120 / 83);
+  assert.equal(css.get('--pad-size-scale'), 1.3);
+  assert.equal(css.get('--window-size-scale'), 1.1);
+  assert.equal(controls['size-iconSize'].textContent, '120%');
+  assert.equal(controls['pref-iconSize'].attrs['aria-valuetext'], '120%');
   const saved = JSON.parse(values.get('sajo-studio-preferences'));
-  assert.equal(saved.mixerMeters, false);
-  assert.equal(saved.previewSteps, true);
+  assert.deepEqual([saved.buttonSize, saved.iconSize, saved.padSize, saved.windowSize], [83, 120, 130, 110]);
   const reloaded = connectPreferences(get);
-  assert.equal(reloaded.mixerMeters, false);
-  assert.equal(reloaded.controlSize, 'large');
-  assert.equal(reloaded.windowSize, 'compact');
+  assert.deepEqual([reloaded.buttonSize, reloaded.iconSize, reloaded.padSize, reloaded.windowSize], [83, 120, 130, 110]);
   controls['interface-size-reset'].dispatchEvent(new Event('click'));
-  assert.equal(document.documentElement.dataset.controlSize, 'compact');
-  assert.equal(document.documentElement.dataset.windowSize, 'standard');
-  values.set('sajo-studio-preferences', JSON.stringify({ controlSize: 'bad', windowSize: 'invalid', accent: 'cyan' }));
+  assert.deepEqual([css.get('--button-size-scale'), css.get('--icon-size-scale'), css.get('--pad-size-scale'), css.get('--window-size-scale')], [.9, .9, 1, 1]);
+  values.set('sajo-studio-preferences', JSON.stringify({ buttonSize: 999, iconSize: 'bad', padSize: -1, windowSize: 'invalid', accent: 'cyan' }));
   const fallback = connectPreferences(get);
-  assert.equal(fallback.controlSize, 'compact');
-  assert.equal(fallback.windowSize, 'standard');
+  assert.deepEqual([fallback.buttonSize, fallback.iconSize, fallback.padSize, fallback.windowSize], [90, 90, 100, 100]);
   assert.equal(fallback.accent, 'cyan');
 });

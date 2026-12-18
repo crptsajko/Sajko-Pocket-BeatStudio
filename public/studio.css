@@ -1649,18 +1649,21 @@ dialog :is(button, select, input):focus-visible { outline: 2px solid var(--accen
 }
 
 /* Device preferences: resize controls without scaling waveform coordinates. */
-:root { --control-scale: .9; --window-scale: 1; }
-:root[data-control-size="standard"] { --control-scale: 1; }
-:root[data-control-size="large"] { --control-scale: 1.15; }
-:root[data-window-size="compact"] { --window-scale: .85; }
-:root[data-window-size="large"] { --window-scale: 1.15; }
-button { zoom: var(--control-scale); }
-dialog { max-width: min(calc(430px * var(--window-scale)), calc((100vw - 28px) * var(--window-scale)), calc(100vw - 28px)); max-height: min(calc((100dvh - 28px) * var(--window-scale)), calc(100dvh - 28px)); }
-#import-dialog { width: min(calc(480px * var(--window-scale)), calc((100vw - 28px) * var(--window-scale)), calc(100vw - 28px)); max-width: none; max-height: min(calc(800px * var(--window-scale)), calc(90dvh * var(--window-scale)), calc(100dvh - 28px)); }
-#appearance { width: min(calc(730px * var(--window-scale)), calc((100vw - 28px) * var(--window-scale)), calc(100vw - 28px)); max-width: none; }
-#studio-settings-dialog, #sound-packs-dialog { width: min(calc(92vw * var(--window-scale)), calc(740px * var(--window-scale)), calc(100vw - 28px)); max-width: none; }
+:root { --button-size-scale: .9; --icon-size-scale: .9; --pad-size-scale: 1; --window-size-scale: 1; --icon-button-scale: 1; }
+button:not(.pad) { zoom: var(--button-size-scale); }
+[data-icon] > svg { zoom: var(--icon-size-scale); }
+button svg, button [data-icon] > svg, button[data-icon] > svg { zoom: var(--icon-button-scale); }
+#pads .pad { zoom: 1; }
+#pads .pad svg { zoom: 1; }
+.pads-panel #pads { width: min(100%, calc(100% * var(--pad-size-scale))); margin-inline: auto; min-height: 0; grid-template-rows: repeat(4, minmax(0, 1fr)); height: calc(clamp(280px, calc(100dvh - 446px), 664px) * var(--pad-size-scale)); }
+@media (max-width: 460px) { .pads-panel #pads { height: calc(clamp(280px, calc(100dvh - 520px), 380px) * var(--pad-size-scale)); } }
+dialog { max-width: min(calc(430px * var(--window-size-scale)), calc((100vw - 28px) * var(--window-size-scale)), calc(100vw - 28px)); max-height: min(calc((100dvh - 28px) * var(--window-size-scale)), calc(100dvh - 28px)); }
+#import-dialog { width: min(calc(480px * var(--window-size-scale)), calc((100vw - 28px) * var(--window-size-scale)), calc(100vw - 28px)); max-width: none; max-height: min(calc(800px * var(--window-size-scale)), calc(90dvh * var(--window-size-scale)), calc(100dvh - 28px)); }
+#appearance { width: min(calc(730px * var(--window-size-scale)), calc((100vw - 28px) * var(--window-size-scale)), calc(100vw - 28px)); max-width: none; }
+#studio-settings-dialog, #sound-packs-dialog { width: min(calc(92vw * var(--window-size-scale)), calc(740px * var(--window-size-scale)), calc(100vw - 28px)); max-width: none; }
 .interface-size-controls { display: grid; gap: 12px; padding-top: 14px; }
-.interface-size-controls label { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.interface-size-controls select { max-width: 65%; min-height: 38px; padding: 4px 8px; color: var(--text); background: var(--button); border: 1px solid var(--line); }
+.interface-size-controls label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; }
+.interface-size-controls input[type="range"] { grid-column: 1 / -1; width: 100%; min-height: 28px; margin: 0; accent-color: var(--accent-edge); }
+.interface-size-controls output { color: var(--accent-edge); font: 700 12px var(--mono); }
 .interface-size-controls p { margin: 0; }
-#interface-size-dialog { width: min(calc(430px * var(--window-scale)), calc((100vw - 28px) * var(--window-scale)), calc(100vw - 28px)); }
+#interface-size-dialog { width: min(calc(430px * var(--window-size-scale)), calc((100vw - 28px) * var(--window-size-scale)), calc(100vw - 28px)); }

@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.30-size.1">
-  <script type="module" src="studio.js?v=0.14.30-size.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.31-sliders.1">
+  <script type="module" src="studio.js?v=0.14.31-sliders.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -569,8 +569,11 @@
   <dialog id="interface-size-dialog" aria-labelledby="interface-size-title">
     <div class="dialog-heading"><h2 id="interface-size-title">Interface size</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close interface size" data-icon="close"></button></form></div>
     <div class="interface-size-controls">
-      <label for="pref-controlSize">Buttons &amp; icons <select id="pref-controlSize"><option value="compact">Compact (90%)</option><option value="standard">Standard (100%)</option><option value="large">Large (115%)</option></select></label>
-      <label for="pref-windowSize">Windows <select id="pref-windowSize"><option value="compact">Compact</option><option value="standard">Standard</option><option value="large">Large</option></select></label>
+      <label for="pref-iconSize"><span>Icons</span><output id="size-iconSize" for="pref-iconSize">90%</output><input id="pref-iconSize" type="range" min="70" max="130" step="1" value="90"></label>
+      <label for="pref-buttonSize"><span>Buttons</span><output id="size-buttonSize" for="pref-buttonSize">90%</output><input id="pref-buttonSize" type="range" min="70" max="130" step="1" value="90"></label>
+      <label for="pref-padSize"><span>Pads</span><output id="size-padSize" for="pref-padSize">100%</output><input id="pref-padSize" type="range" min="70" max="140" step="1" value="100"></label>
+      <label for="pref-windowSize"><span>Windows</span><output id="size-windowSize" for="pref-windowSize">100%</output><input id="pref-windowSize" type="range" min="75" max="125" step="1" value="100"></label>
+      <small>Pad width fits the screen; larger sizes add height.</small>
       <p>Saved on this device. Changes apply immediately.</p>
       <button type="button" class="secondary" id="interface-size-reset">Reset sizes</button>
     </div>
@@ -718,7 +721,7 @@
           <p>An .spbm file contains the project and its used samples, but not the whole local Sound packs library. Back it up before deleting the app or browser data.</p>
         </details>
         <details><summary>10 · MIDI, settings and keyboard shortcuts</summary>
-          <p><strong>Settings → Studio settings</strong> includes appearance, step audition, count-in, pad response, keyboard pads, stop when hidden and meters. Pad response changes apply after reopening the studio. Themes and custom colors are under <strong>Settings → Theme &amp; colors</strong>. Button and window sizes are under <strong>Settings → Interface size</strong>.</p>
+          <p><strong>Settings → Studio settings</strong> includes appearance, step audition, count-in, pad response, keyboard pads, stop when hidden and meters. Pad response changes apply after reopening the studio. Themes and custom colors are under <strong>Settings → Theme &amp; colors</strong>. Icon, button, pad and window sizes are under <strong>Settings → Interface size</strong>.</p>
           <p>In MIDI, connect a controller, choose the current pad bank or pitched notes on the selected pad, and optionally follow the incoming BPM clock. MIDI Learn maps a CC to level, pan, pitch, effects or Master. Android also supports Bluetooth MIDI scanning.</p>
           <p>On Pads, use <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> / <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> / <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> / <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd> to play pads; <kbd>Space</kbd> starts or pauses the sequencer. Use <kbd>Ctrl</kbd> (or <kbd>⌘</kbd> on Mac) + <kbd>Z</kbd> to undo and <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> or <kbd>Ctrl</kbd> + <kbd>Y</kbd> to redo outside text fields. Typing in fields does not trigger pads.</p>
         </details>
