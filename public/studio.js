@@ -4,7 +4,7 @@ import { connectAppearance, padInk, themeColors } from './appearance.js?v=pixel.
 import { connectMidi } from './midi.js';
 import { connectSoundPacks } from './sound-packs.js?v=kitlist.1';
 import { connectStems } from './stem-ui.js?v=sajko.1';
-import { connectPreferences } from './studio-preferences.js?v=menu.1';
+import { connectPreferences } from './studio-preferences.js?v=size.1';
 import { connectGuide } from './guide.js?v=guide.1';
 import { BANKS, BANK_SIZE, bankOf, padSlots, padLabel } from './banks.js';
 import {

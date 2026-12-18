@@ -1,9 +1,11 @@
 const key = 'sajo-studio-preferences';
 const defaults = { accent: 'amber', latency: 'interactive', previewSteps: false, recordCountIn: false,
-  keyboardPads: true, stopOnHide: false, mixerMeters: true };
+  keyboardPads: true, stopOnHide: false, mixerMeters: true, controlSize: 'compact', windowSize: 'standard' };
 const choices = {
   accent: ['amber', 'lime', 'cyan', 'violet', 'rose'],
   latency: ['interactive', 'balanced', 'playback'],
+  controlSize: ['compact', 'standard', 'large'],
+  windowSize: ['compact', 'standard', 'large'],
 };
 
 export function connectPreferences($) {
@@ -24,6 +26,7 @@ export function connectPreferences($) {
     if (control.type === 'checkbox') control.checked = value;
     else control.value = value;
     if (name === 'accent') applyAccent();
+    if (name === 'controlSize' || name === 'windowSize') document.documentElement.dataset[name] = value;
     try { localStorage.setItem(key, JSON.stringify({ ...saved, ...state })); } catch { /* session only */ }
     document.dispatchEvent(new CustomEvent('sajo:preferences', { detail: name }));
   }
@@ -34,11 +37,16 @@ export function connectPreferences($) {
     control.addEventListener('change', () => set(name, control.type === 'checkbox' ? control.checked : control.value));
   }
   applyAccent();
+  document.documentElement.dataset.controlSize = state.controlSize;
+  document.documentElement.dataset.windowSize = state.windowSize;
   const menu = $('settings-menu');
   menu.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') { menu.open = false; menu.querySelector('summary').focus(); }
   });
   document.addEventListener('click', (event) => { if (menu.open && !menu.contains(event.target)) menu.open = false; });
   $('studio-settings').addEventListener('click', () => { menu.open = false; $('studio-settings-dialog').showModal(); });
+  $('settings-interface').addEventListener('click', () => { menu.open = false; $('interface-size-dialog').showModal(); });
+  $('studio-interface').addEventListener('click', () => { $('studio-settings-dialog').close(); $('interface-size-dialog').showModal(); });
+  $('interface-size-reset').addEventListener('click', () => { set('controlSize', defaults.controlSize); set('windowSize', defaults.windowSize); });
   return state;
 }

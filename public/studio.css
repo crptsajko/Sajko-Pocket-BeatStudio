@@ -1647,3 +1647,20 @@ dialog :is(button, select, input):focus-visible { outline: 2px solid var(--accen
   #kit-library { padding-inline: 8px; }
   .history-controls .icon-button { width: 33px; min-height: 40px; }
 }
+
+/* Device preferences: resize controls without scaling waveform coordinates. */
+:root { --control-scale: .9; --window-scale: 1; }
+:root[data-control-size="standard"] { --control-scale: 1; }
+:root[data-control-size="large"] { --control-scale: 1.15; }
+:root[data-window-size="compact"] { --window-scale: .85; }
+:root[data-window-size="large"] { --window-scale: 1.15; }
+button { zoom: var(--control-scale); }
+dialog { max-width: min(calc(430px * var(--window-scale)), calc((100vw - 28px) * var(--window-scale)), calc(100vw - 28px)); max-height: min(calc((100dvh - 28px) * var(--window-scale)), calc(100dvh - 28px)); }
+#import-dialog { width: min(calc(480px * var(--window-scale)), calc((100vw - 28px) * var(--window-scale)), calc(100vw - 28px)); max-width: none; max-height: min(calc(800px * var(--window-scale)), calc(90dvh * var(--window-scale)), calc(100dvh - 28px)); }
+#appearance { width: min(calc(730px * var(--window-scale)), calc((100vw - 28px) * var(--window-scale)), calc(100vw - 28px)); max-width: none; }
+#studio-settings-dialog, #sound-packs-dialog { width: min(calc(92vw * var(--window-scale)), calc(740px * var(--window-scale)), calc(100vw - 28px)); max-width: none; }
+.interface-size-controls { display: grid; gap: 12px; padding-top: 14px; }
+.interface-size-controls label { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.interface-size-controls select { max-width: 65%; min-height: 38px; padding: 4px 8px; color: var(--text); background: var(--button); border: 1px solid var(--line); }
+.interface-size-controls p { margin: 0; }
+#interface-size-dialog { width: min(calc(430px * var(--window-scale)), calc((100vw - 28px) * var(--window-scale)), calc(100vw - 28px)); }
