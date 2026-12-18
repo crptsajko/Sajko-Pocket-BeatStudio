@@ -68,6 +68,11 @@ export function createLivePads(play, onToggle = () => {}) {
       }
       for (const item of held.values()) if (item.pad === pad) forget(item, true);
     },
+    stopOthers(pad) {
+      for (const map of [held, shots, toggles]) {
+        for (const entry of map.values()) if (entry.pad !== pad) forget(entry, true);
+      }
+    },
     stop() {
       generation++;
       releaseHeld();

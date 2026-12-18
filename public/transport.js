@@ -3,8 +3,8 @@ import { createMixGraph } from './mix.js?v=fx.1';
 import { eachEvent, songBars, patternLength } from './song.js';
 import { click, createPadPlayer, playSampleVoice } from './audio.js?v=sample-workflow.1';
 import { rhythmFor, tickTime } from './rhythm.js';
-import { createLivePads } from './live-pads.js?v=sample-workflow.1';
-import { createNoteRepeat, REPEAT_RATES } from './note-repeat.js';
+import { createLivePads } from './live-pads.js?v=pad.2';
+import { createNoteRepeat, REPEAT_RATES } from './note-repeat.js?v=pad.2';
 
 export function createTransport(project, getSample, onStep, onToggle, { onRepeat, isRecording, onVoice, latency = "interactive", countIn = () => true }) {
   let context;
@@ -35,6 +35,7 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
   let sliceVoice;
   let sliceRequest = 0;
   const repeat = createNoteRepeat(onRepeat);
+  const repeatVoices = new Set();
   const now = () => context?.currentTime ?? 0;
 
   async function ready() {
@@ -69,7 +70,13 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
   }, onToggle);
 
   function playRepeat(pad, at) {
-    return playPad(pad, project.settings[pad], null, at);
+    const voice = playPad(pad, project.settings[pad], null, at);
+    if (voice) {
+      const entry = { pad, voice };
+      repeatVoices.add(entry);
+      voice.onEnd(() => repeatVoices.delete(entry));
+    }
+    return voice;
   }
 
   function playPad(pad, settings, note, at, sustain = false, visualPad = pad, bpm = project.bpm) {
@@ -206,6 +213,16 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
     releaseHeld() {
       live.releaseHeld();
       releaseRepeat();
+    },
+    cutOtherLivePads(pad) {
+      live.stopOthers(pad);
+      for (const entry of repeatVoices) {
+        if (entry.pad === pad) continue;
+        entry.voice.release();
+        repeatVoices.delete(entry);
+      }
+      repeat.stopOthers(pad, now());
+      if (!repeat.active()) stopFreeRepeat();
     },
     stopPad(pad) {
       live.stopPad(pad);

@@ -11,14 +11,14 @@ import {
   PATTERNS, KEYS, DEFAULT_TRACKS, BUILTIN_SOURCE, clamp, duration, emptyPattern,
   defaultSettings, renderPattern, click,
 } from './audio.js?v=credits.1';
-import { icon } from './icons.js?v=display.1';
+import { icon } from './icons.js?v=pad.2';
 import { bindScrub } from './scrub.js';
 import { makeProject, newProjectId, projectAddress, showProjectMenu } from './project-menu.js?v=setup.1';
 import { connectProjectSetup } from './project-setup.js?v=sajko.1';
 import { createProjectHistory } from './project-history.js?v=pad-tools.1';
 import { serializeSaves } from './save-queue.js';
 import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=sample-workflow.1';
-import { createTransport } from './transport.js?v=sample-transport.1';
+import { createTransport } from './transport.js?v=pad.2';
 import { createTapTempo } from './tap-tempo.js';
 import { connectImporter } from './import-dialog.js?v=curated.1';
 import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=sample-transport.1';
@@ -176,6 +176,8 @@ async function initializeStudio() {
   let recording = false;
   let repeating = false;
   let levels = 'off';
+  let monoPads = false;
+  try { monoPads = localStorage.getItem('sajko-mono-pads') === 'true'; } catch { /* Use the session setting. */ }
   let editBar = 0;
   let playingBar = 0;
   let running = false;
@@ -388,10 +390,19 @@ async function initializeStudio() {
     refreshPadKnobs();
     const mode = padPlayMode(settings().playMode);
     for (const node of modeButtons) node.setAttribute('aria-pressed', node.dataset.padMode === mode);
-    $('pad-mode-hint').textContent = levels === 'off' ? PAD_PLAY_MODES[mode] :
+    $('pad-mono').setAttribute('aria-pressed', monoPads);
+    $('pad-mono').disabled = levels !== 'off';
+    $('pad-mode-hint').textContent = levels === 'off'
+      ? (monoPads ? 'Cuts the previous pad. ' : '') + PAD_PLAY_MODES[mode] :
       '16 Levels plays one-shot variations of ' + padLabel(selected) + '. Use the pad display to choose the source.';
   }
 
+  $('pad-mono').addEventListener('click', () => {
+    monoPads = !monoPads;
+    if (monoPads) transport.cutOtherLivePads(selected);
+    try { localStorage.setItem('sajko-mono-pads', String(monoPads)); } catch { /* Keep the session setting. */ }
+    renderPadPerformance();
+  });
   for (const node of modeButtons) node.addEventListener('click', () => {
     const mode = node.dataset.padMode;
     if (mode === padPlayMode(settings().playMode)) return;
@@ -705,6 +716,7 @@ async function initializeStudio() {
       announce('Pad ' + padLabel(pad) + ' is empty. Open Sample or Find Sample to load it.');
       return;
     }
+    if (monoPads) transport.cutOtherLivePads(pad);
     const mode = padPlayMode(settings().playMode);
     const stopping = mode === 'toggle' && transport.live.toggled(pad);
     if (!repeating && recording && running && !stopping) {

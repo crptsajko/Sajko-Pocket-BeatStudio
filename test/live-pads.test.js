@@ -93,3 +93,32 @@ test('fast retriggers during audio startup play only the latest hit on each pad'
   await Promise.all(presses);
   assert.deepEqual(played, [[2, 'other'], [0, 'new']]);
 });
+
+test('Mono cuts live shots, held pads and toggles, keeping only the selected pad', async () => {
+  const sounds = Array.from({ length: 4 }, voice);
+  const live = createLivePads((pad) => sounds[pad]);
+  await live.press(0, 'shot', 'a');
+  await live.press(1, 'hold', 'b');
+  await live.press(2, 'toggle', 'c');
+  await live.press(3, 'toggle', 'd');
+  live.stopOthers(3);
+  assert.deepEqual(sounds.map(({ releases }) => releases), [1, 1, 1, 0]);
+  assert.equal(live.toggled(2), false);
+  assert.equal(live.toggled(3), true);
+});
+
+test('Mono cancels a previous pad even if sound output is still starting', async () => {
+  let unlock;
+  const ready = new Promise((resolve) => { unlock = resolve; });
+  const started = [];
+  const live = createLivePads(async (pad, loop, current) => {
+    await ready;
+    if (current()) started.push(pad);
+  });
+  const first = live.press(0, 'shot', 'a');
+  live.stopOthers(1);
+  const next = live.press(1, 'shot', 'b');
+  unlock();
+  await Promise.all([first, next]);
+  assert.deepEqual(started, [1]);
+});

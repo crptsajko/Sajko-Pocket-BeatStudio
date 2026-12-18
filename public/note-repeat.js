@@ -29,6 +29,10 @@ export function createNoteRepeat(onHit) {
       for (const [token, value] of held) if (value === pad) held.delete(token);
       cancel(now, (hit) => hit.pad === pad);
     },
+    stopOthers(pad, now) {
+      for (const [token, value] of held) if (value !== pad) held.delete(token);
+      cancel(now, (hit) => hit.pad !== pad);
+    },
     cancelPending: (now) => cancel(now, () => true),
     clear(now) {
       held.clear();

@@ -1602,3 +1602,26 @@ dialog :is(button, select, input):focus-visible { outline: 2px solid var(--accen
   border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent;
 }
 #pads-page :is(button, select):focus-visible { outline: 2px solid var(--accent-edge); outline-offset: 2px; }
+
+/* Keep the waveform controls on its surface, with clear drag targets. */
+#waveform { height: clamp(160px, 28vh, 280px); }
+#waveform .wave-label { top: 21px; }
+#waveform .wave-scroll {
+  position: absolute; inset: 0 12px auto; width: calc(100% - 24px); height: 22px;
+  margin: 0; accent-color: var(--accent-edge); z-index: 3;
+}
+#waveform .wave-scroll:disabled { visibility: hidden; }
+#waveform .wave-times {
+  position: absolute; inset: auto 6px 4px; z-index: 3; margin: 0;
+  align-items: center; gap: 3px; pointer-events: none; color: var(--scope-ink);
+}
+#waveform :is(.wave-times label, #wave-window) { background: var(--scope); padding: 2px 1px; }
+#waveform #wave-window { text-align: center; }
+#waveform .wave-times input {
+  pointer-events: auto; width: 7ch; padding: 3px 0; color: var(--scope-ink); background: transparent;
+  border: 0; border-bottom: 1px solid var(--line); border-radius: 0; appearance: textfield;
+}
+#waveform .wave-times input::-webkit-inner-spin-button { appearance: none; }
+#waveform .wave-times input:focus-visible { outline: 2px solid var(--accent-edge); }
+#wave-fit svg, #wave-full svg { width: 17px; height: 17px; }
+#pads-page #pad-mono[aria-pressed="true"] { background: var(--selected); border-bottom-color: var(--accent-edge); }

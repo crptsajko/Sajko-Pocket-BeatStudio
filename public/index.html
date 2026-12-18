@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.27-pad.1">
-  <script type="module" src="studio.js?v=0.14.27-pad.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.28-pad.1">
+  <script type="module" src="studio.js?v=0.14.28-pad.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -159,10 +159,9 @@
                 <button type="button" class="secondary" id="wave-minus" aria-label="Zoom out">−</button>
                 <output id="wave-zoom">1×</output>
                 <button type="button" class="secondary" id="wave-plus" aria-label="Zoom in">+</button>
-                <button type="button" class="secondary" id="wave-fit">Fit trim</button>
-                <button type="button" class="secondary" id="wave-full">Full</button>
+                <button type="button" class="secondary" id="wave-fit" aria-label="Fit trim" title="Fit trim"><span data-icon="scissors"></span></button>
+                <button type="button" class="secondary" id="wave-full" aria-label="Full waveform" title="Full waveform"><span data-icon="fit-width"></span></button>
                   <button type="button" class="icon-button" id="discard-draft" aria-label="Discard working sample" title="Discard working sample" hidden><span data-icon="trash"></span></button>
-                <label>Scroll <input id="wave-pan" type="range" min="0" max="1000" value="0" aria-label="Scroll zoomed waveform"></label>
               </div>
               <fieldset class="sample-wave-modes chop-actions" id="wave-modes" aria-label="Waveform tool" hidden>
                 <button type="button" class="secondary" id="trim-mode" data-chop-mode="trim" aria-pressed="false">Trim / Pan</button>
@@ -178,8 +177,9 @@
                 <div class="chop-markers" id="chop-markers" hidden></div>
                 <button type="button" class="trim-handle trim-start" id="trim-start" role="slider" aria-label="Sample start" title="Drag to trim sample start"></button>
                 <button type="button" class="trim-handle trim-end" id="trim-end" role="slider" aria-label="Sample end" title="Drag to trim sample end"></button>
+                <input class="wave-scroll" id="wave-pan" type="range" min="0" max="1000" value="0" aria-label="Scroll zoomed waveform">
+                <div class="wave-times"><label>IN <input id="start-time" type="number" inputmode="decimal" min="0" max="0" step=".001" aria-label="Trim start in seconds"> s</label><output id="wave-window" aria-label="Visible waveform range"></output><label>OUT <input id="end-time" type="number" inputmode="decimal" min="0" max="0" step=".001" aria-label="Trim end in seconds"> s</label></div>
               </div>
-              <div class="wave-times"><label>IN <input id="start-time" type="number" inputmode="decimal" min="0" max="0" step=".001" aria-label="Trim start in seconds"> s</label><output id="wave-window" aria-label="Visible waveform range"></output><label>OUT <input id="end-time" type="number" inputmode="decimal" min="0" max="0" step=".001" aria-label="Trim end in seconds"> s</label></div>
               <div id="sample-edit" class="sample-edit" hidden>
                 <div class="sample-options">
                   <button type="button" class="secondary" id="sample-edit-toggle" aria-expanded="false" aria-controls="sample-edit-options">Edit options</button>
@@ -270,6 +270,7 @@
             <button type="button" class="secondary" data-pad-mode="shot" aria-pressed="true">One Shot</button>
             <button type="button" class="secondary" data-pad-mode="hold" aria-pressed="false">Gate</button>
             <button type="button" class="secondary" data-pad-mode="toggle" aria-pressed="false">Toggle</button>
+            <button type="button" class="secondary" id="pad-mono" aria-pressed="false" title="Playing another pad stops previous live pads">Mono</button>
           </div>
           <p id="pad-mode-hint"></p>
         </div>
@@ -668,7 +669,7 @@
         </details>
         <details><summary>02 · Pads, banks and live performance</summary>
           <p>Banks A–D each contain 16 pads. Choose a bank, kit or <strong>Sound packs</strong>; you can also load your own sounds onto individual pads. Pads show waveform thumbnails and playback positions. The large waveform shows the selected pad.</p>
-          <p><strong>One Shot</strong> plays the trim once and restarts on another tap, <strong>Gate</strong> plays until release or the end, and <strong>Toggle</strong> loops until tapped again. <strong>Pad FX</strong> offers quick pitch, level, pan and effect controls. Drag a knob or enter a value below it.</p>
+          <p><strong>One Shot</strong> plays the trim once and restarts on another tap, <strong>Gate</strong> plays until release or the end, and <strong>Toggle</strong> loops until tapped again. <strong>Mono</strong> cuts the previous live pad when you play another. It works with all three modes and Note Repeat. <strong>Pad FX</strong> offers quick pitch, level, pan and effect controls. Drag a knob or enter a value below it.</p>
           <p><strong>Note Repeat</strong> repeats a held pad at the selected division; Record captures the hits. <strong>16 Levels</strong> spreads the selected sample across the pads with different volumes or pitches. Turn it off to return to normal playing.</p>
         </details>
         <details><summary>03 · Tempo, rhythm and recording</summary>

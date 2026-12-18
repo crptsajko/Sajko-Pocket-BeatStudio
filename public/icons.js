@@ -1,5 +1,7 @@
 const shapes = {
   chop: '<path d="M3 4v5m0 6v5m9-16v5m0 6v5m9-16v5m0 6v5M2 12h20"/>',
+  scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="m8.3 8.3 12 12M8.3 15.7 20.3 3.7"/>',
+  'fit-width': '<path d="M2 5v14m20-14v14M5 12h14m-11-3-3 3 3 3m8-6 3 3-3 3"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   wave: '<path d="M2 12h2m2-4v8m3-11v14m3-16v18m3-13v8m3-11v14m3-9v4"/>',
   steps: '<path d="M3 18h3v-4H3zm5-5h3V9H8zm5 2h3v-4h-3zm5-8h3V3h-3z"/>',
