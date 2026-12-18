@@ -874,9 +874,6 @@ footer strong { color: var(--text); }
 }
 
 #sample-panel { margin-bottom: 10px; padding: 8px 10px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 7px; }
-#sample-panel > summary { min-height: 38px; padding: 8px 0; cursor: pointer; font-weight: 700; }
-#sample-panel > summary svg { display: inline-block; vertical-align: middle; }
-#sample-panel-name { margin-left: 8px; color: var(--muted); font-size: .82em; overflow-wrap: anywhere; }
 .sample-panel-body { padding-top: 4px; }
 .sample-identity .sample-actions .secondary { min-height: 32px; padding: 4px 8px; }
 @media (max-width: 540px) { .sample-identity { flex-wrap: wrap; } }
@@ -1581,3 +1578,27 @@ dialog :is(button, select, input):focus-visible { outline: 2px solid var(--accen
   #studio-controls .project input { width: 100%; max-width: 220px; }
   .pad-modes button, #note-repeat { min-height: 40px; }
 }
+
+/* Keep the performance surface as one frame, with simple dividers inside. */
+#pads-page { border: 1px solid var(--line); background: var(--case); padding: 10px; }
+#pads-page #sample-panel { padding: 0 0 9px; margin-bottom: 8px; }
+#pads-page .sample-panel-body { padding: 0; }
+#pads-page .waveform { border: 0; border-block: 1px solid var(--line); }
+#pads-page .waveform:has(canvas[aria-pressed="true"]) { border-color: var(--accent-edge); }
+#pads-page :is(.wave-toolbar button, .pad-modes button, .pad-tools button, #note-repeat) {
+  border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  background: transparent; color: var(--text); box-shadow: none;
+}
+#pads-page :is(.wave-toolbar button, .pad-modes button, .pad-tools button, #note-repeat):hover {
+  background: var(--button-hover); border-bottom-color: var(--accent-edge);
+}
+#pads-page :is(.pad-modes button, #note-repeat)[aria-pressed="true"] {
+  background: var(--selected); border-bottom-color: var(--accent-edge);
+}
+#pads-page #pad-erase[aria-pressed="true"] {
+  color: var(--danger-ink); background: var(--danger); border-bottom-color: var(--danger);
+}
+#pads-page :is(#repeat-rate, #levels-mode) {
+  border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent;
+}
+#pads-page :is(button, select):focus-visible { outline: 2px solid var(--accent-edge); outline-offset: 2px; }

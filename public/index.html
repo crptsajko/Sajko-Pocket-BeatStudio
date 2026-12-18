@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.26-pad.1">
-  <script type="module" src="studio.js?v=0.14.26-pad.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.27-pad.1">
+  <script type="module" src="studio.js?v=0.14.27-pad.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -123,8 +123,7 @@
 
     <div class="studio-grid">
       <section class="panel pads-panel" id="pads-page" aria-label="Performance pads">
-        <details class="sample-panel" id="sample-panel" open>
-          <summary><span data-icon="wave"></span> Sample waveform <span id="sample-panel-name"></span></summary>
+        <div class="sample-panel" id="sample-panel">
           <div class="sample-panel-body">
             <div id="sample-timeline" data-preview-mode="pad">
               <div class="sample-identity">
@@ -248,7 +247,7 @@
               </div>
             </div>
           </div>
-        </details>
+        </div>
         <div class="repeat-controls" role="group" aria-label="Note Repeat controls">
             <button type="button" class="secondary" id="note-repeat" aria-pressed="false" aria-describedby="repeat-hint">Note Repeat</button>
             <label for="repeat-rate" class="deck-label repeat-setting">Rate

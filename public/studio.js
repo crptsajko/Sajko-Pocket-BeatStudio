@@ -786,7 +786,6 @@ async function initializeStudio() {
     const sample = editorSample() ?? empty;
     $('sample-panel').style.setProperty('--pad-color', 'var(' + padInk(selected) + ')');
     $('sample-timeline').style.setProperty('--pad-color', 'var(' + padInk(selected) + ')');
-    $('sample-panel-name').textContent = padLabel(selected) + ' · ' + sample.name;
     $('sample-pad').textContent = 'PAD ' + padLabel(selected);
     $('sample-source-pad').textContent = showingDraft() ? 'Choose pad ▾' : 'PAD ' + padLabel(selected) + ' ▾';
     $('sample-source-pad').setAttribute('aria-label', showingDraft() ? 'Choose source pad' : 'Choose source pad · ' + padLabel(selected));
@@ -1837,12 +1836,6 @@ async function initializeStudio() {
       if (page === 'effects') mixer.renderEffects();
       announce('Loaded ' + slices.length + ' slices onto pads.');
     },
-  });
-
-  $('sample-panel').addEventListener('toggle', () => {
-    if (page !== 'pads') return;
-    if (!$('sample-panel').open) chopper.close();
-    else requestAnimationFrame(paintTrim);
   });
 
   function installSamples(entries) {
