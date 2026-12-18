@@ -2,7 +2,7 @@ import { curatedFolders, curatedSoundPacks } from './curated-library.js?v=3';
 import { makeDemoProject } from './demo-project.js?v=credits.1';
 import { connectAppearance, padInk, themeColors } from './appearance.js?v=pixel.1';
 import { connectMidi } from './midi.js';
-import { connectSoundPacks } from './sound-packs.js?v=display.1';
+import { connectSoundPacks } from './sound-packs.js?v=kitlist.1';
 import { connectStems } from './stem-ui.js?v=sajko.1';
 import { connectPreferences } from './studio-preferences.js?v=menu.1';
 import { connectGuide } from './guide.js?v=guide.1';
@@ -20,7 +20,7 @@ import { serializeSaves } from './save-queue.js';
 import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=sample-workflow.1';
 import { createTransport } from './transport.js?v=pad.2';
 import { createTapTempo } from './tap-tempo.js';
-import { connectImporter } from './import-dialog.js?v=curated.1';
+import { connectImporter } from './import-dialog.js?v=kitlist.1';
 import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=sample-transport.1';
 import { connectArranger } from './arranger.js?v=sequence.1';
 import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
@@ -713,7 +713,7 @@ async function initializeStudio() {
     }
     selectPad(pad);
     if (!hasSound(pad)) {
-      announce('Pad ' + padLabel(pad) + ' is empty. Open Sample or Find Sample to load it.');
+      announce('Pad ' + padLabel(pad) + ' is empty. Open Sample or Import Sample to load it.');
       return;
     }
     if (monoPads) transport.cutOtherLivePads(pad);
@@ -1715,7 +1715,6 @@ async function initializeStudio() {
     queueSave();
   });
   $('project-name').value = project.name;
-  $('rename').addEventListener('click', () => { $('project-name').focus(); $('project-name').select(); });
   $('project-name').addEventListener('input', () => {
     project.name = $('project-name').value.trim() || 'Untitled beat';
     queueSave();
@@ -1789,6 +1788,7 @@ async function initializeStudio() {
 
   $('kit-select').replaceChildren(new Option('Empty bank', 'empty'), ...kits.map((kit) => new Option(kit.name, kit.id)));
   $('kit-select').addEventListener('change', () => {
+    if ($('kit-select').value.startsWith('pack:')) return;
     for (const pad of padSlots(bank)) if (!project.samples[pad]) transport.stopPad(pad);
     project.kits[bank] = $('kit-select').value;
     if (lastEdit && lastEdit.pad !== null && bankOf(lastEdit.pad) === bank && !lastEdit.stored) lastEdit = undefined;
@@ -1895,7 +1895,9 @@ async function initializeStudio() {
       announce('Loaded stems onto ' + entries.map(({ pad }) => padLabel(pad)).join(', ') + '.');
     },
   });
-  connectSoundPacks({ $, preview: previewSample, getSelected: () => selected,
+  connectSoundPacks({ $, preview: previewSample, getSelected: () => selected, getBank: () => bank,
+    resetKit: () => { $('kit-select').value = project.kits[bank]; }, announce,
+    targetVersion: (pad) => [project.samples[pad], project.kits[bankOf(pad)], JSON.stringify(project.settings[pad])],
     curated: curatedSoundPacks(),
     factory: kits.map((kit) => ({ ...kit, items: Array.from({ length: BANK_SIZE }, (_, slot) => ({
       name: library.title(kit.id, slot), filename: library.title(kit.id, slot) + ' (synth)', source: BUILTIN_SOURCE,

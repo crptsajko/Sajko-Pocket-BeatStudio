@@ -52,7 +52,15 @@ export function groupBySampleType(items) {
   return [...groups].sort(([a], [b]) => a === 'Other' ? 1 : b === 'Other' ? -1 : a.localeCompare(b));
 }
 
-export function connectSoundPacks({ $, factory, curated = [], preview, install, installPack, getSelected, padName }) {
+export function bankPackParts(pack) {
+  const items = pack.items ?? pack.samples.map((sample) => ({ name: sample.name, getSample: () => sample }));
+  return Array.from({ length: Math.ceil(items.length / BANK_SIZE) }, (_, index) => ({
+    name: pack.name + (items.length > BANK_SIZE ? ' · ' + (index + 1) : ''),
+    items: items.slice(index * BANK_SIZE, (index + 1) * BANK_SIZE),
+  }));
+}
+
+export function connectSoundPacks({ $, factory, curated = [], preview, install, installPack, getSelected, getBank, resetKit, announce, padName, targetVersion }) {
   const dialog = $('sound-packs-dialog');
   const input = $('pack-files');
   const list = $('sound-packs-list');
@@ -65,6 +73,67 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
   let importing = false;
   let mode = 'packs';
   let opening = false;
+  const kitSelect = $('kit-select');
+  const kitPacks = new Map();
+
+  function refreshKitPacks() {
+    kitSelect.querySelectorAll('[data-library-packs]').forEach((node) => node.remove());
+    kitPacks.clear();
+    const collections = [...curated, { category: 'My packs', packs: added }];
+    let number = 0;
+    for (const { category, packs } of collections) {
+      if (!packs.length) continue;
+      const group = document.createElement('optgroup');
+      group.label = category;
+      group.dataset.libraryPacks = '';
+      for (const pack of packs) for (const part of bankPackParts(pack)) {
+        const id = 'pack:' + number++;
+        kitPacks.set(id, part);
+        group.append(new Option(part.name + ' (' + part.items.length + ')', id));
+      }
+      kitSelect.append(group);
+    }
+  }
+  refreshKitPacks();
+  useStore('readonly', (packs) => packs.getAll()).then((packs) => {
+    added = packs;
+    refreshKitPacks();
+  }).catch(() => {});
+  kitSelect.addEventListener('change', async () => {
+    const pack = kitPacks.get(kitSelect.value);
+    if (!pack) return;
+    resetKit();
+    if (loadController) return;
+    const targetBank = getBank();
+    const targets = packTargets(targetBank * BANK_SIZE, pack.items.length);
+    const occupied = targets.filter((pad) => padName(pad));
+    const versions = targets.map(targetVersion);
+    const range = padLabel(targets[0]) + '–' + padLabel(targets[targets.length - 1]);
+    const id = ++loadId;
+    const controller = loadController = new AbortController();
+    kitSelect.disabled = true;
+    try {
+      const warning = occupied.length ? ' Existing sounds will be replaced on: ' + occupied.map(padLabel).join(', ') + '.' : ' All target pads are empty.';
+      if (!await confirmAssignment('Load ' + pack.name + '?', pack.items.length + ' sounds will fill ' + range + '.' + warning, 'Load pack')) return;
+      const samples = [];
+      for (const item of pack.items) {
+        samples.push(await item.getSample(controller.signal));
+        if (id !== loadId || getBank() !== targetBank) { announce('Bank changed; pack was not loaded.'); return; }
+      }
+      if (targets.some((pad, index) => targetVersion(pad).some((value, i) => value !== versions[index][i]))) {
+        announce('A target pad changed; pack was not loaded.');
+        return;
+      }
+      installPack(samples.map((sample, index) => ({ sample, pad: targets[index] })));
+      announce('Loaded ' + pack.name + ' on ' + range + '.');
+    } catch (error) {
+      if (error.name !== 'AbortError') announce(error.message || 'Could not load this pack.');
+    } finally {
+      if (id === loadId) loadController = undefined;
+      kitSelect.disabled = false;
+      resetKit();
+    }
+  });
 
   function targetControl(label) {
     const controls = document.createElement('span');
@@ -272,6 +341,7 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
           try {
             await useStore('readwrite', (packs) => packs.delete(pack.id));
             added = added.filter(({ id }) => id !== pack.id);
+            refreshKitPacks();
             render();
             status.textContent = 'Local pack removed.';
           } catch { status.textContent = 'Could not remove the saved pack.'; }
@@ -320,7 +390,7 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
     if (opening || dialog.open) return;
     opening = true;
     let message = 'Choose a folder and a sound.';
-    try { added = await useStore('readonly', (packs) => packs.getAll()); }
+    try { added = await useStore('readonly', (packs) => packs.getAll()); refreshKitPacks(); }
     catch { message = 'Local pack storage is unavailable. Built-in packs are still ready.'; }
     finally { opening = false; }
     status.textContent = message;
@@ -353,6 +423,7 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
       const pack = { id: crypto.randomUUID(), name: samples[0].name + (samples.length > 1 ? ' pack' : ''), samples };
       await useStore('readwrite', (packs) => packs.add(pack));
       added.push(pack);
+      refreshKitPacks();
       render();
       status.textContent = 'Pack saved on this device.';
     } catch (error) { status.textContent = error.message || 'Could not import this pack.'; }

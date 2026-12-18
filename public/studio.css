@@ -1625,3 +1625,25 @@ dialog :is(button, select, input):focus-visible { outline: 2px solid var(--accen
 #waveform .wave-times input:focus-visible { outline: 2px solid var(--accent-edge); }
 #wave-fit svg, #wave-full svg { width: 17px; height: 17px; }
 #pads-page #pad-mono[aria-pressed="true"] { background: var(--selected); border-bottom-color: var(--accent-edge); }
+
+/* Project identity and common actions stay close to the instrument. */
+.project-title { min-width: 0; flex: 0 1 170px; }
+.project-title[hidden] { display: none; }
+.project-title input { width: 100%; min-width: 0; padding: 6px 3px; color: var(--text); background: transparent; border: 0; border-bottom: 1px solid var(--line); font: 700 12px var(--mono); }
+.project-title input:focus { border-bottom-color: var(--accent-edge); }
+.history-controls { display: flex; gap: 2px; margin-left: auto; }
+.history-controls .icon-button { border: 0; border-radius: 0; background: transparent; color: var(--text); }
+.history-controls .icon-button:hover { background: var(--button-hover); }
+#kit-library, #edit-pad.sample-editor-launch { color: var(--accent-ink); background: var(--accent); border: 0; border-radius: 0; font-weight: 700; }
+#kit-library:hover, #edit-pad.sample-editor-launch:hover { filter: brightness(1.12); }
+#edit-pad.sample-editor-launch { min-height: 36px; margin: 0 0 6px auto; }
+@media (max-width: 680px) {
+  .project-title { flex: 1 1 110px; max-width: 190px; }
+  .history-controls { margin-left: 0; }
+}
+@media (max-width: 460px) {
+  .project-title { flex-basis: 95px; }
+  .project-title input { font-size: 11px; }
+  #kit-library { padding-inline: 8px; }
+  .history-controls .icon-button { width: 33px; min-height: 40px; }
+}

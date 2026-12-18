@@ -229,7 +229,7 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
     dialog.classList.toggle('find-dialog', find);
     $('import-factory').hidden = !find;
     $('import-link-options').open = !find;
-    dialogTitle.textContent = find ? 'Find Sample' : target === null ? 'Import to editor' : 'Import to pad';
+    dialogTitle.textContent = find ? 'Import Sample' : target === null ? 'Import to editor' : 'Import to pad';
     finder.reset();
     if (find) dialog.querySelectorAll('details').forEach((section) => { section.open = false; });
     dialog.showModal();
