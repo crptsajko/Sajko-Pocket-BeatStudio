@@ -1,6 +1,8 @@
+import { validStepGroove } from './step-groove.js';
+import { readCutSource } from './linked-cuts.js';
 import { PAD_COUNT } from './banks.js';
 import { kits } from './kits.js?v=sajko.1';
-import { BARS, LANES, PATTERN_BARS } from './song.js';
+import { BARS, LANES, PATTERN_BARS } from './song.js?v=groove.1';
 import { PAD_PLAY_MODES } from './live-pads.js';
 import { MAX_STRAIGHT_STEPS, MAX_TRIPLET_STEPS } from './rhythm.js';
 import { SATURATION_SHAPES } from './mix.js?v=fx.1';
@@ -85,7 +87,7 @@ function validProject(data) {
     validNotes(data.notes, MAX_STRAIGHT_STEPS) && validNotes(data.tripletNotes, MAX_TRIPLET_STEPS) &&
     sized(data.song, LANES.length, (lane) => Array.isArray(lane) && (lane.length === 8 || lane.length === BARS) &&
       lane.every((pattern) => integer(pattern, -1, 3))) &&
-    optional(data.padClearNoConfirm, bool) &&
+    optional(data.padClearNoConfirm, bool) && optional(data.stepGroove, validStepGroove) &&
     optional(data.patternLengths, (lengths) => sized(lengths, 4, (length) => [1, 2, 4].includes(length))) &&
     optional(data.extraBars, (bars) => sized(bars, 4, (items) => sized(items, PATTERN_BARS - 1, bar))) &&
     optional(data.meter, (value) => ['2/4', '3/4', '4/4', '5/4', '6/8', '7/8'].includes(value)) &&
@@ -151,7 +153,7 @@ export function writeProjectFile(project) {
       if (length > MAX_PROJECT_FILE) throw new Error('This project is too large for a portable file (64 MB limit).');
       parts.push(channelBytes(channel));
     }
-    entries.push({ pad: Number(key), name, rate, frames, channels: channels.length, source: sourceDetails(source), slice: sliceDetails(sample.slice), ...(empty === true && { empty: true }),
+    entries.push({ pad: Number(key), name, rate, frames, channels: channels.length, source: sourceDetails(source), slice: sliceDetails(sample.slice), cutSource: readCutSource(sample.cutSource, frames / rate), ...(between(sample.bpm, 20, 480) && { bpm: sample.bpm }), ...(empty === true && { empty: true }),
       ...(Number(key) === DRAFT_ASSET && { settings: draft.settings }) });
   }
   const header = new TextEncoder().encode(JSON.stringify({ data, entries }));
@@ -197,7 +199,8 @@ export function readProjectFile(buffer) {
     }
     const source = sourceDetails(entry.source);
     const slice = sliceDetails(entry.slice);
-    const sample = { name: entry.name, rate: entry.rate, channels, ...(entry.empty === true && { empty: true }), ...(source && { source }), ...(slice && { slice }) };
+    const cutSource = readCutSource(entry.cutSource, entry.frames / entry.rate);
+    const sample = { name: entry.name, rate: entry.rate, channels, ...(entry.empty === true && { empty: true }), ...(source && { source }), ...(slice && { slice }), ...(cutSource && { cutSource }), ...(between(entry.bpm, 20, 480) && { bpm: entry.bpm }) };
     if (isDraft) draft = { sample, settings: entry.settings };
     else samples[entry.pad] = sample;
   }

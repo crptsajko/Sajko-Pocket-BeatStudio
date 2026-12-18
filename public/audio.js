@@ -1,8 +1,9 @@
+import { hitOffsets } from './step-groove.js';
 import { prepareEffects } from './fx-worklet.js';
 import { rhythmFor, tickTime } from './rhythm.js';
 import { createMixGraph, activeEffects, fxReader } from './mix.js?v=fx.1';
 import { PAD_COUNT, defaultPadSettings } from './banks.js';
-import { eachEvent, noteSettings, songBars, patternLength } from './song.js';
+import { eachEvent, noteSettings, songBars, patternLength } from './song.js?v=groove.1';
 
 export const BUILTIN_SOURCE = Object.freeze({
   url: 'https://github.com/crptsajko/Sajko-Pocket-BeatStudio',
@@ -249,12 +250,17 @@ export async function renderAudio(project, samples, { song = false, preMaster = 
   const graph = createMixGraph(context, context.destination, project, preMaster, isolatedPad);
   const player = createPadPlayer(context, graph);
   for (let bar = 0; bar < (song ? bars : bars * 2); bar++) {
+    const events = [];
     for (const { tick } of rhythm.events) {
       const time = bar * barSeconds + tickTime(tick, project.bpm, project.swing);
-      eachEvent(project, song ? bar : -1, 0, (pad, note) => {
-        const sample = typeof samples === 'function' ? samples(pad) : samples[pad];
-        player.play(pad, sample, project.settings[pad], note, project.bpm, time);
+      eachEvent(project, song ? bar : -1, 0, (pad, note, groove) => {
+        for (const offset of hitOffsets(project, tick, groove)) events.push({ pad, note, at: time + offset });
       }, tick, bar % bars);
+    }
+    events.sort((a, b) => a.at - b.at);
+    for (const { pad, note, at } of events) {
+      const sample = typeof samples === 'function' ? samples(pad) : samples[pad];
+      player.play(pad, sample, project.settings[pad], note, project.bpm, at);
     }
   }
   const rendered = await context.startRendering();

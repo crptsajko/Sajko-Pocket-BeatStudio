@@ -1,7 +1,7 @@
 import { icon } from './icons.js?v=sample-transport.1';
 import { BANKS, BANK_SIZE, bankOf, padLabel, padSlots } from './banks.js';
-import { duration } from './audio.js?v=0.11.0';
-import { analyzeSample, automaticCuts, barCuts, equalCuts, extractSlice, gridCuts, MAX_GRID_CUTS, MIN_SLICE_SECONDS, sliceRegions } from './sample-analysis.js';
+import { duration } from './audio.js?v=groove.1';
+import { analyzeSample, automaticCuts, barCuts, equalCuts, extractSlice, gridCuts, MAX_GRID_CUTS, MIN_SLICE_SECONDS, sliceRegions } from './sample-analysis.js?v=groove.1';
 
 export function sliceDestinations(source, bank, first, count) {
   const slots = padSlots(bank);
@@ -21,7 +21,7 @@ export function sliceChokeGroup(choice, destinations, settings) {
   return { group, full: !group };
 }
 
-export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceGroup, trim, audition, stopAudition, transfer, applyTempo, inset, toView, waveformFraction, tempo, beatsPerBar, onAssignMode, playTrim, onAudioError, onCutsChange, sendToRoll }) {
+export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceGroup, trim, audition, stopAudition, transfer, applyTempo, inset, toView, waveformFraction, tempo, beatsPerBar, onAssignMode, playTrim, onAudioError, onCutsChange, onLinkChange, sendToRoll }) {
   const $ = (id) => document.getElementById(id);
   const cache = new WeakMap();
   let sample;
@@ -30,9 +30,20 @@ export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceG
   let savedCuts = new Map();
   function rememberCuts(notify = false) {
     if (sourcePad === undefined || !sample) return;
+    if (sample.cutSource) return;
     if (cuts.length) savedCuts.set(sourcePad, { sample, cuts: [...cuts] });
     else savedCuts.delete(sourcePad);
     if (notify) onCutsChange();
+  }
+  function restoreCuts() {
+    const saved = savedCuts.get(sourcePad);
+    const link = sample?.cutSource;
+    cuts = link ? link.boundaries.slice(1, -1).map((point) => point * duration(sample)) :
+      saved?.sample === sample ? [...saved.cuts] : [];
+  }
+  function sliceTrim() {
+    const link = sample?.cutSource;
+    return link ? { start: link.boundaries[0], end: link.boundaries.at(-1) } : trim();
   }
   let open = false;
   let target;
@@ -248,7 +259,7 @@ export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceG
   }
 
   function regions() {
-    return sliceRegions(sample, trim(), cuts);
+    return sliceRegions(sample, sliceTrim(), cuts);
   }
 
   function positionMarker(marker, fraction) {
@@ -282,7 +293,13 @@ export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceG
     }
     const destinations = sliceDestinations(origin, bank, Number(startPad.value), parts.length);
     $('chop-assign').disabled = !destinations.length;
+    const linked = Boolean(sample?.cutSource);
+    $('chop-link-choice').hidden = linked;
+    $('chop-unlink').hidden = !linked;
+    $('chop-unlink').disabled = !open;
+    $('chop-slice-roll').textContent = linked ? 'Open linked Slice Roll' : 'Send cuts to Slice Roll';
     $('chop-slice-roll').disabled = parts.length < 2;
+    $('chop-auto').disabled = $('chop-time').disabled = $('chop-add').querySelector('button').disabled = linked;
     startPad.disabled = !open;
     $('slice-choke-control').hidden = parts.length < 2;
     const route = $('chop-route');
@@ -319,13 +336,13 @@ export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceG
     stopPreview();
     $('assign-draft').setAttribute('aria-pressed', Boolean(picked?.whole));
     const length = duration(sample);
-    const { start, end } = trim();
+    const { start, end } = sliceTrim();
     const parts = regions();
     const markerLayer = $('chop-markers');
     markerLayer.replaceChildren();
     $('chop-pieces').replaceChildren();
     renderRoute(open ? parts : []);
-    $('chop-reset').disabled = !cuts.length;
+    $('chop-reset').disabled = !cuts.length || Boolean(sample.cutSource);
     $('chop-time').min = (start * length).toFixed(3);
     $('chop-time').max = (end * length).toFixed(3);
     if (!open) return;
@@ -375,12 +392,20 @@ export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceG
         positionMarker(marker, cuts[index] / length);
       });
       function finish() {
-        if (pointer?.moved) { rememberCuts(true); render(); }
+        if (pointer?.moved) {
+          if (sample.cutSource) {
+            const { group, boundaries } = sample.cutSource;
+            sample = onLinkChange(sample, { group, boundaries: [boundaries[0], ...cuts.map((time) => time / length), boundaries.at(-1)] });
+            $('chop-status').textContent = 'Linked cuts updated.';
+          } else rememberCuts(true);
+          render();
+        }
         pointer = undefined;
       }
       marker.addEventListener('pointerup', finish);
       marker.addEventListener('pointercancel', finish);
       marker.addEventListener('click', () => {
+        if (sample.cutSource) return;
         cuts = cuts.filter((time) => Math.abs(time / length - fraction) > 1e-8);
         rememberCuts(true);
         render();
@@ -412,6 +437,7 @@ export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceG
   }
 
   function addCut(time) {
+    if (sample.cutSource) { $('chop-status').textContent = 'Drag a marker to update linked cuts, or unlink to add a marker.'; return; }
     const length = duration(sample);
     const range = trim();
     if (cuts.length >= MAX_GRID_CUTS) {
@@ -485,7 +511,14 @@ export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceG
   $('chop-slice-roll').addEventListener('click', () => {
     if (!open || !sample) return;
     const parts = regions();
-    if (parts.length >= 2) sendToRoll(sample, parts, trim(), pad());
+    if (parts.length >= 2) sendToRoll(sample, parts, trim(), pad(), $('chop-link').checked);
+  });
+  $('chop-unlink').addEventListener('click', () => {
+    if (!sample?.cutSource) return;
+    sample = onLinkChange(sample);
+    rememberCuts();
+    $('chop-status').textContent = 'Cuts on pads kept as independent copies.';
+    render();
   });
   $('chop-confirm').addEventListener('close', () => {
     const plan = target;
@@ -566,7 +599,7 @@ export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceG
       sample = next;
       sourcePad = pad();
       const saved = savedCuts.get(sourcePad);
-      cuts = saved?.sample === sample ? [...saved.cuts] : [];
+      restoreCuts();
       if (saved && saved.sample !== sample) savedCuts.delete(sourcePad);
       $('chop-time').value = '';
       $('chop-status').textContent = '';
@@ -590,8 +623,7 @@ export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceG
     },
     restoreHistory(state) {
       savedCuts = new Map(state.map(({ slot, sample, cuts }) => [slot, { sample, cuts: [...cuts] }]));
-      const saved = savedCuts.get(sourcePad);
-      cuts = saved?.sample === sample ? [...saved.cuts] : [];
+      restoreCuts();
       picked = null;
       render();
     },
@@ -599,10 +631,10 @@ export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceG
     trimChanged() {
       if (!open || !sample) return;
       stopTap();
-      const { start, end } = trim();
+      const { start, end } = sliceTrim();
       const length = duration(sample);
       picked = null;
-      cuts = cuts.filter((cut) => cut - start * length >= MIN_SLICE_SECONDS && end * length - cut >= MIN_SLICE_SECONDS);
+      if (!sample.cutSource) cuts = cuts.filter((cut) => cut - start * length >= MIN_SLICE_SECONDS && end * length - cut >= MIN_SLICE_SECONDS);
       rememberCuts();
       render();
     },

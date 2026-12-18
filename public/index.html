@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.34-slices.1">
-  <script type="module" src="studio.js?v=0.14.34-slices.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.36-groove.2">
+  <script type="module" src="studio.js?v=0.14.36-groove.2"></script>
 </head>
 <body>
   <header class="topbar">
@@ -197,6 +197,12 @@
                   <label>Fade <input id="edit-fade-ms" type="number" min="1" max="1000" value="15" inputmode="numeric"> ms</label>
                   <button type="button" class="secondary" id="edit-undo">Undo edit</button>
                 </div>
+                <form id="stretch-form" class="sample-performance">
+                  <label>Source BPM <input id="stretch-bpm" type="number" inputmode="decimal" min="20" max="480" step="any" required></label>
+                  <button type="button" class="secondary" id="stretch-detect">Estimate BPM</button>
+                  <button class="secondary" id="stretch-render">Fit to project BPM → free pad</button>
+                  <output id="stretch-status" class="sample-tool-note" role="status"></output>
+                </form>
                 <div class="sample-controls" id="sample-controls"></div>
                 <div class="sample-performance">
                   <button type="button" id="sample-reverse" class="secondary" aria-pressed="false">Reverse</button>
@@ -236,6 +242,8 @@
                     <label>Start <select id="chop-start-pad" aria-label="First destination pad"></select></label>
                     <button type="button" id="chop-assign" class="export" disabled>Send all</button>
                     <button type="button" id="chop-slice-roll" class="secondary" disabled>Send cuts to Slice Roll</button>
+                    <label id="chop-link-choice"><input type="checkbox" id="chop-link"> Link cuts to source</label>
+                    <button type="button" id="chop-unlink" class="secondary" hidden>Unlink cuts</button>
                     <label id="slice-choke-control" hidden>Choke <select id="slice-choke" aria-label="Slice choke group"><option value="auto">Auto</option><option value="">Off</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
                   </div>
                   <p id="chop-route" class="sample-tool-note"></p>
@@ -325,9 +333,16 @@
             <button type="button" class="secondary" id="step-tap" aria-pressed="true"><span data-icon="pointer"></span> Tap</button>
             <button type="button" class="secondary" id="step-paint" aria-pressed="false"><span data-icon="edit"></span> Paint</button>
           </div>
+          <button type="button" id="step-groove" class="secondary" aria-pressed="false">Groove</button>
           <button type="button" id="show-tracks" class="secondary" aria-pressed="false">Show all 16 pads</button>
           <span class="seq-hint" id="step-hint">Tap a cell to toggle a hit. Swipe to scroll.</span>
         </div>
+        <form id="step-groove-controls" class="seq-note-tools" hidden>
+          <output id="groove-hit">Select a step with a hit.</output>
+          <label>Shift (ms) <input id="groove-offset" type="number" min="-30" max="30" step="1" value="0" required disabled></label>
+          <label>Hits <select id="groove-repeats" disabled><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+          <button id="groove-apply" class="secondary" disabled>Apply groove</button>
+        </form>
         <div class="step-scroll seq-scroll" id="step-scroll" tabindex="0" role="region" aria-label="Sequencer grid"><div class="step-grid seq-grid" id="step-grid"></div></div>
       </div>
       <div id="piano-view" class="seq-view" hidden>
@@ -351,6 +366,7 @@
       <section id="slices-view" class="seq-view" aria-label="Slice Roll" hidden>
         <div class="seq-tools piano-controls">
           <label>Sounds <select id="slice-roll-source"></select></label>
+          <button type="button" id="slice-open-source" class="secondary" hidden>Open source waveform</button>
           <div class="seq-tool-group" role="group" aria-label="Slice editing tool">
             <button type="button" class="secondary" data-slice-tool="draw" aria-pressed="true">Draw</button>
             <button type="button" class="secondary" data-slice-tool="select" aria-pressed="false">Select</button>
@@ -362,6 +378,13 @@
           <label>Length (ticks) <input id="slice-roll-length" type="number" min="1" max="60" value="12"></label>
           <label>Pitch (semitones) <input id="slice-roll-pitch" type="number" min="-24" max="24" value="0"></label>
           <label>Velocity <input id="slice-roll-velocity" type="number" min="1" max="100" value="85"></label>
+          <div class="seq-tool-group" role="group" aria-label="Note length presets">
+            <button type="button" class="secondary" data-slice-length="3">1/16</button>
+            <button type="button" class="secondary" data-slice-length="6">1/8</button>
+            <button type="button" class="secondary" data-slice-length="12">1/4</button>
+          </div>
+          <button type="button" id="slice-copy" class="secondary" disabled>Copy note</button>
+          <button type="button" id="slice-paste" class="secondary" aria-pressed="false" disabled>Paste note</button>
           <button type="button" id="slice-roll-apply" class="secondary" disabled>Apply to note</button>
         </div>
         <p class="seq-hint" id="slice-roll-hint">Tap a cell to place a cut. A quarter note is 12 ticks. Longer notes loop the cut.</p>
@@ -731,6 +754,7 @@
         <details><summary>04 · Samples: import, recording and editing</summary>
           <p>Select a pad, then use <strong>More → Import to pad</strong> or <strong>Record to pad</strong>. Import accepts device files, direct audio links, and Commons and Openverse results. Import Sample also offers YouTube search and shared-tab recording; availability depends on the platform and permissions.</p>
           <p>Drag the <strong>IN/OUT</strong> handles to set the trim. In Pads, tap the waveform to loop the trim, then tap it again or use the main Stop button. Use − / + to zoom, scissors to fit the trim, and the double arrow to show the full waveform. When zoomed in, use the scroll bar at the top of the waveform. <strong>Open Sample Editor</strong> sits below the waveform. In <strong>Sample Editor</strong>, Import, Mic and Import Sample open a working sample without taking a pad. Use <strong>Assign to pad</strong> for the trimmed sample (Gate), or <strong>Chop options</strong> to cut it. Crop, Normalize, Fade in/out and Undo edit are in Edit options. Reverse, Note loop, RePitch fit and Choke group change how the sample plays. The editor has its own preview transport: its Stop does not stop the project. Tap estimates the preview BPM; use <strong>Apply BPM to project</strong> to copy it to the project.</p>
+          <p>In <strong>Edit options</strong>, enter the loop’s <strong>Source BPM</strong> (or try <strong>Estimate BPM</strong>). Select the loop with IN/OUT and press <strong>Fit to project BPM → free pad</strong>. A new sample is rendered at the project tempo without repitching. The original is kept. Use a source BPM between half and twice the project BPM.</p>
           <p><strong>Separate stems</strong> splits the selected trim into drums, bass, vocals and other. The first run downloads a model; you can prepare WAV files or send the stems to four empty pads.</p>
         </details>
         <details><summary>05 · Tutorial: chop a sample and send a slice</summary>
@@ -744,6 +768,7 @@
         <details><summary>06 · Steps, Piano Roll, Slice Roll and Song</summary>
           <p>Patterns A–D can be 1, 2 or 4 bars long; <strong>Edit bar</strong> selects the bar to edit. <strong>Copy pattern</strong> copies steps and notes across all banks; <strong>Clear pattern</strong> removes the pattern data. Overwriting a pattern also changes the Song clips that use it.</p>
           <p>In <strong>Steps</strong>, Tap toggles individual hits, while Paint adds or removes them by dragging. <strong>Piano Roll</strong> uses the selected pad sample: Draw places notes, Select chooses them for length and Velocity edits, and Erase removes them.</p>
+          <p>In <strong>Steps → Groove</strong>, tap a filled step, enter <strong>Shift (ms)</strong> (negative is earlier, positive is later), choose up to four <strong>Hits</strong> and tap <strong>Apply groove</strong>. The first step cannot shift outside its bar. Set 0 ms and one hit to restore it.</p>
           <p>In <strong>Song</strong>, arrange patterns as blocks across up to 32 bars. Move shifts a block by dragging or two taps; Erase bar removes one bar. Follow playback scrolls the view with playback.</p>
         </details>
         <details><summary>07 · Tutorial: arrange sample cuts over drums in Slice Roll</summary>
@@ -751,10 +776,10 @@
             <li>Start with drums in <strong>Pattern A</strong>, with 4/4 and a Straight grid. In <strong>Sample Editor</strong>, open <strong>Chop options</strong>, choose <strong>Equal slices</strong> and <strong>4</strong>, then tap <strong>Auto Chop</strong>. You can move the markers or use <strong>Listen</strong> to audition the cuts first.</li>
             <li>Tap <strong>Send cuts to Slice Roll</strong>. The app copies the cuts to free pads and opens <strong>Sequence → Slice Roll</strong> with their group selected in <strong>Sounds</strong>. It needs one free, unused pad per cut. If there isn’t room, try fewer cuts. The original sample and drum pattern stay in place.</li>
             <li>Choose <strong>Pattern A → Bar 1</strong>. Tap a row label to hear the cut. With <strong>Draw</strong>, place Cut 01 on step 1, Cut 03 on step 7 and Cut 02 on step 11. On a narrow screen, swipe the grid sideways to reach later steps. Press <strong>Play</strong> to hear the cuts and drums together.</li>
-            <li>Switch to <strong>Select</strong> and tap a note. Change <strong>Start step</strong>, <strong>Length (ticks)</strong>, <strong>Pitch (semitones)</strong> or <strong>Velocity</strong>, then press <strong>Apply to note</strong>. Try 6 ticks for an eighth note or 12 for a quarter note. A shorter note stops the cut early; a note longer than the cut loops it until the note ends. Length stays within the edited bar. <strong>Erase</strong> removes a note; use Undo to bring it back.</li>
+            <li>In <strong>Select</strong>, drag a note to move it, or drag the grip on its right edge to resize. Use 1/16, 1/8 or 1/4 for common lengths. Use <strong>Copy note → Paste note</strong> and tap an empty step to duplicate a note. For precise edits, tap a note. Change <strong>Start step</strong>, <strong>Length (ticks)</strong>, <strong>Pitch (semitones)</strong> or <strong>Velocity</strong>, then press <strong>Apply to note</strong>. Try 6 ticks for an eighth note or 12 for a quarter note. A shorter note stops the cut early; a note longer than the cut loops it until the note ends. Length stays within the edited bar. <strong>Erase</strong> removes a note; use Undo to bring it back.</li>
             <li>To try another version, use <strong>Copy pattern</strong> to copy A to an unused pattern. For a <strong>Song</strong> arrangement, place the pattern on the lanes for both the drum and cut pads. Use <strong>File → Save project file</strong> to keep the cuts and notes in a <strong>.spbm</strong> file.</li>
           </ol>
-          <p>When reopening the project, choose the cut group in <strong>Sounds</strong>. Choose <strong>Loaded pads</strong> to sequence sounds already assigned to the current bank. The cuts are copies: moving source markers later does not move their boundaries in an existing group.</p>
+          <p>When reopening the project, choose the cut group in <strong>Sounds</strong>. Choose <strong>Loaded pads</strong> to sequence sounds already assigned to the current bank. By default the cuts are copies. To make marker edits follow the sequence, check <strong>Link cuts to source</strong> before sending. In Slice Roll choose <strong>Open source waveform</strong> and drag an existing marker in <strong>Mark</strong> mode. <strong>Unlink cuts</strong> keeps the current audio on the pads so you can add or remove markers again.</p>
         </details>
         <details><summary>08 · Tutorial: make a melody from a sample</summary>
           <ol><li>Load a sound onto a pad and select it in <strong>Sequence → Piano Roll → Sound</strong>.</li><li>Choose an octave, length and Velocity, then use <strong>Draw</strong> to place notes on the grid.</li><li>Listen, choose a note with <strong>Select</strong>, change its length or Velocity and press Apply to note. Erase removes notes.</li><li>To loop a longer sample for the note, enable <strong>Note loop</strong> in Sample Editor. Add the pattern to Song or export it as audio.</li></ol>
@@ -826,6 +851,7 @@
       <details><summary>04 · Sample: import, nagranie i edycja</summary>
         <p>Wybierz pad, a potem <strong>More → Import to pad</strong> lub <strong>Record to pad</strong>. Import przyjmuje pliki z urządzenia, bezpośrednie linki audio oraz wyniki Commons i Openverse. Import Sample udostępnia też wyszukiwanie YouTube i nagrywanie udostępnionej karty; dostępność zależy od systemu i uprawnień.</p>
         <p>Przeciągnij uchwyty <strong>IN/OUT</strong>, aby ustalić fragment. W Pads dotknij fali, aby zapętlić fragment. Dotknij jej ponownie lub użyj głównego Stop. Przyciskami − / + powiększysz falę, nożyczkami dopasujesz widok do fragmentu, a strzałką w obie strony pokażesz całość. Po powiększeniu użyj paska u góry fali do przewijania. <strong>Open Sample Editor</strong> znajduje się pod falą. W <strong>Sample Editor</strong> Import, Mic i Import Sample otwierają próbkę roboczą bez zajmowania pada. <strong>Assign to pad</strong> wysyła przyciętą próbkę w trybie Gate. Opcje Edit udostępniają Crop, Normalize, Fade in/out i Undo edit; Reverse, Note loop, RePitch fit oraz Choke group zmieniają sposób grania sampla. Edytor ma własny transport odsłuchu: jego Stop nie zatrzymuje projektu. Tap wyznacza BPM odsłuchu, a <strong>Apply BPM to project</strong> przenosi je do projektu.</p>
+        <p>W <strong>Edit options</strong> wpisz oryginalne <strong>Source BPM</strong> pętli lub użyj <strong>Estimate BPM</strong>. Wyznacz pętlę uchwytami IN/OUT i naciśnij <strong>Fit to project BPM → free pad</strong>. Apka zapisze nową próbkę w tempie projektu z zachowaniem wysokości dźwięku. Oryginał zostanie. Tempo źródła może wynosić od połowy do dwukrotności tempa projektu.</p>
         <p><strong>Separate stems</strong> dzieli zaznaczony fragment na drums, bass, vocals i other. Pierwsze uruchomienie pobiera model; można przygotować WAV-y lub wysłać stemsy na cztery wolne pady.</p>
       </details>
       <details><summary>05 · Tutorial: potnij sampel i wyślij fragment</summary>
@@ -839,6 +865,7 @@
       <details><summary>06 · Steps, Piano Roll, Slice Roll i Song</summary>
         <p>Patterny A–D mają długość 1, 2 lub 4 taktów; <strong>Edit bar</strong> wybiera edytowany takt. <strong>Copy pattern</strong> kopiuje kroki i nuty wszystkich banków; <strong>Clear pattern</strong> usuwa dane patternu. Jeśli kopia nadpisze pattern używany w Song, jego klipy też się zmienią.</p>
         <p>W <strong>Steps</strong> tryb Tap przełącza pojedyncze uderzenia, a Paint dodaje lub usuwa je przeciągnięciem. <strong>Piano Roll</strong> używa sampla wybranego pada: Draw rysuje nuty, Select wybiera je do edycji długości i Velocity, Erase usuwa.</p>
+        <p>W <strong>Steps → Groove</strong> dotknij wypełnionego kroku. <strong>Shift (ms)</strong> przyspiesza (wartość ujemna) lub opóźnia (dodatnia) uderzenie. <strong>Hits</strong> ustawia od 1 do 4 uderzeń w tym kroku. Zatwierdź przez <strong>Apply groove</strong>. Pierwszy krok nie może wyjść przed takt. Ustaw 0 ms i jedno uderzenie, żeby wrócić do siatki.</p>
         <p>W <strong>Song</strong> układaj patterny jako bloki na osi do 32 taktów. Move przesuwa blok przeciągnięciem lub dwoma stuknięciami; Erase bar usuwa jeden takt. Follow playback przewija widok wraz z odtwarzaniem.</p>
       </details>
       <details><summary>07 · Tutorial: ułóż cięcia sampla pod perkusję w Slice Roll</summary>
@@ -846,10 +873,10 @@
           <li>Zacznij od perkusji w <strong>Pattern A</strong>, w metrum 4/4 i z siatką Straight. W <strong>Sample Editor</strong> otwórz <strong>Chop options</strong>, wybierz <strong>Equal slices</strong> i <strong>4</strong>, a potem <strong>Auto Chop</strong>. Możesz przesunąć markery lub odsłuchać cięcia w trybie <strong>Listen</strong>.</li>
           <li>Naciśnij <strong>Send cuts to Slice Roll</strong>. Apka skopiuje cięcia na wolne pady i otworzy <strong>Sequence → Slice Roll</strong> z grupą wybraną w polu <strong>Sounds</strong>. Każde cięcie potrzebuje wolnego, nieużywanego pada. Jeśli brakuje miejsca, wybierz mniej cięć. Oryginalny sampel i perkusja pozostają na miejscu.</li>
           <li>Wybierz <strong>Pattern A → Bar 1</strong>. Dotknij nazwy rzędu, żeby odsłuchać fragment. W trybie <strong>Draw</strong> wstaw Cut 01 na kroku 1, Cut 03 na kroku 7 i Cut 02 na kroku 11. Na wąskim ekranie przesuń siatkę w bok, żeby dotrzeć do dalszych kroków. Naciśnij <strong>Play</strong>, żeby usłyszeć cięcia razem z perkusją.</li>
-          <li>Przełącz na <strong>Select</strong> i dotknij nuty. Zmień krok startu (<strong>Start step</strong>), długość w tickach (<strong>Length</strong>), wysokość w półtonach (<strong>Pitch</strong>) lub siłę uderzenia (<strong>Velocity</strong>), a następnie wciśnij <strong>Apply to note</strong>. Spróbuj 6 ticków na ósemkę lub 12 na ćwierćnutę. Krótsza nuta ucina fragment wcześniej, a dłuższa zapętla go do końca nuty. Długość mieści się w edytowanym takcie. <strong>Erase</strong> usuwa nutę, a Undo ją przywraca.</li>
+          <li>W <strong>Select</strong> przeciągnij nutę, żeby ją przesunąć, albo złap uchwyt na prawej krawędzi, żeby zmienić długość. Typowe długości ustawisz przez 1/16, 1/8 i 1/4. <strong>Copy note → Paste note</strong> i stuknięcie pustego pola pozwala skopiować nutę. Do precyzyjnej edycji dotknij nuty. Zmień krok startu (<strong>Start step</strong>), długość w tickach (<strong>Length</strong>), wysokość w półtonach (<strong>Pitch</strong>) lub siłę uderzenia (<strong>Velocity</strong>), a następnie wciśnij <strong>Apply to note</strong>. Spróbuj 6 ticków na ósemkę lub 12 na ćwierćnutę. Krótsza nuta ucina fragment wcześniej, a dłuższa zapętla go do końca nuty. Długość mieści się w edytowanym takcie. <strong>Erase</strong> usuwa nutę, a Undo ją przywraca.</li>
           <li>Jeśli chcesz spróbować innej wersji, skopiuj A do wolnego patternu przez <strong>Copy pattern</strong>. W <strong>Song</strong> wstaw pattern na ścieżki padów z perkusją i z cięciami. Przez <strong>File → Save project file</strong> zapiszesz cięcia i nuty w pliku <strong>.spbm</strong>.</li>
         </ol>
-        <p>Po ponownym otwarciu projektu wybierz grupę w <strong>Sounds</strong>. Opcja <strong>Loaded pads</strong> pozwala układać dźwięki już wgrane do bieżącego banku. Cięcia są kopiami: późniejsze przesunięcie markerów w źródle nie zmienia granic cięć w istniejącej grupie.</p>
+        <p>Po ponownym otwarciu projektu wybierz grupę w <strong>Sounds</strong>. Opcja <strong>Loaded pads</strong> pozwala układać dźwięki już wgrane do bieżącego banku. Domyślnie cięcia są kopiami. Jeśli zmiany markerów mają trafiać do melodii, przed wysłaniem zaznacz <strong>Link cuts to source</strong>. W Slice Roll naciśnij <strong>Open source waveform</strong> i przesuń istniejący marker w trybie <strong>Mark</strong>. <strong>Unlink cuts</strong> pozostawia obecny dźwięk na padach i znów pozwala dodawać lub usuwać markery.</p>
       </details>
       <details><summary>08 · Tutorial: melodia z sampla</summary>
         <ol><li>Wczytaj dźwięk na pad i wybierz go w <strong>Sequence → Piano Roll → Sound</strong>.</li><li>Wybierz oktawę, długość i Velocity, a w trybie <strong>Draw</strong> wstaw kilka nut na siatce.</li><li>Odsłuchaj, wybierz nutę w <strong>Select</strong>, zmień długość lub Velocity i naciśnij Apply to note. Erase usuwa nuty.</li><li>Jeśli nuta ma zapętlać długi sampel, w Sample Editor włącz <strong>Note loop</strong>. Dodaj pattern do Song albo wyeksportuj go jako audio.</li></ol>

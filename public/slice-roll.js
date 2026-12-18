@@ -1,5 +1,5 @@
 import { BANKS, padLabel, padSlots } from './banks.js';
-import { notesAt } from './song.js';
+import { notesAt } from './song.js?v=groove.1';
 import { noteTicks, rhythmFor } from './rhythm.js';
 import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
 
@@ -40,7 +40,7 @@ export function editSliceNote(project, { pattern, bar, pad, tick, from, length, 
   return note;
 }
 
-export function connectSliceRoll({ project, getName, hasSound, activeBank, editBar, listen, onChange }) {
+export function connectSliceRoll({ project, getName, hasSound, activeBank, editBar, listen, onChange, openSource }) {
   const $ = (id) => document.getElementById(id);
   const grid = $('slice-roll-grid');
   const sources = $('slice-roll-source');
@@ -54,7 +54,10 @@ export function connectSliceRoll({ project, getName, hasSound, activeBank, editB
   let source = 'bank';
   let tool = 'draw';
   let selected;
+  let clipboard;
+  let pasting = false;
   let cursors = [];
+  let gesture;
   let playingStep = -1;
   let playingBar = -1;
   bindGridArrows(grid, 'slice-pad', 'slice-step');
@@ -69,7 +72,7 @@ export function connectSliceRoll({ project, getName, hasSound, activeBank, editB
   }
 
   function render() {
-    if ($('sequence-page').hidden || $('slices-view').hidden) return;
+    if (gesture || $('sequence-page').hidden || $('slices-view').hidden) return;
     const rhythm = rhythmFor(project);
     const pattern = project.active;
     const bar = editBar();
@@ -84,6 +87,7 @@ export function connectSliceRoll({ project, getName, hasSound, activeBank, editB
     sources.replaceChildren(new Option('Loaded pads · Bank ' + BANKS[activeBank()], 'bank'),
       ...[...groups].map(([id, set]) => new Option(set.name + ' · ' + set.pads.length + ' cuts', id)));
     sources.value = source;
+    $('slice-open-source').hidden = !linkedSource();
     const pads = source === 'bank' ? padSlots(activeBank()).filter(hasSound).map((pad) => ({ pad })) :
       groups.get(source).pads.sort((a, b) => a.index - b.index);
 
@@ -94,7 +98,9 @@ export function connectSliceRoll({ project, getName, hasSound, activeBank, editB
     if (selected && (selected.pattern !== pattern || selected.bar !== bar ||
       !events.get(selected.pad)?.some(({ tick }) => tick === selected.tick))) selected = undefined;
     start.max = rhythm.steps.length;
-    apply.disabled = start.disabled = !selected;
+    apply.disabled = start.disabled = $('slice-copy').disabled = !selected;
+    $('slice-paste').disabled = !clipboard;
+    $('slice-paste').setAttribute('aria-pressed', pasting);
     if (selected) {
       const note = events.get(selected.pad).find(({ tick }) => tick === selected.tick).note;
       start.value = Math.floor(selected.tick / rhythm.division) + 1;
@@ -144,13 +150,47 @@ export function connectSliceRoll({ project, getName, hasSound, activeBank, editB
           cell.append(fill);
         }
         if (event && selected?.pad === pad && selected.tick === event.tick) cell.classList.add('slice-selected');
+        if (event && tool === 'select' && !pasting) {
+          cell.classList.add('slice-draggable');
+          const tailTick = event.tick + noteTicks(event.note);
+          if (tailTick <= end) {
+            const grip = document.createElement('span');
+            grip.className = 'slice-resize';
+            grip.title = 'Drag to resize';
+            grip.style.setProperty('--note-end', Math.max(0, (tailTick - tick) / (end - tick) * 100) + '%');
+            cell.append(grip);
+          }
+          cell.addEventListener('pointerdown', (pointer) => {
+            if (gesture || pointer.button !== 0) return;
+            const next = cell.nextElementSibling;
+            const rect = cell.getBoundingClientRect();
+            const stepWidth = next?.dataset.slicePad === String(pad)
+              ? next.getBoundingClientRect().left - rect.left : rect.width + parseFloat(getComputedStyle(grid).columnGap);
+            gesture = { pattern, bar, pad, tick: event.tick, note: event.note, stepWidth, rhythm,
+              id: pointer.pointerId, x: pointer.clientX, left: grid.getBoundingClientRect().left,
+              resize: pointer.target.classList.contains('slice-resize') };
+            grid.setPointerCapture(pointer.pointerId);
+          });
+        }
         cell.addEventListener('click', () => {
           status.textContent = '';
-          if (tool === 'draw') {
+          if (pasting) {
+            if (events.get(pad).some((entry) => entry.tick === tick)) {
+              status.textContent = 'Choose an empty step.';
+              return;
+            }
+            const note = editSliceNote(project, { pattern, bar, pad, tick, ...clipboard });
+            pasting = false;
+            selectTool('select');
+            selected = { pattern, bar, pad, tick };
+            status.textContent = 'Note pasted.';
+            onChange();
+            listen(note);
+          } else if (tool === 'draw') {
             const note = write({ pattern, bar, pad, tick });
             selected = undefined;
             listen(note);
-          } else if (event && tool === 'select') {
+          } else if (event && tool === 'select' && !pasting) {
             selected = { pattern, bar, pad, tick: event.tick };
           } else if (event && tool === 'erase') {
             const row = notesAt(project, pattern, event.tick, bar);
@@ -165,13 +205,90 @@ export function connectSliceRoll({ project, getName, hasSound, activeBank, editB
     }
     $('slice-roll-scroll').hidden = !pads.length;
     $('slice-roll-hint').textContent = pads.length ?
-      'A quarter note is 12 ticks. Longer notes loop the cut. Select a note to change its start or length.' :
+      'Use Select to drag a note or its right edge. A quarter note is 12 ticks. Longer notes loop the cut.' :
       'No sounds in this bank. In Sample Editor, add markers and choose Send cuts to Slice Roll.';
     grid.style.setProperty('--step-count', rhythm.steps.length);
     grid.replaceChildren(content);
     if (focus) grid.querySelector('[data-slice-cell="' + focus + '"]')?.focus({ preventScroll: true });
     mark(playingStep, playingBar);
   }
+
+  function dragTarget(pointer, drag) {
+    const { rhythm, stepWidth, x, left, note, tick, resize } = drag;
+    const pixels = pointer.clientX - x + left - grid.getBoundingClientRect().left;
+    const delta = pixels / stepWidth;
+    const steps = Math.round(delta);
+    const index = bounded(Math.floor(tick / rhythm.division) + steps, 0, 0, rhythm.steps.length - 1);
+    return resize
+      ? { tick, length: bounded(noteTicks(note) + delta * rhythm.division, noteTicks(note), 1, rhythm.ticks - tick) }
+      : { tick: steps ? rhythm.steps[index].tick : tick,
+          length: noteTicks(note) };
+  }
+
+  grid.addEventListener('pointermove', (pointer) => {
+    if (gesture?.id !== pointer.pointerId) return;
+    if (Math.abs(pointer.clientX - gesture.x) >= 5) gesture.moved = true;
+    if (!gesture.moved) return;
+    const next = dragTarget(pointer, gesture);
+    const end = next.tick + next.length;
+    const cells = grid.querySelectorAll('[data-slice-pad="' + gesture.pad + '"]');
+    cells.forEach((cell) => {
+      const tick = gesture.rhythm.steps[Number(cell.dataset.sliceStep)].tick;
+      cell.classList.toggle('slice-drag-ghost', tick < end && tick + gesture.rhythm.division > next.tick);
+    });
+    status.textContent = 'Step ' + (Math.floor(next.tick / gesture.rhythm.division) + 1) + ' · ' + next.length + ' ticks';
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) grid.addEventListener(type, (pointer) => {
+    const drag = gesture;
+    if (drag?.id !== pointer.pointerId) return;
+    gesture = undefined;
+    if (type === 'pointerup' && drag.pattern === project.active && drag.bar === editBar()) {
+      const { note, pattern, bar, pad, tick } = drag;
+      selected = { pattern, bar, pad, tick };
+      if (drag.moved) {
+        const next = dragTarget(pointer, drag);
+        if (next.tick !== tick || next.length !== noteTicks(note)) {
+          const updated = editSliceNote(project, { ...selected, from: tick, ...next, pitch: note.key - 60, velocity: note.velocity });
+          if (updated) {
+            selected.tick = next.tick;
+            status.textContent = 'Updated · ' + updated.ticks + ' ticks.';
+            onChange();
+          } else status.textContent = 'There is already a note on that step. Choose a free step.';
+        }
+      } else status.textContent = '';
+    } else status.textContent = '';
+    render();
+  });
+
+  function linkedSource() {
+    if (project.draft?.sample.cutSource?.group === source) return { pad: null };
+    for (const [pad, sample] of Object.entries(project.samples)) {
+      if (sample.cutSource?.group === source) return { pad: Number(pad) };
+    }
+  }
+  $('slice-open-source').addEventListener('click', () => {
+    const original = linkedSource();
+    if (original) openSource(original.pad);
+  });
+  $('slice-copy').addEventListener('click', () => {
+    if (!selected) return;
+    const { pad, pattern, bar, tick } = selected;
+    const note = notesAt(project, pattern, tick, bar).find((entry) => entry.sliceRoll && entry.pad === pad);
+    if (!note) return;
+    clipboard = { length: noteTicks(note), pitch: note.key - 60, velocity: note.velocity };
+    status.textContent = 'Note copied.';
+    render();
+  });
+  $('slice-paste').addEventListener('click', () => {
+    pasting = !pasting;
+    status.textContent = pasting ? 'Tap an empty step to paste on that row.' : '';
+    render();
+  });
+
+  document.querySelectorAll('[data-slice-length]').forEach((button) => button.addEventListener('click', () => {
+    length.value = Math.min(Number(button.dataset.sliceLength), Number(length.max));
+    if (selected) apply.click();
+  }));
 
   function write(context) {
     const note = editSliceNote(project, { ...context, length: length.valueAsNumber, pitch: pitch.valueAsNumber, velocity: velocity.valueAsNumber });
@@ -204,6 +321,7 @@ export function connectSliceRoll({ project, getName, hasSound, activeBank, editB
   sources.addEventListener('change', () => { source = sources.value; selected = undefined; status.textContent = ''; render(); });
   function selectTool(next) {
     tool = next;
+    pasting = false;
     if (tool !== 'select') selected = undefined;
     tools.forEach((button) => button.setAttribute('aria-pressed', button.dataset.sliceTool === tool));
   }

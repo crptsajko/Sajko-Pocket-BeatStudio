@@ -17,9 +17,9 @@ const externalEncoder = {
     builder.onResolve({ filter: /^\.\/lame-encoder\.js$/ }, (args) => ({ path: args.path, external: true }));
   },
 };
-const [template, style, icon, app, worklet, crushWorklet, stemWorker, encoder, license, lgpl, gpl] = await Promise.all([
+const [template, style, icon, app, worklet, crushWorklet, stemWorker, stretchWorker, encoder, license, lgpl, gpl] = await Promise.all([
   read('public/index.html'), read('public/studio.css'), read('public/mark.svg'),
-  bundle('public/studio.js', { plugins: [externalEncoder] }), bundle('public/take-worklet.js'), bundle('public/crush-worklet.js'), bundle('public/stem-worker.js'),
+  bundle('public/studio.js', { plugins: [externalEncoder] }), bundle('public/take-worklet.js'), bundle('public/crush-worklet.js'), bundle('public/stem-worker.js'), bundle('public/stretch-worker.js'),
   read('public/lame-encoder.js'), read('public/licenses/lamejs-license.txt'), read('public/licenses/lamejs-lgpl-v3.txt'), read('public/licenses/lamejs-gpl-v3.txt'),
 ]);
 const curatedAudio = {};
@@ -34,9 +34,10 @@ const makeModules = `(() => {
     const bytes = Uint8Array.from(atob(document.getElementById(id).textContent.trim()), (c) => c.charCodeAt(0));
     return URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' }));
   };
-  let mp3Url, workletUrl, stemWorkerUrl;
+  let mp3Url, workletUrl, stemWorkerUrl, stretchWorkerUrl;
   window.SajoPortable = {
     get mp3Url() { return mp3Url ||= toModule('portable-lame-module'); },
+    get stretchWorkerUrl() { return stretchWorkerUrl ||= toModule('portable-stretch-worker'); },
     get stemWorkerUrl() { return stemWorkerUrl ||= toModule('portable-stem-worker'); },
     // Chromium may reject a blob:null worklet from a standalone file.
     get crushWorkletUrl() { return 'data:text/javascript;base64,' + document.getElementById('portable-crush-worklet').textContent.trim(); },
@@ -53,6 +54,7 @@ const offline = template
        Corresponding source: https://github.com/shijinyu/lamejs/tree/1fb0ef5fa177413107e2e107d054a9b994e3f79c
 ${[license, lgpl, gpl].join('\n\n').replace(/--/g, '—')} -->
   <script type="application/octet-stream" id="portable-lame-module">${base64(encoder)}</script>
+  <script type="application/octet-stream" id="portable-stretch-worker">${base64(stretchWorker)}</script>
   <script type="application/octet-stream" id="portable-stem-worker">${base64(stemWorker)}</script>
   <script type="application/octet-stream" id="portable-crush-worklet">${base64(crushWorklet)}</script>
   <script type="application/octet-stream" id="portable-take-worklet">${base64(worklet)}</script>

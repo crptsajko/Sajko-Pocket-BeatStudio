@@ -421,7 +421,15 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 <!-- coderabbit-ai-generated-section:v1:bced0cd9a37bbb8ffe05bb01e96796e89320a99d081b2375bb4af932179a9034 -->
 
 - **Piano Roll:** **Draw** adds a note; **Select** lets you tap any visible part of a note, then adjust length or velocity with **Apply to note**. **Erase** removes that note. Use the keys on the left to audition pitches.
-- **Slice Roll:** In Sample Editor, set at least two cuts and choose **Send cuts to Slice Roll** to copy them to unused pads and open their group. Draw, select or erase slice notes in the current pattern. Select a note to change its start step, length (12 ticks = quarter note), pitch or velocity. Note length stays inside the bar; a note longer than its cut loops it. Use **Sounds** to reopen a group or sequence loaded pads. The original sample stays unchanged; copied cuts and Slice Roll notes travel with the .spbm project. Follow **Guide → Tutorial: arrange sample cuts over drums in Slice Roll** for a worked example.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:252821c3aa4a672067155638eea4b49958d60cd5c5c9bb9324c4ecb92a389b34 -->
+
+- **Slice Roll:** In Sample Editor, create slices and choose **Send cuts to Slice Roll**. In **Select**, drag a note or its right edge to move or resize it. Use length presets or enter ticks (12 = a quarter note). Copy and paste a note to another step or cut. To update cuts from the original waveform, check **Link cuts to source** before sending, then use **Open source waveform** and drag a marker. Each cut uses a free pad. The project file includes the sounds, linked markers and notes. See **Guide → Tutorial: arrange sample cuts over drums in Slice Roll** for an example.
+- **Step groove:** In **Sequence → Steps → Groove**, select a filled step and set its offset (−30 to +30 ms) and 1–4 hits for that step. Pattern playback, Song, audio render and MIDI export use the groove.
+- **Fit to project BPM:** In **Sample Editor → Edit options**, set the source BPM and use **Fit to project BPM → free pad**. The app renders a new sample using the IN/OUT trim and keeps the original; pitch is retained without processing it during playback.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 - **Song** has 32 bars and four tracks per bank. Select A–D and tap an empty bar to place the full pattern as a block. Choose **Move** and drag the block or tap it and its destination. **Erase bar** removes a single bar. Use **Go to bar** or swipe to reach later measures. Song playback and export include every bank.

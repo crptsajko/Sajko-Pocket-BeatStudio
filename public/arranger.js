@@ -1,21 +1,21 @@
 import { rhythmFor, noteTicks, TRIPLET } from './rhythm.js';
-import { connectSliceRoll } from './slice-roll.js';
+import { connectSliceRoll } from './slice-roll.js?v=groove.1';
 import { padSlots, padLabel } from './banks.js';
-import { BARS, LANES, blankNotes, notesAt, patternLength } from './song.js';
-import { clamp, PATTERNS } from './audio.js?v=0.11.0';
+import { BARS, LANES, blankNotes, notesAt, patternLength } from './song.js?v=groove.1';
+import { clamp, PATTERNS } from './audio.js?v=groove.1';
 import { appendBeatRuler, bindGridArrows, moveSongBlock, revealCell, songBlocks } from './sequence-grid.js';
 
 const KEYS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const color = (index) => 'var(--pad-' + (index + 1) + ')';
 const noteLabel = (note) => KEYS[note % 12] + (Math.floor(note / 12) - 1);
 
-export function connectArranger({ project, getName, hasSound, selectedPad, activeBank, selectPad, onChange, onMode, listen, editBar, announce }) {
+export function connectArranger({ project, getName, hasSound, selectedPad, activeBank, selectPad, onChange, onMode, listen, editBar, announce, openSliceSource }) {
   const $ = (id) => document.getElementById(id);
   const tabs = [...document.querySelectorAll('[data-mode]')];
   const timeline = $('song-grid');
   const piano = $('piano-grid');
   const palette = $('song-palette');
-  const slices = connectSliceRoll({ project, getName, hasSound, activeBank, editBar, listen, onChange });
+  const slices = connectSliceRoll({ project, getName, hasSound, activeBank, editBar, listen, onChange, openSource: openSliceSource });
   bindGridArrows(piano, 'note-key', 'piano-step');
   bindGridArrows(timeline, 'lane', 'slot');
   let mode = 'steps';

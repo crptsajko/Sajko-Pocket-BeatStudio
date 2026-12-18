@@ -1,7 +1,8 @@
+import { hitOffsets, MAX_NUDGE_MS } from './step-groove.js';
 import { prepareEffects, rateCrusherReady } from './fx-worklet.js';
 import { createMixGraph } from './mix.js?v=fx.1';
-import { eachEvent, songBars, patternLength } from './song.js';
-import { click, createPadPlayer, playSampleVoice } from './audio.js?v=sample-workflow.1';
+import { eachEvent, songBars, patternLength } from './song.js?v=groove.1';
+import { click, createPadPlayer, playSampleVoice } from './audio.js?v=groove.1';
 import { rhythmFor, tickTime } from './rhythm.js';
 import { createLivePads } from './live-pads.js?v=pad.2';
 import { createNoteRepeat, REPEAT_RATES } from './note-repeat.js?v=pad.2';
@@ -22,6 +23,7 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
   let currentBar = 0;
   let song = false;
   let display = [];
+  const pending = [];
   let lastPoint;
   let rhythm;
   let lead = 0;
@@ -145,15 +147,18 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
       nextBar %= song ? songBars(project) : patternLength(project, project.active);
       display.push({ cell, tick, bar: nextBar, time: at });
       const stepPads = repeat.active() && tick % repeatRate === 0 ? new Set() : null;
-      eachEvent(project, song ? nextBar : -1, 0, (pad, note) => {
+      eachEvent(project, song ? nextBar : -1, 0, (pad, note, groove) => {
         if (!note) stepPads?.add(pad);
-        playPad(pad, project.settings[pad], note, at);
+        for (const offset of hitOffsets(project, tick, groove)) pending.push({ pad, note, at: at + offset });
       }, tick, nextBar);
       if (stepPads) {
         const pattern = !song && isRecording() ? project.active : null;
-        repeat.schedule(at, tick, repeatRate, pattern, (pad) => {
-          if (!stepPads.has(pad)) return playRepeat(pad, at);
-        }, nextBar);
+        const bar = nextBar;
+        pending.push({ at, repeat: (time) => {
+          repeat.schedule(time, tick, repeatRate, pattern, (pad) => {
+            if (!stepPads.has(pad)) return playRepeat(pad, time);
+          }, bar);
+        } });
       }
       if (project.metronome && beat >= 0) scheduleClick(at, beat);
       nextTime += tickTime(rhythm.events[eventIndex + 1]?.tick ?? rhythm.ticks, project.bpm, project.swing) -
@@ -161,6 +166,16 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
       eventIndex = (eventIndex + 1) % rhythm.events.length;
       if (eventIndex === 0) nextBar = (nextBar + 1) % (song ? songBars(project) : patternLength(project, project.active));
     }
+    const horizon = nextTime - MAX_NUDGE_MS / 1000;
+    pending.sort((a, b) => a.at - b.at);
+    let count = 0;
+    while (count < pending.length && pending[count].at < horizon) {
+      const entry = pending[count++];
+      const at = Math.max(now, entry.at);
+      if (entry.repeat) entry.repeat(at);
+      else playPad(entry.pad, project.settings[entry.pad], entry.note, at);
+    }
+    if (count) pending.splice(0, count);
   }
 
   function animate() {
@@ -293,6 +308,7 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
         } else nextBar = currentBar;
       }
       display = [];
+      pending.length = 0;
       lastPoint = undefined;
       lead = 0;
       onStep(position, reset || !song ? -1 : currentBar, 0);

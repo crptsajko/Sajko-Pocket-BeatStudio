@@ -1700,3 +1700,16 @@ dialog { max-width: min(calc(430px * var(--window-size-scale)), calc((100vw - 28
 #slice-roll-scroll { max-height: 55vh; }
 #slices-view .piano-controls input { width: 6ch; }
 #slice-roll-source { max-width: min(72vw, 320px); }
+
+#slice-roll-grid .slice-draggable { position: relative; touch-action: none; cursor: grab; }
+#slice-roll-grid .slice-resize {
+  position: absolute; top: 0; bottom: 0; right: clamp(0px, calc(100% - var(--note-end) - 7px), calc(100% - 14px));
+  width: 14px; cursor: ew-resize;
+}
+#slice-roll-grid .slice-resize::after {
+  content: ""; position: absolute; top: 24%; bottom: 24%; left: 50%;
+  width: 2px; background: currentColor; opacity: .75;
+}
+#slice-roll-grid .slice-drag-ghost { box-shadow: inset 0 0 0 2px var(--accent-edge); }
+#step-grid .step-grooved::after { content: attr(data-groove); font: 700 10px var(--mono); }
+#step-grid .step-groove-selected { outline: 2px solid var(--accent-edge); outline-offset: 1px; }

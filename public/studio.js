@@ -1,3 +1,6 @@
+import { renderStretchedSample } from './time-stretch.js';
+import { replacePatternGroove, setStepGroove, stepGroove } from './step-groove.js';
+import { cutSource, linkedUpdates } from './linked-cuts.js';
 import { curatedFolders, curatedSoundPacks } from './curated-library.js?v=3';
 import { makeDemoProject } from './demo-project.js?v=credits.1';
 import { connectAppearance, padInk, themeColors } from './appearance.js?v=pixel.1';
@@ -10,7 +13,7 @@ import { BANKS, BANK_SIZE, bankOf, padSlots, padLabel } from './banks.js';
 import {
   PATTERNS, KEYS, DEFAULT_TRACKS, BUILTIN_SOURCE, clamp, duration, emptyPattern,
   defaultSettings, renderPattern, click,
-} from './audio.js?v=credits.1';
+} from './audio.js?v=groove.1';
 import { icon } from './icons.js?v=pad.2';
 import { bindScrub } from './scrub.js';
 import { makeProject, newProjectId, projectAddress, showProjectMenu } from './project-menu.js?v=setup.1';
@@ -18,18 +21,18 @@ import { connectProjectSetup } from './project-setup.js?v=sajko.1';
 import { createProjectHistory } from './project-history.js?v=pad-tools.1';
 import { serializeSaves } from './save-queue.js';
 import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=sample-workflow.1';
-import { createTransport } from './transport.js?v=pad.2';
+import { createTransport } from './transport.js?v=groove.1';
 import { createTapTempo } from './tap-tempo.js';
 import { connectImporter } from './import-dialog.js?v=kitlist.1';
-import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=slices.1';
-import { extractSlice } from './sample-analysis.js';
+import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=groove.1';
+import { analyzeSample, extractSlice } from './sample-analysis.js?v=groove.1';
 import { freeSlicePads } from './slice-roll.js';
-import { connectArranger } from './arranger.js?v=slices.1';
+import { connectArranger } from './arranger.js?v=groove.1';
 import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
 import { createKitLibrary, kits, sampleFolders } from './kits.js?v=credits.1';
 import { bindDialogScroll } from './dialog-scroll.js?v=rail.1';
 import { bindDialogDismiss } from './dialog-dismiss.js';
-import { blankNotes, copyPattern, emptyBar, hasEvents, hasHit, notesAt, patternHasData, patternLength, upgradeProject, writeHit } from './song.js';
+import { blankNotes, copyPattern, emptyBar, hasEvents, hasHit, notesAt, patternHasData, patternLength, upgradeProject, writeHit } from './song.js?v=groove.1';
 import { MAX_TRIPLET_STEPS, TICKS_PER_QUARTER, rhythmFor } from './rhythm.js';
 import { createWaveView, editWave } from './wave-edit.js';
 import { channelAudible } from './mix.js?v=fx.1';
@@ -38,7 +41,7 @@ import { REPEAT_RATES } from './note-repeat.js';
 import { connectPadKnobs } from './pad-knobs.js?v=numeric.1';
 import { connectMixer } from './mixer-ui.js?v=performance.1';
 import { connectRangeReset } from './range-reset.js?v=mixer.2';
-import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=slices.1';
+import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=groove.1';
 import { decodeSample } from './sample-import.js?v=credits.1';
 
 async function initializeStudio() {
@@ -850,6 +853,8 @@ async function initializeStudio() {
     }
     if (waveformSample !== sample || waveformPad !== editorSource()) {
       waveformSample = sample;
+      $('stretch-bpm').value = sample.bpm ?? '';
+      $('stretch-status').textContent = '';
       waveformPad = editorSource();
       waveView.reset();
       chopper.change(sample);
@@ -1023,6 +1028,8 @@ async function initializeStudio() {
     }
     editButtons.forEach((key) => { $('edit-' + key).disabled = sample === empty; });
     $('edit-undo').disabled = lastEdit?.pad !== editorSource();
+    $('stretch-detect').disabled = sample === empty;
+    $('stretch-render').disabled = sample === empty || stretching;
   }
 
   function changeView(mutator) {
@@ -1196,6 +1203,45 @@ async function initializeStudio() {
     }
   }
 
+  let stretching = false;
+  $('stretch-detect').addEventListener('click', () => {
+    const sample = editorSample();
+    if (!sample) return;
+    const { start, end } = editorSettings();
+    const bpm = sample.bpm ?? analyzeSample(extractSlice(sample, { start, end }, 0)).bpm;
+    if (bpm) $('stretch-bpm').value = bpm;
+    $('stretch-status').textContent = bpm ? 'Check the estimated BPM before rendering.' : 'No clear tempo found. Enter the original loop BPM.';
+  });
+  $('stretch-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const sample = editorSample();
+    if (!sample || stretching) return;
+    const timeField = $('stretch-bpm');
+    const status = $('stretch-status');
+    const bpm = project.bpm;
+    const destinationBank = editorBank;
+    const origin = editorSource();
+    const toPad = () => freeSlicePads(project, destinationBank, origin, hasSound, 1)[0];
+    const pad = toPad();
+    if (pad === undefined) { status.textContent = 'No free pad. Clear an unused pad first.'; return; }
+    stretching = true;
+    $('stretch-render').disabled = true;
+    status.textContent = 'Rendering at ' + bpm + ' BPM…';
+    try {
+      const rendered = await renderStretchedSample(sample, { ...editorSettings() }, timeField.valueAsNumber, bpm);
+      const destination = toPad();
+      if (destination === undefined) throw new Error('No free pad. Clear an unused pad and try again.');
+      installSamples([{ pad: destination, sample: rendered }]);
+      status.textContent = 'Saved on ' + padLabel(destination) + ' · ' + bpm + ' BPM. Original kept.';
+      announce(status.textContent);
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      stretching = false;
+      $('stretch-render').disabled = !editorSample();
+    }
+  });
+
   for (const operation of editButtons) $('edit-' + operation).addEventListener('click', () => {
     const sample = editorSample();
     if (!sample) return;
@@ -1211,11 +1257,12 @@ async function initializeStudio() {
       lastEdit = { pad: selected, stored: project.samples[selected], settings: { ...editorSettings() } };
       project.samples[selected] = result;
     }
-    if (operation === 'crop') { editorSettings().start = 0; editorSettings().end = 1; }
+    if (operation === 'crop') { delete result.cutSource; editorSettings().start = 0; editorSettings().end = 1; }
+    else refreshLinkedPads(result);
     updatePads();
     updateEditor();
     queueSave();
-    const edited = { crop: 'Cropped to trim.', normalize: 'Normalized the trim range.', 'fade-in': 'Applied the fade-in.', 'fade-out': 'Applied the fade-out.' };
+    const edited = { crop: sample.cutSource ? 'Cropped to trim. Previously linked pads kept their audio.' : 'Cropped to trim.', normalize: 'Normalized the trim range.', 'fade-in': 'Applied the fade-in.', 'fade-out': 'Applied the fade-out.' };
     announce(edited[operation]);
   });
   $('edit-undo').addEventListener('click', () => {
@@ -1229,6 +1276,7 @@ async function initializeStudio() {
       project.settings[selected] = lastEdit.settings;
     }
     lastEdit = undefined;
+    refreshLinkedPads(editorSample() ?? {});
     updatePads();
     updateEditor();
     queueSave();
@@ -1285,6 +1333,28 @@ async function initializeStudio() {
   let renderedTracks = [];
   let gridNeedsRebuild = true;
   let paintSteps = false;
+  let grooveMode = false;
+  let grooveHit;
+  function showGrooveHit() {
+    grooveHit = grooveHit?.pattern === project.active && grooveHit.bar === editBar &&
+      rhythmFor(project).steps.some(({ tick }) => tick === grooveHit.tick) &&
+      hasHit(project, project.active, grooveHit.pad, grooveHit.tick, editBar) ? grooveHit : undefined;
+    const groove = grooveHit && stepGroove(project, grooveHit.pattern, grooveHit.bar, grooveHit.tick, grooveHit.pad);
+    $('groove-hit').textContent = grooveHit ? padLabel(grooveHit.pad) + ' · Step ' +
+      (rhythmFor(project).steps.findIndex(({ tick }) => tick === grooveHit.tick) + 1) : 'Select a step with a hit.';
+    $('groove-offset').disabled = $('groove-repeats').disabled = $('groove-apply').disabled = !grooveHit;
+    $('groove-offset').value = groove?.offset ?? 0;
+    $('groove-repeats').value = groove?.repeats ?? 1;
+  }
+  $('step-groove-controls').addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!grooveHit) return;
+    const { pattern, bar, tick, pad } = grooveHit;
+    setStepGroove(project, pattern, bar, tick, pad, $('groove-offset').valueAsNumber, Number($('groove-repeats').value));
+    queueSave();
+    renderGrid();
+    announce('Step groove updated.');
+  });
   let stroke;
   let ignoreStepClick = false;
 
@@ -1295,16 +1365,23 @@ async function initializeStudio() {
     if (on && preferences.previewSteps && !running && !starting && hasSound(pad)) void transport.audition(pad).catch(audioError);
   }
 
-  function selectStepTool(paint) {
+  function selectStepTool(mode) {
+    const paint = mode === 'paint';
+    grooveMode = mode === 'groove';
     paintSteps = paint;
+    grooveHit = undefined;
+    $('step-groove-controls').hidden = !grooveMode;
+    $('step-groove').setAttribute('aria-pressed', grooveMode);
+    renderGrid();
     stroke = undefined;
     grid.classList.toggle('seq-painting', paint);
-    $('step-tap').setAttribute('aria-pressed', !paint);
+    $('step-tap').setAttribute('aria-pressed', !paint && !grooveMode);
     $('step-paint').setAttribute('aria-pressed', paint);
-    $('step-hint').textContent = paint ? 'Drag along a row. Start on a filled cell to erase.' : 'Tap a cell to toggle a hit. Swipe to scroll.';
+    $('step-hint').textContent = grooveMode ? 'Tap a filled cell. Negative shift plays earlier; positive plays later.' : paint ? 'Drag along a row. Start on a filled cell to erase.' : 'Tap a cell to toggle a hit. Swipe to scroll.';
   }
-  $('step-tap').addEventListener('click', () => selectStepTool(false));
-  $('step-paint').addEventListener('click', () => selectStepTool(true));
+  $('step-tap').addEventListener('click', () => selectStepTool('tap'));
+  $('step-paint').addEventListener('click', () => selectStepTool('paint'));
+  $('step-groove').addEventListener('click', () => selectStepTool('groove'));
   grid.addEventListener('pointerdown', (event) => {
     ignoreStepClick = false;
     const cell = event.target.closest('button[data-pad][data-step]');
@@ -1353,18 +1430,30 @@ async function initializeStudio() {
       const step = rhythmFor(project).steps.findIndex((cell) => cell.tick === tick);
       const cell = grid.querySelector('[data-pad="' + pad + '"][data-step="' + step + '"]');
       cell?.setAttribute('aria-pressed', on);
+      if (!on && cell) { cell.classList.remove('step-grooved'); delete cell.dataset.groove; }
     }
     queueSave();
   }
+  function paintStep(cell, pad, tick) {
+    const on = hasHit(project, project.active, pad, tick, editBar);
+    const groove = on && stepGroove(project, project.active, editBar, tick, pad);
+    cell.setAttribute('aria-pressed', on);
+    cell.classList.toggle('step-grooved', Boolean(groove));
+    cell.classList.toggle('step-groove-selected', grooveMode && grooveHit?.pad === pad && grooveHit?.tick === tick);
+    if (groove) cell.dataset.groove = groove.repeats > 1 ? '×' + groove.repeats : groove.offset > 0 ? '+' : '−';
+    else delete cell.dataset.groove;
+  }
+
   function renderGrid(force = false) {
     gridNeedsRebuild ||= force;
     if (page !== 'sequence') return;
     const tracks = visibleTracks();
+    if (grooveMode) showGrooveHit();
     const rhythm = rhythmFor(project);
     grid.style.setProperty('--step-count', rhythm.steps.length);
     if (!gridNeedsRebuild && String(tracks) === String(renderedTracks)) {
       grid.querySelectorAll('.step').forEach((cell) => {
-        cell.setAttribute('aria-pressed', hasHit(project, project.active, Number(cell.dataset.pad), rhythm.steps[Number(cell.dataset.step)].tick, editBar));
+        paintStep(cell, Number(cell.dataset.pad), rhythm.steps[Number(cell.dataset.step)].tick);
       });
       grid.querySelectorAll('[data-track]').forEach((node) => node.setAttribute('aria-pressed', Number(node.dataset.track) === selected));
       markPlayhead();
@@ -1387,12 +1476,17 @@ async function initializeStudio() {
       for (let step = 0; step < rhythm.steps.length; step++) {
         const stepButton = button('step' + (rhythm.steps[step].group % 2 ? ' alt' : ''), getName(pad) + ' step ' + (step + 1), (event) => {
           if (ignoreStepClick && event.detail !== 0) return;
-          editCell(pad, step, stepButton.getAttribute('aria-pressed') !== 'true');
+          if (grooveMode) {
+            const { tick } = rhythm.steps[step];
+            if (!hasHit(project, project.active, pad, tick, editBar)) return;
+            grooveHit = { pad, tick, pattern: project.active, bar: editBar };
+            renderGrid();
+          } else editCell(pad, step, stepButton.getAttribute('aria-pressed') !== 'true');
         });
         stepButton.dataset.step = step;
         stepButton.dataset.pad = pad;
         stepButton.style.setProperty('--pad-color', 'var(' + padInk(pad) + ')');
-        stepButton.setAttribute('aria-pressed', hasHit(project, project.active, pad, rhythm.steps[step].tick, editBar));
+        paintStep(stepButton, pad, rhythm.steps[step].tick);
         content.append(stepButton);
       }
     }
@@ -1491,6 +1585,7 @@ async function initializeStudio() {
   });
   $('clear-dialog').addEventListener('close', () => {
     if ($('clear-dialog').returnValue !== 'clear') return;
+    replacePatternGroove(project, clearTarget);
     project.patterns[clearTarget] = emptyPattern();
     project.tripletPatterns[clearTarget] = emptyPattern();
     project.tripletNotes[clearTarget] = blankNotes(MAX_TRIPLET_STEPS);
@@ -1827,6 +1922,13 @@ async function initializeStudio() {
     onChange: queueSave,
     editBar: () => editBar,
     announce,
+    openSliceSource: (pad) => {
+      if (pad !== null) selectPad(pad);
+      editingDraft = pad === null;
+      showPage('sample');
+      showSampleOptions('chop');
+      $('sample-chop-toggle').focus({ preventScroll: true });
+    },
     onMode: (next, previous) => {
       if (next === 'song' || previous === 'song') halt(true);
       if (next === 'steps') requestAnimationFrame(markPlayhead);
@@ -1877,6 +1979,7 @@ async function initializeStudio() {
     destinationBank: () => editorBank,
     chooseSliceGroup: (choice, destinations) => sliceChokeGroup(choice, destinations, project.settings),
     onCutsChange: queueSave,
+    onLinkChange: (sample, link) => replaceCutSource(sample, link),
     trim: editorSettings,
     inset: WAVE_INSET,
     toView: waveView.toView,
@@ -1903,13 +2006,19 @@ async function initializeStudio() {
       installSamples(slices);
       announce('Loaded ' + slices.length + ' slices onto pads.');
     },
-    sendToRoll: (sample, parts, settings, sourcePad) => {
+    sendToRoll: (sample, parts, settings, sourcePad, linked) => {
+      if (sample.cutSource) {
+        arranger.openSlices(sample.cutSource.group);
+        showPage('sequence');
+        return;
+      }
       const destinations = freeSlicePads(project, editorBank, sourcePad, hasSound, parts.length);
       if (!destinations.length) {
         $('chop-status').textContent = 'Not enough free pads for ' + parts.length + ' cuts. Try fewer cuts or free some unused pads.';
         return;
       }
       const group = newProjectId();
+      if (linked) replaceCutSource(sample, cutSource(group, parts), false);
       installSamples(parts.map((region, index) => ({
         pad: destinations[index],
         sample: { ...extractSlice(sample, region, index), slice: { group, index, name: sample.name } },
@@ -1918,16 +2027,40 @@ async function initializeStudio() {
       arranger.openSlices(group);
       showPage('sequence');
       document.querySelector('[data-mode="slices"]').focus({ preventScroll: true });
-      announce('Copied ' + parts.length + ' cuts to free pads. Tap a cell to place a note.');
+      announce((linked ? 'Linked ' : 'Copied ') + parts.length + ' cuts to free pads. Tap a cell to place a note.');
     },
   });
+
+  function refreshLinkedPads(sample, previous) {
+    if (!sample.cutSource) return;
+    for (const entry of linkedUpdates(project.samples, sample, previous)) {
+      project.samples[entry.pad] = entry.sample;
+      transport.stopPad(entry.pad);
+    }
+  }
+
+  function replaceCutSource(sample, link, save = true) {
+    const { cutSource: oldLink, ...original } = sample;
+    const updated = link ? { ...original, cutSource: link } : original;
+    if (showingDraft()) project.draft.sample = updated;
+    else project.samples[selected] = updated;
+    if (save) {
+      refreshLinkedPads(updated, oldLink?.boundaries);
+      // The editor owns its active marker drag; don't rebuild or reset the zoom here.
+      waveformSample = updated;
+      updatePads();
+      queueSave();
+    }
+    return updated;
+  }
 
   function installSamples(entries) {
     for (const { pad, sample, settings } of entries) {
       if (lastEdit?.pad === pad) lastEdit = undefined;
       transport.stopPad(pad);
       const { mute, solo, playMode } = project.settings[pad];
-      project.samples[pad] = sample;
+      const { cutSource: _link, ...unlinked } = sample;
+      project.samples[pad] = _link ? unlinked : sample;
       project.settings[pad] = { ...(settings ?? { ...defaultSettings(), playMode }), mute, solo };
       transport.updateMix(pad);
     }

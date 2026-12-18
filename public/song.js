@@ -1,3 +1,4 @@
+import { replacePatternGroove, setStepGroove, stepGroove } from './step-groove.js';
 import { MAX_STRAIGHT_STEPS, MAX_TRIPLET_STEPS, STRAIGHT, rhythmFor, noteTicks, storageSlot, TICKS_PER_QUARTER } from './rhythm.js';
 import { BANKS, PAD_COUNT, defaultPadSettings } from './banks.js';
 
@@ -68,6 +69,7 @@ export function hasHit(project, pattern, pad, tick, bar = 0) {
 export function writeHit(project, pattern, pad, tick, enabled, bar = 0) {
   const { bank, bit } = hitsAt(project, pattern, tick, bar);
   bank[pad] = enabled ? bank[pad] | bit : bank[pad] & ~bit;
+  if (!enabled) setStepGroove(project, pattern, bar, tick, pad, 0, 1);
 }
 
 export function patternHasData(project, pattern) {
@@ -78,6 +80,7 @@ export function patternHasData(project, pattern) {
 }
 
 export function copyPattern(project, source, target) {
+  if (source !== target) replacePatternGroove(project, target, source);
   for (const field of ['patterns', 'tripletPatterns']) project[field][target] = [...project[field][source]];
   for (const field of ['notes', 'tripletNotes']) {
     project[field][target] = project[field][source].map((row) => row.map((note) => ({ ...note })));
@@ -102,7 +105,7 @@ export function eachEvent(project, bar, step, callback, ticks = step * STRAIGHT,
     const pattern = project.active;
     const { bank, bit } = hitsAt(project, pattern, ticks, patternBar);
     bank?.forEach((mask, pad) => {
-      if (mask & bit) callback(pad, null);
+      if (mask & bit) callback(pad, null, stepGroove(project, pattern, patternBar, ticks, pad));
     });
     for (const note of notesAt(project, pattern, ticks, patternBar)) callback(note.pad, note);
     return;
@@ -114,7 +117,7 @@ export function eachEvent(project, bar, step, callback, ticks = step * STRAIGHT,
     const part = songPatternBar(project, lane, bar);
     const { bank, bit } = hitsAt(project, pattern, ticks, part);
     for (let pad = first; pad < first + 4; pad++) {
-      if (bank?.[pad] & bit) callback(pad, null);
+      if (bank?.[pad] & bit) callback(pad, null, stepGroove(project, pattern, part, ticks, pad));
     }
     for (const note of notesAt(project, pattern, ticks, part)) {
       if (note.pad >= first && note.pad < first + 4) callback(note.pad, note);
