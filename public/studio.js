@@ -213,7 +213,6 @@ async function initializeStudio() {
       arranger.render();
     }
     markPlayhead();
-    paintPadPlayhead();
     arranger.mark(bar, step, patternBar);
   }, (pad, active) => {
     if (bankOf(pad) === bank) padButtons[pad % BANK_SIZE].classList.toggle('sustaining', active);
@@ -318,7 +317,6 @@ async function initializeStudio() {
     $('sample-transport-tools').hidden = $('sample-record').hidden = page !== 'sample';
     if (page === 'sample') $('sample-preview-bpm').value = samplePreviewBpm ?? project.bpm;
     $('import-label').textContent = page === 'sample' ? 'Import' : 'Import to pad';
-    (page === 'sample' ? $('sample-project-controls') : $('studio-controls-home')).append($('studio-controls'));
     (page === 'sample' ? $('editor-timeline-slot') : $('sample-panel').querySelector('.sample-panel-body')).append($('sample-timeline'));
     if (page === 'pads' || page === 'sample') {
       updatePads();
@@ -1333,13 +1331,13 @@ async function initializeStudio() {
     arranger.render();
     queueSave();
   }
-  const patternButtons = ['patterns', 'pad-patterns'].flatMap((id) => PATTERNS.map((name, index) => {
+  const patternButtons = PATTERNS.map((name, index) => {
     const node = button('pattern', 'Pattern ' + name, () => selectPattern(index));
     node.dataset.pattern = index;
     node.textContent = name;
-    $(id).append(node);
+    $('patterns').append(node);
     return node;
-  }));
+  });
   function renderPatterns() {
     patternButtons.forEach((node) => node.setAttribute('aria-pressed', Number(node.dataset.pattern) === project.active));
   }
@@ -1367,20 +1365,6 @@ async function initializeStudio() {
     arranger.render();
     queueSave();
   });
-  const padPlayhead = $('pad-playhead');
-  function buildPadPlayhead() {
-    const { steps } = rhythmFor(project);
-    padPlayhead.replaceChildren(...steps.map(({ beat }) => {
-      const light = document.createElement('span');
-      if (beat) light.className = 'beat';
-      return light;
-    }));
-    paintPadPlayhead();
-  }
-  function paintPadPlayhead() {
-    for (const [index, light] of [...padPlayhead.children].entries()) light.classList.toggle('current', index === playhead);
-  }
-
   const copyDialog = $('copy-pattern-dialog');
   const copyTarget = $('copy-pattern-target');
   let copySource;
@@ -1632,7 +1616,6 @@ async function initializeStudio() {
   };
   pullRhythm();
   transport.setRepeatRate(rateSelect.value);
-  buildPadPlayhead();
   renderRepeat();
   rhythmLabel.addEventListener('click', () => $('rhythm-dialog').showModal());
   $('settings-rhythm').addEventListener('click', () => { $('settings-menu').open = false; rhythmLabel.click(); });
@@ -1641,7 +1624,6 @@ async function initializeStudio() {
       halt(true);
       project[field] = $(id).value;
       pullRhythm();
-      buildPadPlayhead();
       renderRepeat();
       renderGrid(true);
       arranger.render();
@@ -1734,7 +1716,7 @@ async function initializeStudio() {
     if (event.code === 'Space') {
       if (event.target.closest?.('button, summary')) return;
       event.preventDefault();
-      if (page === 'sample' && !event.target.closest?.('#sample-project-controls')) {
+      if (page === 'sample' && !event.target.closest?.('#studio-controls')) {
         if (samplePreviewPlaying) $('audition-pause').click();
         else void playSamplePreview();
       } else togglePlay();
@@ -2044,7 +2026,6 @@ async function initializeStudio() {
     $('metronome').setAttribute('aria-pressed', String(Boolean(project.metronome)));
     pullRhythm();
     editBar = Math.min(editBar, patternLength(project, project.active) - 1);
-    buildPadPlayhead();
     renderRepeat();
     updatePads();
     updateEditor();

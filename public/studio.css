@@ -828,17 +828,8 @@ footer strong { color: var(--text); }
   .pad-modes button { flex: 1; min-width: 0; }
 }
 
-.performance-deck {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 6px 14px; padding: 7px 9px; margin-bottom: 9px;
-  background: var(--case); border: 1px solid var(--line); border-radius: 6px;
-}
-.performance-pattern, .repeat-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.repeat-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
 .deck-label { color: var(--muted); font: 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
-.pad-playhead { display: flex; align-items: center; gap: 2px; padding: 5px; background: #25291e; border: 1px solid #454737; border-radius: 4px; }
-.pad-playhead span { width: clamp(3px, .48vw, 7px); height: 5px; border-radius: 1px; background: #555b44; }
-.pad-playhead .beat { height: 9px; background: #848969; }
-.pad-playhead .current { background: #f9d29c; box-shadow: 0 0 5px #ffd99d90; }
 #note-repeat { min-height: 34px; }
 #note-repeat::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
 #note-repeat[aria-pressed="true"] { color: var(--text); background: var(--selected); border-color: var(--accent-edge); }
@@ -1144,8 +1135,6 @@ footer strong { color: var(--text); }
 .sample-editor-main { min-width: 0; }
 .sample-editor-main .sample-identity { flex-wrap: wrap; }
 #sample-source-pad, #sample-draft { min-height: 36px; border: 1px solid var(--line); }
-#sample-project-controls { margin-top: 8px; }
-#sample-project-controls summary { min-height: 38px; padding: 7px 0; cursor: pointer; font-size: 12px; }
 .sample-editor-main .wave-toolbar label:has(input:disabled) { display: none; }
 .sample-editor-main .waveform { height: clamp(120px, 25vh, 250px); background: var(--scope); }
 .sample-editor-main .waveform.is-chopping:is([data-chop-mode="listen"], [data-chop-mode="assign"]) .chop-markers { z-index: 2; }
@@ -1564,3 +1553,31 @@ dialog :is(button, select, input):focus-visible { outline: 2px solid var(--accen
 .seq-views button[aria-pressed="true"] small { color: inherit; }
 /* Pattern identity stays visible in the Song view. */
 .seq-song-block { --matrix-hit: color-mix(in srgb, var(--clip-color) 57%, var(--accent)); }
+
+/* One shared project transport and a flatter performance surface. */
+#studio-controls .transport { flex-wrap: wrap; gap: 8px 14px; margin-bottom: 8px; }
+#studio-controls .transport-buttons { order: 0; }
+#studio-controls .tempo { order: 1; }
+#studio-controls .rhythm-transport { order: 2; margin-left: 0; }
+#studio-controls .master { order: 3; width: auto; margin-left: auto; padding: 0; border: 0; }
+#studio-controls .project { order: 4; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: transparent; padding: 2px 0 2px 10px; }
+#studio-controls .project input { max-width: 130px; }
+.studio-nav { margin: 0 0 8px; }
+.bank-panel { border: 0; background: transparent; padding-inline: 0; }
+.studio-grid > .pads-panel { border: 0; background: transparent; padding: 4px 0 12px; }
+#pads-page .sample-panel { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; padding-inline: 0; }
+.repeat-controls { margin: 10px 0 4px; }
+.repeat-setting { display: inline-flex; align-items: center; gap: 5px; }
+.pad-performance { border: 0; border-radius: 0; background: transparent; padding: 4px 0; margin: 0 0 6px; }
+.pad-fx-panel { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; padding: 9px 0 0; margin: 12px 0 0; }
+@media (max-width: 680px) {
+  #studio-controls .master { margin-left: 0; }
+  #studio-controls .project { margin-left: auto; }
+}
+@media (max-width: 460px) {
+  #studio-controls .transport { gap: 7px; }
+  #studio-controls .project { flex: 1 1 160px; justify-content: flex-start; min-width: 0; margin-left: 0; }
+  #studio-controls .project label { flex: 1; min-width: 0; }
+  #studio-controls .project input { width: 100%; max-width: 220px; }
+  .pad-modes button, #note-repeat { min-height: 40px; }
+}

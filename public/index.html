@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.25-pixel.1">
-  <script type="module" src="studio.js?v=0.14.25-pixel.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.26-pad.1">
+  <script type="module" src="studio.js?v=0.14.26-pad.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -75,21 +75,7 @@
     </div>
   </main>
   <main class="workspace" id="studio-workspace" hidden>
-    <div class="studio-nav">
-      <nav class="page-tabs" aria-label="Studio pages">
-        <button type="button" data-page="pads" aria-pressed="true" aria-controls="pads-page"><span data-icon="grid"></span> Pads</button>
-        <button type="button" data-page="sample" aria-label="Sample Editor" aria-pressed="false" aria-controls="sample-editor-page"><span data-icon="chop"></span> Sample</button>
-        <button type="button" data-page="sequence" aria-pressed="false" aria-controls="sequence-page"><span data-icon="steps"></span> Sequence</button>
-        <button type="button" data-page="mixer" aria-pressed="false" aria-controls="faders-page effects-page"><span data-icon="volume"></span> Mixer</button>
-      </nav>
-      <div class="project">
-        <span data-icon="folder"></span>
-        <label for="project-name"><span>LOCAL PROJECT</span><input id="project-name" maxlength="48" aria-label="Project name" value="Untitled beat" autocomplete="off" spellcheck="false"></label>
-        <button type="button" class="icon-button rename" id="rename" aria-label="Rename project" title="Rename project" data-icon="edit"></button>
-      </div>
-    </div>
-
-    <div id="studio-controls-home"><div id="studio-controls">
+    <div id="studio-controls">
     <section class="transport panel" aria-label="Transport">
       <div class="transport-buttons">
         <button type="button" id="play" class="icon-button play" aria-label="Play" title="Play / Pause (Space)" data-icon="play"></button>
@@ -110,7 +96,21 @@
       <div class="rhythm-transport"><output id="count-status" aria-live="polite"></output>
       <button type="button" id="rhythm-settings" class="secondary" aria-label="Rhythm and metronome settings" aria-haspopup="dialog">4/4</button>
       <button type="button" class="icon-button metronome" id="metronome" aria-label="Metronome" aria-pressed="false" title="Metronome" data-icon="metronome"></button></div>
+      <div class="project">
+        <span data-icon="folder"></span>
+        <label for="project-name"><span>LOCAL PROJECT</span><input id="project-name" maxlength="48" aria-label="Project name" value="Untitled beat" autocomplete="off" spellcheck="false"></label>
+        <button type="button" class="icon-button rename" id="rename" aria-label="Rename project" title="Rename project" data-icon="edit"></button>
+      </div>
     </section>
+
+    <div class="studio-nav">
+      <nav class="page-tabs" aria-label="Studio pages">
+        <button type="button" data-page="pads" aria-pressed="true" aria-controls="pads-page"><span data-icon="grid"></span> Pads</button>
+        <button type="button" data-page="sample" aria-label="Sample Editor" aria-pressed="false" aria-controls="sample-editor-page"><span data-icon="chop"></span> Sample</button>
+        <button type="button" data-page="sequence" aria-pressed="false" aria-controls="sequence-page"><span data-icon="steps"></span> Sequence</button>
+        <button type="button" data-page="mixer" aria-pressed="false" aria-controls="faders-page effects-page"><span data-icon="volume"></span> Mixer</button>
+      </nav>
+    </div>
 
     <div class="bank-panel panel">
       <div class="bank-control"><span class="bank-title">PAD BANK</span><div id="banks" aria-label="Pad bank"></div></div>
@@ -119,34 +119,10 @@
       <button type="button" class="secondary" id="kit-library">Sound packs</button>
     </div>
 
-    </div></div>
+    </div>
 
     <div class="studio-grid">
       <section class="panel pads-panel" id="pads-page" aria-label="Performance pads">
-        <div class="performance-deck">
-          <div class="performance-pattern" role="group" aria-label="Active pattern">
-            <span class="deck-label">Pattern</span>
-            <div class="patterns" id="pad-patterns"></div>
-            <div id="pad-playhead" class="pad-playhead" aria-hidden="true"></div>
-          </div>
-          <div class="repeat-controls" role="group" aria-label="Note Repeat controls">
-            <button type="button" class="secondary" id="note-repeat" aria-pressed="false" aria-describedby="repeat-hint">Note Repeat</button>
-            <label for="repeat-rate" class="deck-label">Rate</label>
-            <select id="repeat-rate">
-              <option value="1/4">1/4</option>
-              <option value="1/8">1/8</option>
-              <option value="1/8T">1/8T</option>
-              <option value="1/16" selected>1/16</option>
-            </select>
-            <label for="levels-mode" class="deck-label">16 Levels</label>
-            <select id="levels-mode" aria-label="16 Levels">
-              <option value="off">Off</option>
-              <option value="velocity">Velocity</option>
-              <option value="pitch">Pitch</option>
-            </select>
-          </div>
-        </div>
-        <p id="repeat-hint" class="repeat-hint" hidden>Hold a pad or its key to repeat. Arm Record to capture the hits.</p>
         <details class="sample-panel" id="sample-panel" open>
           <summary><span data-icon="wave"></span> Sample waveform <span id="sample-panel-name"></span></summary>
           <div class="sample-panel-body">
@@ -273,19 +249,23 @@
             </div>
           </div>
         </details>
-        <details class="pad-fx-panel">
-          <summary><span data-icon="volume"></span> Pad FX <span id="pad-fx-target"></span></summary>
-          <p>Drag a knob or enter a value below it. Pan: negative is left, positive is right.</p>
-          <div id="pad-fx-knobs" role="group" aria-label="Quick controls for the selected pad"></div>
-        </details>
-        <div class="pads" id="pads" aria-label="Sample pads"></div>
-        <div class="pad-tools" role="group" aria-label="Pad tools">
-          <button type="button" id="pad-erase" class="secondary" aria-pressed="false" title="Erase: tap a pad to clear its sound"><span data-icon="trash"></span> Erase</button>
-          <button type="button" id="pad-tool-sample" class="secondary"><span data-icon="wave"></span> Sample</button>
-          <button type="button" id="pad-tool-mixer" class="secondary">Mixer</button>
-          <button type="button" id="pad-tool-more" class="secondary" aria-haspopup="dialog">More ▾</button>
-          <span id="pad-tool-hint">Select a pad, then tap More for its options.</span>
+        <div class="repeat-controls" role="group" aria-label="Note Repeat controls">
+            <button type="button" class="secondary" id="note-repeat" aria-pressed="false" aria-describedby="repeat-hint">Note Repeat</button>
+            <label for="repeat-rate" class="deck-label repeat-setting">Rate
+            <select id="repeat-rate">
+              <option value="1/4">1/4</option>
+              <option value="1/8">1/8</option>
+              <option value="1/8T">1/8T</option>
+              <option value="1/16" selected>1/16</option>
+            </select></label>
+            <label for="levels-mode" class="deck-label repeat-setting">16 Levels
+            <select id="levels-mode" aria-label="16 Levels">
+              <option value="off">Off</option>
+              <option value="velocity">Velocity</option>
+              <option value="pitch">Pitch</option>
+            </select></label>
         </div>
+        <p id="repeat-hint" class="repeat-hint" hidden>Hold a pad or its key to repeat. Arm Record to capture the hits.</p>
         <div class="pad-performance">
           <div class="pad-modes" role="group" aria-label="Live pad playback" aria-describedby="pad-mode-hint">
             <button type="button" class="secondary" data-pad-mode="shot" aria-pressed="true">One Shot</button>
@@ -294,7 +274,20 @@
           </div>
           <p id="pad-mode-hint"></p>
         </div>
+        <div class="pads" id="pads" aria-label="Sample pads"></div>
+        <div class="pad-tools" role="group" aria-label="Pad tools">
+          <button type="button" id="pad-erase" class="secondary" aria-pressed="false" title="Erase: tap a pad to clear its sound"><span data-icon="trash"></span> Erase</button>
+          <button type="button" id="pad-tool-sample" class="secondary"><span data-icon="wave"></span> Sample</button>
+          <button type="button" id="pad-tool-mixer" class="secondary">Mixer</button>
+          <button type="button" id="pad-tool-more" class="secondary" aria-haspopup="dialog">More ▾</button>
+          <span id="pad-tool-hint">Select a pad, then tap More for its options.</span>
+        </div>
         <div class="panel-foot pad-footer"><span><span data-icon="keyboard"></span> Tap a pad or use your keyboard.</span><button class="text-button" id="edit-pad" type="button"><span data-icon="wave"></span> Open Sample Editor</button></div>
+        <details class="pad-fx-panel">
+          <summary><span data-icon="volume"></span> Pad FX <span id="pad-fx-target"></span></summary>
+          <p>Drag a knob or enter a value below it. Pan: negative is left, positive is right.</p>
+          <div id="pad-fx-knobs" role="group" aria-label="Quick controls for the selected pad"></div>
+        </details>
       </section>
 
     </div>
@@ -302,7 +295,6 @@
     <section class="sample-editor panel" id="sample-editor-page" aria-labelledby="sample-editor-title" hidden>
       <h2 id="sample-editor-title" class="sr-only">Sample Editor</h2>
       <div class="sample-editor-main" id="editor-timeline-slot"></div>
-      <details id="sample-project-controls"><summary>Project controls</summary></details>
     </section>
 
     <section class="panel sequence-panel" id="sequence-page" aria-labelledby="sequence-title" hidden>
