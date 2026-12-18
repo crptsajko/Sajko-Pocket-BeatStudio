@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.33-perf.1">
-  <script type="module" src="studio.js?v=0.14.33-perf.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.34-slices.1">
+  <script type="module" src="studio.js?v=0.14.34-slices.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -235,6 +235,7 @@
                     <div id="editor-banks" role="group" aria-label="Destination bank"></div>
                     <label>Start <select id="chop-start-pad" aria-label="First destination pad"></select></label>
                     <button type="button" id="chop-assign" class="export" disabled>Send all</button>
+                    <button type="button" id="chop-slice-roll" class="secondary" disabled>Send cuts to Slice Roll</button>
                     <label id="slice-choke-control" hidden>Choke <select id="slice-choke" aria-label="Slice choke group"><option value="auto">Auto</option><option value="">Off</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
                   </div>
                   <p id="chop-route" class="sample-tool-note"></p>
@@ -306,6 +307,7 @@
       <nav class="seq-views" aria-label="Sequencer view">
         <button type="button" class="secondary" data-mode="steps" aria-pressed="true" aria-controls="steps-view"><span data-icon="steps"></span><span>Steps<small>Build a beat</small></span></button>
         <button type="button" class="secondary" data-mode="piano" aria-pressed="false" aria-controls="piano-view"><span data-icon="keyboard"></span><span>Piano Roll<small>Write notes</small></span></button>
+        <button type="button" class="secondary" data-mode="slices" aria-pressed="false" aria-controls="slices-view"><span data-icon="chop"></span><span>Slice Roll<small>Arrange cuts</small></span></button>
         <button type="button" class="secondary" data-mode="song" aria-pressed="false" aria-controls="song-view"><span data-icon="layers"></span><span>Song<small>Arrange patterns</small></span></button>
       </nav>
       <div class="seq-pattern-deck" id="seq-pattern-deck">
@@ -346,6 +348,26 @@
         </div>
         <div class="step-scroll seq-scroll piano-scroll" id="piano-scroll" tabindex="0" role="region" aria-label="Piano roll"><div id="piano-grid" class="step-grid seq-grid"></div></div>
       </div>
+      <section id="slices-view" class="seq-view" aria-label="Slice Roll" hidden>
+        <div class="seq-tools piano-controls">
+          <label>Sounds <select id="slice-roll-source"></select></label>
+          <div class="seq-tool-group" role="group" aria-label="Slice editing tool">
+            <button type="button" class="secondary" data-slice-tool="draw" aria-pressed="true">Draw</button>
+            <button type="button" class="secondary" data-slice-tool="select" aria-pressed="false">Select</button>
+            <button type="button" class="secondary" data-slice-tool="erase" aria-pressed="false">Erase</button>
+          </div>
+        </div>
+        <div class="seq-note-tools piano-controls">
+          <label>Start step <input id="slice-roll-step" type="number" min="1" value="1" disabled></label>
+          <label>Length (ticks) <input id="slice-roll-length" type="number" min="1" max="60" value="12"></label>
+          <label>Pitch (semitones) <input id="slice-roll-pitch" type="number" min="-24" max="24" value="0"></label>
+          <label>Velocity <input id="slice-roll-velocity" type="number" min="1" max="100" value="85"></label>
+          <button type="button" id="slice-roll-apply" class="secondary" disabled>Apply to note</button>
+        </div>
+        <p class="seq-hint" id="slice-roll-hint">Tap a cell to place a cut. A quarter note is 12 ticks. Longer notes loop the cut.</p>
+        <output id="slice-roll-status" role="status" class="seq-hint"></output>
+        <div class="step-scroll seq-scroll" id="slice-roll-scroll" tabindex="0" role="region" aria-label="Slice timeline"><div id="slice-roll-grid" class="step-grid seq-grid"></div></div>
+      </section>
       <div id="song-view" class="seq-view" hidden>
         <div class="seq-tools">
           <div class="song-palette" id="song-palette" role="group" aria-label="Arrange patterns"></div>
@@ -719,7 +741,8 @@
             <li>Choose <strong>Select &amp; drag</strong>, then choose a destination bank and drag a numbered marker to a pad or tap the marker and pad. To send a batch, pick a destination bank and a starting pad, then tap <strong>Send all</strong>. An unassigned working sample can fill any bank. A different bank can take all 16 slices from a pad; the source pad is skipped in its own bank. Slices use One Shot. Choke Auto picks a group that won’t cut unrelated pads, or stays off if none is free. Use individual assignment for longer chops. You will only be asked to confirm if sounds would be replaced.</li>
           </ol>
         </details>
-        <details><summary>06 · Steps, Piano Roll and Song</summary>
+        <details><summary>06 · Steps, Piano Roll, Slice Roll and Song</summary>
+          <p>To sequence cuts over drums, chop a sample, then choose <strong>Send cuts to Slice Roll</strong>. The app copies them to free pads and opens <strong>Sequence → Slice Roll</strong>. Tap a row label to audition a cut. Draw hits over the existing beat, then use Select to edit the start step, length in ticks, pitch and velocity. A quarter note is 12 ticks; if a note is longer than the cut, it loops until the note ends. The cuts and notes are saved with the project.</p>
           <p>Patterns A–D can be 1, 2 or 4 bars long; <strong>Edit bar</strong> selects the bar to edit. <strong>Copy pattern</strong> copies steps and notes across all banks; <strong>Clear pattern</strong> removes the pattern data. Overwriting a pattern also changes the Song clips that use it.</p>
           <p>In <strong>Steps</strong>, Tap toggles individual hits, while Paint adds or removes them by dragging. <strong>Piano Roll</strong> uses the selected pad sample: Draw places notes, Select chooses them for length and Velocity edits, and Erase removes them.</p>
           <p>In <strong>Song</strong>, arrange patterns as blocks across up to 32 bars. Move shifts a block by dragging or two taps; Erase bar removes one bar. Follow playback scrolls the view with playback.</p>
@@ -804,7 +827,8 @@
           <li>Wybierz <strong>Select &amp; drag</strong> i przeciągnij marker na pad albo naciśnij marker i pad. Aby wysłać całą serię, wybierz bank i pierwszy pad, a potem naciśnij <strong>Send all</strong>. Próbka robocza może zająć wszystkie 16 padów dowolnego banku. Przy cięciu sampla z pada w jego banku aplikacja pominie oryginalny pad. Fragmenty używają One Shot. Choke Auto wybiera wolną grupę lub pozostaje wyłączony. Dłuższe serie przypisuj pojedynczo. Potwierdzenie pojawi się tylko przed zastąpieniem zajętych padów.</li>
         </ol>
       </details>
-      <details><summary>06 · Steps, Piano Roll i Song</summary>
+      <details><summary>06 · Steps, Piano Roll, Slice Roll i Song</summary>
+        <p>Aby ułożyć cięcia pod gotową perkusję, potnij sampel i wybierz <strong>Send cuts to Slice Roll</strong>. Apka skopiuje fragmenty na wolne pady i otworzy <strong>Sequence → Slice Roll</strong>. Dotknij nazwy rzędu, aby odsłuchać fragment. Wstawiaj nuty przez Draw, a w Select zmień krok startu, długość w tickach, wysokość i głośność. Ćwierćnuta to 12 ticków; nuta dłuższa od fragmentu zapętla go do końca nuty. Cięcia i nuty zapisują się z projektem.</p>
         <p>Patterny A–D mają długość 1, 2 lub 4 taktów; <strong>Edit bar</strong> wybiera edytowany takt. <strong>Copy pattern</strong> kopiuje kroki i nuty wszystkich banków; <strong>Clear pattern</strong> usuwa dane patternu. Jeśli kopia nadpisze pattern używany w Song, jego klipy też się zmienią.</p>
         <p>W <strong>Steps</strong> tryb Tap przełącza pojedyncze uderzenia, a Paint dodaje lub usuwa je przeciągnięciem. <strong>Piano Roll</strong> używa sampla wybranego pada: Draw rysuje nuty, Select wybiera je do edycji długości i Velocity, Erase usuwa.</p>
         <p>W <strong>Song</strong> układaj patterny jako bloki na osi do 32 taktów. Move przesuwa blok przeciągnięciem lub dwoma stuknięciami; Erase bar usuwa jeden takt. Follow playback przewija widok wraz z odtwarzaniem.</p>

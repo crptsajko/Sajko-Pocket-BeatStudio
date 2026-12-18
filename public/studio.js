@@ -21,8 +21,10 @@ import { openStorage, migrateProject, readProject, writeProject } from './storag
 import { createTransport } from './transport.js?v=pad.2';
 import { createTapTempo } from './tap-tempo.js';
 import { connectImporter } from './import-dialog.js?v=kitlist.1';
-import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=sample-transport.1';
-import { connectArranger } from './arranger.js?v=sequence.1';
+import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=slices.1';
+import { extractSlice } from './sample-analysis.js';
+import { freeSlicePads } from './slice-roll.js';
+import { connectArranger } from './arranger.js?v=slices.1';
 import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
 import { createKitLibrary, kits, sampleFolders } from './kits.js?v=credits.1';
 import { bindDialogScroll } from './dialog-scroll.js?v=rail.1';
@@ -36,7 +38,7 @@ import { REPEAT_RATES } from './note-repeat.js';
 import { connectPadKnobs } from './pad-knobs.js?v=numeric.1';
 import { connectMixer } from './mixer-ui.js?v=performance.1';
 import { connectRangeReset } from './range-reset.js?v=mixer.2';
-import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=credits.1';
+import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=slices.1';
 import { decodeSample } from './sample-import.js?v=credits.1';
 
 async function initializeStudio() {
@@ -716,7 +718,7 @@ async function initializeStudio() {
           const tick = rhythmFor(project).steps[point.step]?.tick;
           if (tick !== undefined) {
             const entries = notesAt(project, project.active, tick, point.bar);
-            const index = entries.findIndex((entry) => entry.pad === selected && entry.key === note.key);
+            const index = entries.findIndex((entry) => !entry.sliceRoll && entry.pad === selected && entry.key === note.key);
             if (index < 0) entries.push(note); else entries[index] = note;
             queueSave();
           }
@@ -1818,7 +1820,7 @@ async function initializeStudio() {
 
   const arranger = connectArranger({
     project,
-    getName,
+    getName, hasSound,
     selectedPad: () => selected,
     activeBank: () => bank,
     selectPad,
@@ -1898,31 +1900,35 @@ async function initializeStudio() {
       applyProjectTempo(bpm);
     },
     transfer: (slices) => {
-      slices.forEach(({ pad, sample, settings }) => {
-        if (lastEdit?.pad === pad) lastEdit = undefined;
-        transport.stopPad(pad);
-        const { mute, solo } = project.settings[pad];
-        project.samples[pad] = sample;
-        project.settings[pad] = { ...settings, mute, solo };
-        transport.updateMix(pad);
-      });
-      queueSave();
-      updatePads();
-      renderGrid(true);
-      arranger.render();
-    if (page === 'mixer') mixer.renderFaders();
-      if (page === 'effects') mixer.renderEffects();
+      installSamples(slices);
       announce('Loaded ' + slices.length + ' slices onto pads.');
+    },
+    sendToRoll: (sample, parts, settings, sourcePad) => {
+      const destinations = freeSlicePads(project, editorBank, sourcePad, hasSound, parts.length);
+      if (!destinations.length) {
+        $('chop-status').textContent = 'Not enough free pads for ' + parts.length + ' cuts. Try fewer cuts or free some unused pads.';
+        return;
+      }
+      const group = newProjectId();
+      installSamples(parts.map((region, index) => ({
+        pad: destinations[index],
+        sample: { ...extractSlice(sample, region, index), slice: { group, index, name: sample.name } },
+        settings: { ...settings, start: 0, end: 1, playMode: 'shot', choke: '' },
+      })));
+      arranger.openSlices(group);
+      showPage('sequence');
+      document.querySelector('[data-mode="slices"]').focus({ preventScroll: true });
+      announce('Copied ' + parts.length + ' cuts to free pads. Tap a cell to place a note.');
     },
   });
 
   function installSamples(entries) {
-    for (const { pad, sample } of entries) {
+    for (const { pad, sample, settings } of entries) {
       if (lastEdit?.pad === pad) lastEdit = undefined;
       transport.stopPad(pad);
       const { mute, solo, playMode } = project.settings[pad];
       project.samples[pad] = sample;
-      project.settings[pad] = { ...defaultSettings(), mute, solo, playMode };
+      project.settings[pad] = { ...(settings ?? { ...defaultSettings(), playMode }), mute, solo };
       transport.updateMix(pad);
     }
     queueSave();
@@ -1987,7 +1993,7 @@ async function initializeStudio() {
     if (tick === undefined) return;
     const row = notesAt(project, project.active, tick, point.bar);
     const note = { pad, key, velocity, ticks: 3, ...(oneShot ? { oneShot } : {}) };
-    const old = row.findIndex((item) => item.pad === pad && item.key === key);
+    const old = row.findIndex((item) => !item.sliceRoll && item.pad === pad && item.key === key);
     if (old >= 0) row[old] = note;
     else row.push(note);
     queueSave();

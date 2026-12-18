@@ -1,4 +1,5 @@
 import { rhythmFor, noteTicks, TRIPLET } from './rhythm.js';
+import { connectSliceRoll } from './slice-roll.js';
 import { padSlots, padLabel } from './banks.js';
 import { BARS, LANES, blankNotes, notesAt, patternLength } from './song.js';
 import { clamp, PATTERNS } from './audio.js?v=0.11.0';
@@ -8,12 +9,13 @@ const KEYS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A�
 const color = (index) => 'var(--pad-' + (index + 1) + ')';
 const noteLabel = (note) => KEYS[note % 12] + (Math.floor(note / 12) - 1);
 
-export function connectArranger({ project, getName, selectedPad, activeBank, selectPad, onChange, onMode, listen, editBar, announce }) {
+export function connectArranger({ project, getName, hasSound, selectedPad, activeBank, selectPad, onChange, onMode, listen, editBar, announce }) {
   const $ = (id) => document.getElementById(id);
   const tabs = [...document.querySelectorAll('[data-mode]')];
   const timeline = $('song-grid');
   const piano = $('piano-grid');
   const palette = $('song-palette');
+  const slices = connectSliceRoll({ project, getName, hasSound, activeBank, editBar, listen, onChange });
   bindGridArrows(piano, 'note-key', 'piano-step');
   bindGridArrows(timeline, 'lane', 'slot');
   let mode = 'steps';
@@ -219,7 +221,7 @@ export function connectArranger({ project, getName, selectedPad, activeBank, sel
 
   function noteAt({ pattern, pad, bar }, key, tick) {
     const notes = notesAt(project, pattern, tick, bar);
-    const index = notes.findIndex((note) => note.pad === pad && note.key === key);
+    const index = notes.findIndex((note) => !note.sliceRoll && note.pad === pad && note.key === key);
     return { notes, index, entry: notes[index] };
   }
 
@@ -350,6 +352,7 @@ export function connectArranger({ project, getName, selectedPad, activeBank, sel
     pianoStep = step;
     playingPatternBar = patternBar;
     if (mode === 'piano') paintPianoCursor();
+    if (mode === 'slices') slices.mark(step, patternBar);
     if (mode === 'song' && barChanged) paintSongCursor();
   }
 
@@ -360,6 +363,7 @@ export function connectArranger({ project, getName, selectedPad, activeBank, sel
       'Bank ' + bank + ' · Pattern ' + PATTERNS[project.active] + ' · ' + meter +
       (division === TRIPLET ? ' triplet' : ' straight') + ' · Bar ' + (editBar() + 1) + ' of ' + patternLength(project, project.active);
     if (mode === 'piano') renderPiano();
+    if (mode === 'slices') slices.render();
     if (mode === 'song') renderSong();
   }
 
@@ -369,7 +373,7 @@ export function connectArranger({ project, getName, selectedPad, activeBank, sel
     onMode(next, mode);
     mode = next;
     tabs.forEach((button) => button.setAttribute('aria-pressed', button.dataset.mode === mode));
-    ['steps', 'piano', 'song'].forEach((view) => { $(view + '-view').hidden = view !== mode; });
+    ['steps', 'piano', 'slices', 'song'].forEach((view) => { $(view + '-view').hidden = view !== mode; });
     $('seq-pattern-deck').hidden = mode === 'song';
     render();
   }));
@@ -386,7 +390,10 @@ export function connectArranger({ project, getName, selectedPad, activeBank, sel
     setNote(pianoContext(), selectedNote.key, selectedNote.tick, true);
     renderPiano();
   });
-  return { render, mark, isSong: () => mode === 'song', clearNotes: (pattern) => {
+  return { render, mark, openSlices(group) {
+    tabs.find((tab) => tab.dataset.mode === 'slices').click();
+    slices.open(group);
+  }, isSong: () => mode === 'song', clearNotes: (pattern) => {
     selectedNote = undefined;
     project.notes[pattern] = blankNotes();
     render();

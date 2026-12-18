@@ -21,7 +21,7 @@ export function sliceChokeGroup(choice, destinations, settings) {
   return { group, full: !group };
 }
 
-export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceGroup, trim, audition, stopAudition, transfer, applyTempo, inset, toView, waveformFraction, tempo, beatsPerBar, onAssignMode, playTrim, onAudioError, onCutsChange }) {
+export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceGroup, trim, audition, stopAudition, transfer, applyTempo, inset, toView, waveformFraction, tempo, beatsPerBar, onAssignMode, playTrim, onAudioError, onCutsChange, sendToRoll }) {
   const $ = (id) => document.getElementById(id);
   const cache = new WeakMap();
   let sample;
@@ -282,6 +282,7 @@ export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceG
     }
     const destinations = sliceDestinations(origin, bank, Number(startPad.value), parts.length);
     $('chop-assign').disabled = !destinations.length;
+    $('chop-slice-roll').disabled = parts.length < 2;
     startPad.disabled = !open;
     $('slice-choke-control').hidden = parts.length < 2;
     const route = $('chop-route');
@@ -480,6 +481,11 @@ export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceG
       }
       send(parts, destinations);
     }
+  });
+  $('chop-slice-roll').addEventListener('click', () => {
+    if (!open || !sample) return;
+    const parts = regions();
+    if (parts.length >= 2) sendToRoll(sample, parts, trim(), pad());
   });
   $('chop-confirm').addEventListener('close', () => {
     const plan = target;

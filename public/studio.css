@@ -1682,3 +1682,21 @@ dialog { max-width: min(calc(430px * var(--window-size-scale)), calc((100vw - 28
 .performance-controls label { display: flex; align-items: center; gap: 8px; min-height: 32px; }
 .hide-pad-waves #pads .pad-wave { display: none; }
 .compact-pad-wave #sample-timeline[data-preview-mode="pad"] #waveform { height: clamp(100px, 16vh, 144px); }
+
+/* Slice Roll uses the sequencer's ruler and scroll behavior. */
+.seq-views { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 640px) { .seq-views { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+#slice-roll-grid {
+  display: grid; grid-auto-rows: 38px; grid-template-columns: 108px repeat(var(--step-count), minmax(var(--seq-cell), 1fr));
+  gap: var(--seq-grid-gap); min-width: max-content;
+}
+#slice-roll-grid button { zoom: 1; }
+#slice-roll-grid .seq-track { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#slice-roll-grid .step { min-height: 0; }
+#slice-roll-grid .slice-tail { background: var(--selected); }
+#slice-roll-grid .slice-selected { outline: 2px solid var(--accent-edge); outline-offset: -2px; }
+#slice-roll-grid .slice-tail .slice-tail-fill { display: block; height: 6px; background: var(--accent-edge); }
+#slice-roll-grid .slice-start { font: 700 10px var(--mono); }
+#slice-roll-scroll { max-height: 55vh; }
+#slices-view .piano-controls input { width: 6ch; }
+#slice-roll-source { max-width: min(72vw, 320px); }

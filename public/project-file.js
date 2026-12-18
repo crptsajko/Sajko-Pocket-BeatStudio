@@ -55,7 +55,7 @@ function validFx(fx) {
 
 function note(value) {
   return object(value) && integer(value.pad, 0, PAD_COUNT - 1) && integer(value.key, 0, 127) &&
-    between(value.velocity, 1, 100) && optional(value.oneShot, bool) &&
+    between(value.velocity, 1, 100) && optional(value.oneShot, bool) && optional(value.sliceRoll, bool) &&
     (value.ticks === undefined ? integer(value.length, 1, 64) : integer(value.ticks, 1, 64));
 }
 
@@ -93,6 +93,13 @@ function validProject(data) {
     optional(data.countIn, (n) => integer(n, 0, 2)) && optional(data.clickVolume, (n) => between(n, 0, 100)) &&
     optional(data.mix, (mix) => object(mix) && validFx(mix.master) && object(mix.pads) &&
       Object.entries(mix.pads).every(([key, fx]) => isSlot(key) && validFx(fx)));
+}
+
+function sliceDetails(slice) {
+  if (object(slice) && typeof slice.group === 'string' && /^[a-z0-9-]{1,80}$/i.test(slice.group) &&
+    integer(slice.index, 0, 31) && text(slice.name, 400)) {
+    return { group: slice.group, index: slice.index, name: slice.name };
+  }
 }
 
 function sourceDetails(source) {
@@ -144,7 +151,7 @@ export function writeProjectFile(project) {
       if (length > MAX_PROJECT_FILE) throw new Error('This project is too large for a portable file (64 MB limit).');
       parts.push(channelBytes(channel));
     }
-    entries.push({ pad: Number(key), name, rate, frames, channels: channels.length, source: sourceDetails(source), ...(empty === true && { empty: true }),
+    entries.push({ pad: Number(key), name, rate, frames, channels: channels.length, source: sourceDetails(source), slice: sliceDetails(sample.slice), ...(empty === true && { empty: true }),
       ...(Number(key) === DRAFT_ASSET && { settings: draft.settings }) });
   }
   const header = new TextEncoder().encode(JSON.stringify({ data, entries }));
@@ -189,7 +196,8 @@ export function readProjectFile(buffer) {
       offset += entry.frames * 4;
     }
     const source = sourceDetails(entry.source);
-    const sample = { name: entry.name, rate: entry.rate, channels, ...(entry.empty === true && { empty: true }), ...(source && { source }) };
+    const slice = sliceDetails(entry.slice);
+    const sample = { name: entry.name, rate: entry.rate, channels, ...(entry.empty === true && { empty: true }), ...(source && { source }), ...(slice && { slice }) };
     if (isDraft) draft = { sample, settings: entry.settings };
     else samples[entry.pad] = sample;
   }

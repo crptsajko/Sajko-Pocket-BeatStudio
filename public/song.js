@@ -137,6 +137,7 @@ export function noteSettings(settings, note, bpm) {
   return note ? {
     ...settings, pitch: settings.pitch + note.key - 60,
     volume: settings.volume * note.velocity / 100,
+    ...(note.sliceRoll && { loop: true }),
     ...(note.oneShot ? {} : { gate: noteTicks(note) * 60 / (TICKS_PER_QUARTER * bpm) }),
   } : settings;
 }
