@@ -7,14 +7,17 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.58-library.1">
-  <script type="module" src="studio.js?v=0.14.58-library.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.59-layout.1">
+  <script type="module" src="studio.js?v=0.14.59-layout.1"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="top-inner">
       <div class="brand"><img src="mark.svg?v=sajko.1" width="36" height="36" alt=""><span>SAJKO <small>Pocket BeatStudio</small></span></div>
-      <label class="project-title" data-project-file-action hidden><input id="project-name" maxlength="48" aria-label="Project name" title="Click to rename project" value="Untitled beat" autocomplete="off" spellcheck="false"></label>
+      <div class="project-identity" data-project-file-action hidden>
+        <label class="project-title"><input id="project-name" maxlength="48" aria-label="Project name" title="Click to rename project" value="Untitled beat" autocomplete="off" spellcheck="false"></label>
+        <button type="button" class="export" id="export"><span data-icon="download"></span> Export audio</button>
+      </div>
       <nav class="header-actions file-bar" aria-label="Application menu">
         <details id="file-menu"><summary class="secondary">File ▾</summary>
           <div class="file-menu-panel">
@@ -43,7 +46,6 @@
       </nav>
       <div class="header-actions" id="studio-actions" hidden>
         <button type="button" id="find-sample" class="secondary find-launch"><span data-icon="wave"></span> Import Sample</button>
-        <button type="button" class="export" id="export"><span data-icon="download"></span> Export audio</button>
       </div>
     </div>
   </header>
@@ -278,6 +280,7 @@
     </section>
         <div id="pads-home"><div id="pad-performance-surface">
         <div class="repeat-controls" role="group" aria-label="Note Repeat controls">
+            <div class="pad-bank-shortcut" role="group" aria-label="Pad bank"><span>PAD BANK</span><div id="pad-banks"></div></div>
             <button type="button" class="secondary" id="note-repeat" aria-pressed="false" aria-describedby="repeat-hint">Note Repeat</button>
             <label for="repeat-rate" class="deck-label repeat-setting">Rate
             <select id="repeat-rate">
@@ -294,6 +297,10 @@
             </select></label>
             <button type="button" class="secondary" id="scale-open">Pad scale</button>
             <button type="button" class="secondary" id="personal-open">My sounds</button>
+        </div>
+        <div class="pad-sound-shortcuts" role="group" aria-label="Find sounds">
+          <button type="button" class="secondary" id="pad-sound-packs">Sound Packs</button>
+          <button type="button" class="secondary" id="pad-import-sample"><span data-icon="wave"></span> Import Sample</button>
         </div>
         <p id="repeat-hint" class="repeat-hint" hidden>Hold a pad or its key to repeat. Arm Record to capture the hits.</p>
         <div class="pad-performance">

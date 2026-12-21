@@ -350,6 +350,14 @@ async function initializeStudio() {
     $('banks').append(node);
     return node;
   });
+  const performanceBankButtons = BANKS.map((letter, index) => {
+    const node = button('bank-button', 'Bank ' + letter, () => selectBank(index));
+    node.textContent = letter;
+    $('pad-banks').append(node);
+    return node;
+  });
+  $('pad-sound-packs').addEventListener('click', () => $('kit-library').click());
+  $('pad-import-sample').addEventListener('click', () => $('find-sample').click());
   const pageButtons = [...document.querySelectorAll('[data-page]')];
   function showPage(next) {
     if (['pads', 'sequence'].includes(page) && !['pads', 'sequence'].includes(next)) {
@@ -651,7 +659,7 @@ async function initializeStudio() {
     $('pad-display-id').textContent = padLabel(selected);
     $('pad-display-name').textContent = getName(selected);
     $('pad-display').setAttribute('aria-label', 'Select pad · ' + padLabel(selected) + ' · ' + getName(selected));
-    bankButtons.forEach((node, index) => node.setAttribute('aria-pressed', index === bank));
+    for (const buttons of [bankButtons, performanceBankButtons]) buttons.forEach((node, index) => node.setAttribute('aria-pressed', index === bank));
     padButtons.forEach((node, slot) => {
       const pad = bank * BANK_SIZE + slot;
       const name = getName(pad);

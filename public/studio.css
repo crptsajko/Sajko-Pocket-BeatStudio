@@ -2086,3 +2086,19 @@ label:has(> input[type="checkbox"]:checked) {
 .sample-tag-chips button[aria-pressed="true"] { border-color: var(--accent, #f4c36b); box-shadow: inset 0 -2px var(--accent, #f4c36b); }
 #import-tags { display: block; width: 100%; }
 #import-filters-reset { margin-top: .5rem; }
+
+/* Project export and pad controls stay beside their related workspace. */
+.project-identity { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.project-identity[hidden] { display: none; }
+.project-identity .project-title { flex: 0 1 170px; min-width: 85px; }
+.project-identity #export { flex: 0 0 auto; }
+.pad-bank-shortcut, #pad-banks, .pad-sound-shortcuts { display: flex; align-items: center; gap: 5px; }
+.pad-bank-shortcut { flex-wrap: wrap; }
+.pad-bank-shortcut > span { color: var(--muted); font: 10px var(--mono); letter-spacing: .08em; }
+.pad-sound-shortcuts { flex-wrap: wrap; margin: 6px 0; }
+.pad-sound-shortcuts button { min-height: 40px; }
+@media (max-width: 680px) {
+  .project-identity { flex: 1 1 100%; }
+  .project-identity .project-title { flex: 1 1 auto; max-width: none; }
+  .pad-bank-shortcut .bank-button { min-width: 36px; min-height: 40px; }
+}
