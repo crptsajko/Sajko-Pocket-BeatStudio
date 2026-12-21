@@ -1,3 +1,4 @@
+import { hitOptions, validHitOptions, secondsForTicks } from './creative.js?v=creative.4';
 import { PAD_COUNT } from './banks.js';
 import { MAX_NOTE_TICKS, MAX_SEQUENCE_BARS, rhythmFor, tickTime, TICKS_PER_QUARTER } from './rhythm.js';
 
@@ -12,10 +13,11 @@ export function stepGroove(project, pattern, bar, tick, pad) {
   return project.stepGroove?.[key(pattern, bar, tick, pad)];
 }
 
-export function setStepGroove(project, pattern, bar, tick, pad, offset, repeats, velocity = 100, delay = 0, gate = 0, loop = false) {
+export function setStepGroove(project, pattern, bar, tick, pad, offset, repeats, velocity = 100, delay = 0, gate = 0, loop = false, options) {
   const id = key(pattern, bar, tick, pad);
-  if (offset || repeats > 1 || velocity !== 100 || delay || gate) (project.stepGroove ??= {})[id] = {
-    offset, repeats, ...(velocity !== 100 && { velocity }), ...(delay && { delay }), ...(gate && { gate }), ...(loop && { loop }),
+  const creative = hitOptions(options);
+  if (offset || repeats > 1 || velocity !== 100 || delay || gate || Object.keys(creative).length) (project.stepGroove ??= {})[id] = {
+    ...creative, offset, repeats, ...(velocity !== 100 && { velocity }), ...(delay && { delay }), ...(gate && { gate }), ...(loop && { loop }),
   };
   else if (project.stepGroove) delete project.stepGroove[id];
 }
@@ -29,13 +31,13 @@ export function replacePatternGroove(project, target, source) {
   }
 }
 
-export function validStepGroove(values, extended = false) {
+export function validStepGroove(values, extended = false, patterns = 4) {
   return Boolean(values && typeof values === 'object' && !Array.isArray(values) &&
     Object.entries(values).every(([id, value]) => {
-      if (!/^[0-3]:(0|[1-9]\d?):(0|[1-9]\d?):(0|[1-9]\d?)$/.test(id)) return false;
-      const [, bar, tick, pad] = id.split(':').map(Number);
-      return bar < (extended ? MAX_SEQUENCE_BARS : 4) && tick < 60 && (tick % 3 === 0 || tick % 4 === 0) && pad < PAD_COUNT &&
-        value && bounded(value.offset, -MAX_NUDGE_MS, MAX_NUDGE_MS) && bounded(value.repeats, 1, 4) &&
+      if (!/^[0-7]:(0|[1-9]\d?):(0|[1-9]\d?):(0|[1-9]\d?)$/.test(id)) return false;
+      const [pattern, bar, tick, pad] = id.split(':').map(Number);
+      return pattern < patterns && bar < (extended ? MAX_SEQUENCE_BARS : 4) && tick < 60 && (tick % 3 === 0 || tick % 4 === 0) && pad < PAD_COUNT &&
+        value && validHitOptions(value) && bounded(value.offset, -MAX_NUDGE_MS, MAX_NUDGE_MS) && bounded(value.repeats, 1, 4) &&
         (value.velocity === undefined || bounded(value.velocity, 1, 100)) &&
         (value.delay === undefined || validRecordDelay(value.delay)) &&
         (value.gate === undefined || (extended && bounded(value.gate, 1, MAX_NOTE_TICKS))) &&
@@ -47,7 +49,7 @@ export function validStepGroove(values, extended = false) {
 // and distribute retriggers through the resulting step, without crossing its end.
 export function hitOffsets(project, tick, groove, note) {
   const delay = note?.delay ?? groove?.delay ?? 0;
-  if (!groove && !delay) return ON_GRID;
+  if (!groove && !delay && !(note?.repeats > 1)) return ON_GRID;
   const rhythm = rhythmFor(project);
   const at = tickTime(tick, project.bpm, project.swing);
   // Off-grid hits keep playing after a grid change. Use their original subdivision.
@@ -57,15 +59,15 @@ export function hitOffsets(project, tick, groove, note) {
   const raw = delay * 60 / (project.bpm * TICKS_PER_QUARTER);
   const start = delay ? Math.min(Math.max(0, barEnd - at - 0.0001), raw) :
     Math.max(-at, Math.min(span / 2, (groove?.offset ?? 0) / 1000));
-  const repeats = groove?.repeats ?? 1;
+  const repeats = note?.repeats ?? groove?.repeats ?? 1;
   const end = Math.min(barEnd - at, Math.max(start + 0.0001, span));
   return Array.from({ length: repeats }, (_, i) => start + (end - start) * i / repeats);
 }
 
 // Apply only to this scheduled hit; the pad mix remains unchanged.
 export function stepHitSettings(settings, groove, bpm = 120) {
-  return !groove || (groove.velocity === undefined && !groove.gate) ? settings : {
-    ...settings, ...(groove.velocity !== undefined && { hitVelocity: groove.velocity }),
+  return !groove ? settings : {
+    ...settings, ...hitOptions(groove), ...(groove.pan !== undefined && { hitPan: groove.pan }), ...(groove.clipGate && { clipSeconds: secondsForTicks(groove.clipGate, bpm) }), ...(groove.velocity !== undefined && { hitVelocity: groove.velocity }),
     ...(groove.gate && { gate: groove.gate * 60 / (bpm * TICKS_PER_QUARTER) }),
     ...(groove.loop && { loop: true }),
   };

@@ -1,23 +1,24 @@
-import { appendNoteWave, appendSongPreview } from './clip-preview.js?v=clip.1';
+import { bindHitCard } from './creative-ui.js?v=creative.4';
+import { appendNoteWave, appendSongPreview } from './clip-preview.js?v=creative.4';
 import { bindRollPresses } from './performance-recording.js';
 import { rhythmFor, noteTicks, TRIPLET } from './rhythm.js';
-import { connectSliceRoll } from './slice-roll.js?v=grow.1';
+import { connectSliceRoll } from './slice-roll.js?v=creative.4';
 import { padSlots, padLabel } from './banks.js';
-import { BARS, LANES, blankNotes, notesAt, patternLength, visibleNotesByBar } from './song.js?v=perf.1';
-import { clamp, PATTERNS } from './audio.js?v=groove.1';
-import { appendBeatRuler, viewStepWindow, bindGridArrows, moveSongBlock, revealCell, songBlocks } from './sequence-grid.js?v=grow.1';
+import { BARS, LANES, blankNotes, notesAt, patternLength, visibleNotesByBar, patternBeatsForLane, songBlocksForLane } from './song.js?v=creative.4';
+import { clamp, PATTERNS } from './audio.js?v=creative.4';
+import { appendBeatRuler, viewStepWindow, bindGridArrows, moveSongBlock, revealCell } from './sequence-grid.js?v=creative.4';
 
 const KEYS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const color = (index) => 'var(--pad-' + (index + 1) + ')';
 const noteLabel = (note) => KEYS[note % 12] + (Math.floor(note / 12) - 1);
 
-export function connectArranger({ project, getName, hasSound, getSample, peaksFor, selectedPad, activeBank, selectPad, onChange, onMode, listen, perform, editBar, goToBar, announce, openSliceSource }) {
+export function connectArranger({ project, getName, hasSound, getSample, peaksFor, selectedPad, activeBank, selectPad, onChange, onMode, listen, perform, editBar, goToBar, announce, openSliceSource, editHit }) {
   const $ = (id) => document.getElementById(id);
   const tabs = [...document.querySelectorAll('[data-mode]')];
   const timeline = $('song-grid');
   const piano = $('piano-grid');
   const palette = $('song-palette');
-  const slices = connectSliceRoll({ project, getName, hasSound, getSample, peaksFor, activeBank, editBar, goToBar, listen, perform, onChange, openSource: openSliceSource });
+  const slices = connectSliceRoll({ project, getName, hasSound, getSample, peaksFor, activeBank, editBar, goToBar, listen, perform, onChange, openSource: openSliceSource, editHit });
   bindGridArrows(piano, 'note-key', 'piano-step');
   bindRollPresses(piano, '[data-play-key]', (button) => ({
     pad: selectedPad(), key: Number(button.dataset.playKey), velocity: 85,
@@ -36,17 +37,21 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
   let songTool = 'place';
   let paintPattern = 0;
   let moveSource;
+  let resizeSource;
+  const resizeForm = $('song-resize');
+  const resizeBeats = $('song-clip-beats');
   let drag;
   let suppressClick = false;
 
   function songHint() {
-    $('song-hint').textContent = songTool === 'erase' ? 'Tap a filled cell to erase one bar.' :
+    $('song-hint').textContent = songTool === 'resize' ? 'Tap a clip and edit its beat length.' : songTool === 'erase' ? 'Tap a filled cell to erase a clip or legacy bar.' :
       songTool === 'move' ? (moveSource ? 'Now tap a destination.' : 'Drag a block, or tap it and then tap a destination.') :
       'Tap an empty bar to place pattern ' + PATTERNS[paintPattern] + '. Play and export use Song.';
   }
 
   const tools = [...PATTERNS.map((name, index) => ({ label: name, tool: 'place', index, aria: 'Place pattern ' + name })),
-    { label: 'Move', tool: 'move', aria: 'Move a song block' }, { label: 'Erase bar', tool: 'erase', aria: 'Erase a song bar' }];
+    { label: 'Move', tool: 'move', aria: 'Move a song block' }, { label: 'Erase', tool: 'erase', aria: 'Erase a song clip or bar' },
+    { label: 'Resize', tool: 'resize', aria: 'Resize clip in beats' }];
   const paletteButtons = tools.map(({ label, tool, index, aria }, i) => {
     const node = document.createElement('button');
     node.type = 'button';
@@ -58,7 +63,7 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
     node.addEventListener('click', () => {
       songTool = tool;
       if (tool === 'place') paintPattern = index;
-      moveSource = undefined;
+      moveSource = resizeSource = undefined;
       paletteButtons.forEach((item) => item.setAttribute('aria-pressed', item === node));
       renderSong();
     });
@@ -67,7 +72,7 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
   });
 
   function blocks(lane) {
-    return songBlocks(project.song[lane], (pattern) => patternLength(project, pattern));
+    return songBlocksForLane(project, lane);
   }
 
   function blockAt(lane, bar) {
@@ -125,7 +130,11 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
       announce('That block needs ' + source.length + ' free bar' + (source.length === 1 ? '.' : 's.'));
       return;
     }
-    moveSource = undefined;
+    if (source.beats) {
+      delete project.songCuts[source.lane + ':' + source.start];
+      project.songCuts[lane + ':' + bar] = source.beats;
+    }
+    moveSource = resizeSource = undefined;
     onChange();
     renderSong();
   }
@@ -140,22 +149,63 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
       } else announce('Choose a filled block first.');
       return;
     }
+    if (songTool === 'resize') {
+      resizeSource = blockAt(lane, bar);
+      renderSong();
+      return;
+    }
     if (songTool === 'erase') {
       if (row[bar] < 0) return;
-      row[bar] = -1;
+      const clip = blockAt(lane, bar);
+      if (clip.beats) {
+        row.fill(-1, clip.start, clip.start + clip.length);
+        delete project.songCuts[lane + ':' + clip.start];
+      } else row[bar] = -1;
     } else {
-      const length = patternLength(project, paintPattern);
+      const beats = patternBeatsForLane(project, paintPattern, lane);
+      if (!beats) { announce('This pattern has no notes on that track.'); return; }
+      const length = Math.ceil(beats / rhythmFor(project).pulses.length);
       if (bar + length > BARS || row.slice(bar, bar + length).some((value) => value !== -1)) {
         announce('Choose ' + length + ' consecutive empty bar' + (length === 1 ? '.' : 's.'));
         return;
       }
       row.fill(paintPattern, bar, bar + length);
+      (project.songCuts ??= {})[lane + ':' + bar] = beats;
     }
     onChange();
     renderSong();
   }
 
+  function resizeClip(clip, beats) {
+    const perBar = rhythmFor(project).pulses.length;
+    const max = Math.min(patternLength(project, clip.pattern), BARS - clip.start) * perBar;
+    if (!Number.isInteger(beats) || beats < 1 || beats > max) return;
+    const row = project.song[clip.lane];
+    const next = Math.ceil(beats / perBar);
+    if (next > clip.length && row.slice(clip.start + clip.length, clip.start + next).some((id) => id !== -1)) {
+      announce('The next clip blocks that length.');
+      return;
+    }
+    row.fill(-1, clip.start, clip.start + clip.length);
+    row.fill(clip.pattern, clip.start, clip.start + next);
+    (project.songCuts ??= {})[clip.lane + ':' + clip.start] = beats;
+    resizeSource = { ...clip, beats, length: next };
+    onChange();
+    renderSong();
+  }
+
+  resizeForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (resizeSource) resizeClip(resizeSource, resizeBeats.valueAsNumber);
+  });
+
   function renderSong() {
+    resizeForm.hidden = !resizeSource;
+    if (resizeSource) {
+      const pulses = rhythmFor(project).pulses.length;
+      resizeBeats.max = Math.min(patternLength(project, resizeSource.pattern), BARS - resizeSource.start) * pulses;
+      resizeBeats.value = resizeSource.beats ?? resizeSource.length * pulses;
+    }
     const fragment = document.createDocumentFragment();
     const focused = timeline.contains(document.activeElement) ? document.activeElement.dataset : {};
     const gutter = document.createElement('span');
@@ -196,7 +246,8 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
         });
         fragment.append(cell);
       }
-      for (const { start, length, pattern } of blocks(lane)) {
+      for (const clip of blocks(lane)) {
+        const { start, length, pattern, beats } = clip;
         const block = document.createElement('span');
         block.className = 'seq-song-block';
         if (moveSource?.lane === lane && moveSource.start === start) block.classList.add('moving');
@@ -207,8 +258,30 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
         label.textContent = PATTERNS[pattern];
         label.className = 'seq-pattern-label';
         block.append(label);
-        if (!appendSongPreview(block, project, lane, start, length, pattern)) continue;
-        block.setAttribute('aria-hidden', 'true');
+        if (!appendSongPreview(block, project, lane, start, length, pattern, beats) && !beats) continue;
+        if (songTool === 'resize') {
+          const handle = document.createElement('button');
+          handle.type = 'button';
+          handle.className = 'song-resize-handle';
+          handle.setAttribute('aria-label', 'Resize pattern ' + PATTERNS[pattern] + ' at bar ' + (start + 1));
+          let origin;
+          handle.addEventListener('pointerdown', (event) => {
+            event.stopPropagation();
+            origin = event.clientX;
+            handle.setPointerCapture(event.pointerId);
+          });
+          handle.addEventListener('pointerup', (event) => {
+            if (origin === undefined) return;
+            const perBar = rhythmFor(project).pulses.length;
+            const barWidth = timeline.querySelector('[data-lane][data-slot]').getBoundingClientRect().width;
+            const delta = Math.round((event.clientX - origin) / barWidth * perBar);
+            origin = undefined;
+            if (delta) resizeClip(clip, (beats ?? length * perBar) + delta);
+          });
+          handle.addEventListener('click', () => { resizeSource = clip; renderSong(); });
+          block.append(handle);
+        }
+        if (songTool !== 'resize') block.setAttribute('aria-hidden', 'true');
         fragment.append(block);
       }
     });
@@ -271,7 +344,7 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
     if (selectedNote && Object.keys(context).some((key) => context[key] !== selectedNote[key])) selectedNote = undefined;
     const note = selectedNote && noteAt(context, selectedNote.key, selectedNote.tick).entry;
     $('piano-start-step').max = rhythmFor(project).steps.length;
-    $('piano-start-step').disabled = $('piano-apply').disabled = !note;
+    $('piano-start-step').disabled = $('piano-apply').disabled = $('piano-card').disabled = !note;
     $('piano-snap').disabled = !note || (!note.delay && selectedNote.tick % rhythmFor(project).division === 0);
     $('piano-selection').value = note ? noteLabel(note.key) + ' · velocity ' + note.velocity :
       pianoTool === 'erase' ? 'Tap any part of a note to erase it.' :
@@ -529,6 +602,30 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
     changePianoNote(selectedNote, selectedNote.key, nearest.tick, noteTicks(current), current.velocity, false, true);
     renderPiano();
   });
+  function openPianoCard(context, key, tick) {
+    const { entry } = noteAt(context, key, tick);
+    if (!entry) return false;
+    editHit(context.pad, entry, (options) => {
+      for (const field of ['chance', 'tune', 'pan', 'cutoff', 'sliceIndex']) delete entry[field];
+      Object.assign(entry, options);
+      renderPiano();
+    }, (getSample(context.pad)?.loopSlices?.bounds.length ?? 1) - 1);
+    return true;
+  }
+  $('piano-card').addEventListener('click', () => {
+    if (selectedNote) openPianoCard(selectedNote, selectedNote.key, selectedNote.tick);
+  });
+  bindHitCard(piano, 'button.seq-note', (cell) => {
+    const context = { ...pianoContext(), bar: Number(cell.dataset.bar) };
+    const key = Number(cell.dataset.noteKey);
+    const rhythm = rhythmFor(project);
+    const tick = rhythm.steps[Number(cell.dataset.pianoStep)].tick;
+    const match = visibleNotesByBar(project, context.pattern, [context.bar], rhythm,
+      (note) => !note.sliceRoll && note.pad === context.pad && note.key === key).get(context.bar)
+      .findLast((item) => item.tick < tick + rhythm.division && item.tick + noteTicks(item.note) > tick);
+    return Boolean(match && openPianoCard({ ...context, bar: match.originBar }, key, match.originTick));
+  });
+
   $('piano-apply').addEventListener('click', () => {
     if (!selectedNote || !$('piano-start-step').validity.valid || !$('piano-start-step').value) return;
     const rhythm = rhythmFor(project);

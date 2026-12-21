@@ -31,7 +31,10 @@ export function editingRegion(sample, start, end) {
 
 export function editWave(sample, start, end, operation, fadeMs = 15) {
   const { first, last } = editingRegion(sample, start, end);
-  if (operation === 'crop') return { ...sample, channels: sample.channels.map((data) => data.slice(first, last)) };
+  if (operation === 'crop') {
+    const { loopSlices, ...audio } = sample;
+    return { ...audio, channels: sample.channels.map((data) => data.slice(first, last)) };
+  }
   if (operation === 'normalize') {
     let peak = 0;
     for (const data of sample.channels) {

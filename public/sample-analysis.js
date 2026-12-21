@@ -137,6 +137,6 @@ export function extractSlice(sample, region, index) {
   const first = Math.round(region.start * size);
   const last = Math.round(region.end * size);
   const name = sample.name.slice(0, 54) + ' / ' + String(index + 1).padStart(2, '0');
-  const { slice, cutSource, ...audio } = sample;
+  const { slice, cutSource, loopSlices, ...audio } = sample;
   return { ...audio, name, channels: sample.channels.map((channel) => channel.slice(first, last)) };
 }

@@ -1,17 +1,24 @@
-import { hitOffsets } from './step-groove.js';
-import { eachEvent, patternLength, songBars } from './song.js?v=groove.1';
+import { playsHit } from './creative.js?v=creative.4';
+import { hitOffsets } from './step-groove.js?v=creative.4';
+import { eachEvent, patternLength, songBars, songEndTick, songBlocksForLane, LANES } from './song.js?v=creative.4';
 import { rhythmFor, tickTime, noteTicks, TICKS_PER_QUARTER } from './rhythm.js';
 import { padLabel } from './banks.js';
 
-export function audioEvents(project, song, visit) {
+export function audioEvents(project, song, visit, honorChance = false) {
   const bars = song ? songBars(project) : patternLength(project, project.active);
   const rhythm = rhythmFor(project);
+  const clips = song && project.songCuts ? LANES.map((_, lane) => songBlocksForLane(project, lane)) : undefined;
   for (let bar = 0; bar < bars; bar++) {
     for (const { tick } of rhythm.events) {
-      eachEvent(project, song ? bar : -1, 0, (pad, note, groove) => groove ? visit(pad, note, bar, tick, groove) : visit(pad, note, bar, tick), tick, bar);
+      eachEvent(project, song ? bar : -1, 0, (pad, note, groove) => {
+        if (!honorChance || playsHit(note ?? groove, bar, tick, pad, 0, note?.key)) {
+          if (groove) visit(pad, note, bar, tick, groove);
+          else visit(pad, note, bar, tick);
+        }
+      }, tick, bar, clips);
     }
   }
-  return bars * rhythm.ticks;
+  return song ? songEndTick(project) : bars * rhythm.ticks;
 }
 
 const ascii = (str) => Array.from(str, (c) => c.charCodeAt(0));
@@ -54,16 +61,16 @@ export function encodeMidi(project, song, getName) {
   const rhythm = rhythmFor(project);
   const duration = audioEvents(project, song, (pad, note, bar, tick, groove) => {
     const time = tickTime(tick, project.bpm, project.swing);
-    const key = note?.key ?? (36 + pad % 16);
+    const key = note ? Math.max(0, Math.min(127, note.key + (note.tune ?? 0))) : (36 + pad % 16);
     const channel = note ? (pad % 15 >= 9 ? pad % 15 + 1 : pad % 15) : 9;
     const velocity = note ? Math.max(1, Math.min(127, Math.round(note.velocity * 1.27))) : (groove?.velocity ?? 100);
-    const length = Math.round((note ? (note.oneShot ? 3 : noteTicks(note)) : (groove?.gate ?? 3)) * ppq / TICKS_PER_QUARTER);
+    const length = Math.round((note ? (note.oneShot ? 3 : noteTicks(note)) : (groove?.gate ?? Math.min(3, groove?.clipGate ?? 3))) * ppq / TICKS_PER_QUARTER);
     if (!tracks.has(pad)) tracks.set(pad, []);
     for (const offset of hitOffsets(project, tick, groove, note)) {
       const at = Math.round((bar * rhythm.ticks / TICKS_PER_QUARTER + (time + offset) * project.bpm / 60) * ppq);
       tracks.get(pad).push({ at, channel, key, velocity, length });
     }
-  }) * ppq / TICKS_PER_QUARTER;
+  }, true) * ppq / TICKS_PER_QUARTER;
   const chunk = (events) => ascii('MTrk').concat(be(events.length, 4), events);
   const [num, den] = rhythm.meter.split('/').map(Number);
   const conductor = chunk([0, 255, 81, 3, ...be(Math.round(60000000 / project.bpm), 3),

@@ -439,6 +439,23 @@ export function createMixGraph(context, destination, project, preMaster = false,
   const rack = makeRack(context);
   const master = context.createGain();
   rack.output.connect(master).connect(destination);
+  let performer;
+  function performanceFx(point, at = context.currentTime) {
+    if (!point && !performer) return;
+    if (!performer) {
+      const filter = context.createBiquadFilter();
+      const wet = context.createGain();
+      const room = context.createConvolver();
+      room.buffer = impulse(context, 'room', 700);
+      master.disconnect(destination);
+      master.connect(filter).connect(destination);
+      filter.connect(room).connect(wet).connect(destination);
+      performer = { filter, wet };
+    }
+    const [x = 100, y = 0] = point ?? [];
+    performer.filter.frequency.setTargetAtTime(Math.min(context.sampleRate * .49, 80 * 250 ** (x / 100)), at, .012);
+    performer.wet.gain.setTargetAtTime(y / 200, at, .012);
+  }
   const channels = new Map();
   let masterMeter;
   let spectrum;
@@ -489,6 +506,12 @@ export function createMixGraph(context, destination, project, preMaster = false,
 
   updateMaster();
   return {
+    output: master, performanceFx,
+    resetPerformance() {
+      if (!performer) return;
+      for (const param of [performer.filter.frequency, performer.wet.gain]) param.cancelScheduledValues(context.currentTime);
+      performanceFx(null);
+    },
     monitor: master,
     pad(pad) {
       if (!channels.has(pad)) {

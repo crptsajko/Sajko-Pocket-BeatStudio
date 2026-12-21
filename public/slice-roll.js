@@ -1,9 +1,11 @@
-import { appendNoteWave } from './clip-preview.js';
+import { bindHitCard } from './creative-ui.js?v=creative.4';
+import { hitOptions } from './creative.js?v=creative.4';
+import { appendNoteWave } from './clip-preview.js?v=creative.4';
 import { bindRollPresses } from './performance-recording.js';
 import { BANKS, padLabel, padSlots } from './banks.js';
-import { notesAt, patternLength, visibleNotesByBar } from './song.js?v=perf.1';
+import { notesAt, patternLength, visibleNotesByBar } from './song.js?v=creative.4';
 import { noteTicks, rhythmFor } from './rhythm.js';
-import { appendBeatRuler, viewStepWindow, bindGridArrows, revealCell } from './sequence-grid.js?v=grow.1';
+import { appendBeatRuler, viewStepWindow, bindGridArrows, revealCell } from './sequence-grid.js?v=creative.4';
 
 // Muted/cleared pads may still be used by an existing pattern. Keep those slots reserved.
 export function freeSlicePads(project, preferredBank, sourcePad, hasSound, count) {
@@ -24,7 +26,7 @@ export function freeSlicePads(project, preferredBank, sourcePad, hasSound, count
 const bounded = (value, fallback, min, max) =>
   Math.max(min, Math.min(max, Number.isFinite(value) ? Math.round(value) : fallback));
 
-export function editSliceNote(project, { pattern, bar, pad, tick, from, length, pitch, velocity }) {
+export function editSliceNote(project, { pattern, bar, pad, tick, from, length, pitch, velocity, options }) {
   const rhythm = rhythmFor(project);
   const row = notesAt(project, pattern, tick, bar);
   const previous = from === undefined ? null : notesAt(project, pattern, from, bar);
@@ -33,6 +35,8 @@ export function editSliceNote(project, { pattern, bar, pad, tick, from, length, 
   if (from !== undefined && (old < 0 || (from !== tick && target >= 0))) return null;
   const delay = from === tick ? previous?.[old]?.delay : undefined;
   const note = {
+    ...hitOptions(options ?? previous?.[old]),
+    ...((options ?? previous?.[old])?.repeats > 1 && { repeats: (options ?? previous[old]).repeats }),
     ...(delay && { delay }),
     pad, key: 60 + bounded(pitch, 0, -24, 24),
     ticks: bounded(length, 12, 1, (from === undefined ? 1 : patternLength(project, pattern) - bar) * rhythm.ticks - tick),
@@ -44,7 +48,7 @@ export function editSliceNote(project, { pattern, bar, pad, tick, from, length, 
   return note;
 }
 
-export function connectSliceRoll({ project, getName, hasSound, getSample, peaksFor, activeBank, editBar, goToBar, listen, perform, onChange, openSource }) {
+export function connectSliceRoll({ project, getName, hasSound, getSample, peaksFor, activeBank, editBar, goToBar, listen, perform, onChange, openSource, editHit }) {
   const $ = (id) => document.getElementById(id);
   const grid = $('slice-roll-grid');
   const sources = $('slice-roll-source');
@@ -112,7 +116,7 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
     if (selected && (selected.pattern !== pattern || selected.bar !== bar ||
       !events.get(selected.pad)?.some(({ tick }) => tick === selected.tick))) selected = undefined;
     start.max = rhythm.steps.length;
-    apply.disabled = start.disabled = $('slice-copy').disabled = !selected;
+    apply.disabled = start.disabled = $('slice-copy').disabled = $('slice-card').disabled = !selected;
     $('slice-paste').disabled = !clipboard;
     $('slice-paste').setAttribute('aria-pressed', pasting);
     $('slice-roll-snap').disabled = true;
@@ -315,12 +319,36 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
     onChange();
     render();
   });
+  function openSliceCard(pad, note) {
+    if (!note) return false;
+    editHit(pad, note, (options) => {
+      for (const field of ['chance', 'tune', 'pan', 'cutoff', 'sliceIndex']) delete note[field];
+      Object.assign(note, options);
+      render();
+    }, (getSample(pad)?.loopSlices?.bounds.length ?? 1) - 1);
+    return true;
+  }
+  $('slice-card').addEventListener('click', () => {
+    if (!selected) return;
+    const { pad, pattern, bar, tick } = selected;
+    openSliceCard(pad, notesAt(project, pattern, tick, bar).find((note) => note.sliceRoll && note.pad === pad));
+  });
+  bindHitCard(grid, 'button[aria-pressed=true][data-slice-pad]', (cell) => {
+    const { slicePad, bar, sliceStep } = cell.dataset;
+    const rhythm = rhythmFor(project);
+    const tick = rhythm.steps[Number(sliceStep)].tick;
+    const match = visibleNotesByBar(project, project.active, [Number(bar)], rhythm,
+      (note) => note.sliceRoll && note.pad === Number(slicePad)).get(Number(bar))
+      .findLast((item) => item.tick < tick + rhythm.division && item.tick + noteTicks(item.note) > tick);
+    return openSliceCard(Number(slicePad), match?.note);
+  });
+
   $('slice-copy').addEventListener('click', () => {
     if (!selected) return;
     const { pad, pattern, bar, tick } = selected;
     const note = notesAt(project, pattern, tick, bar).find((entry) => entry.sliceRoll && entry.pad === pad);
     if (!note) return;
-    clipboard = { length: noteTicks(note), pitch: note.key - 60, velocity: note.velocity };
+    clipboard = { length: noteTicks(note), pitch: note.key - 60, velocity: note.velocity, options: note };
     status.textContent = 'Note copied.';
     render();
   });

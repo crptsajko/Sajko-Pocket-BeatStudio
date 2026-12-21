@@ -1,9 +1,10 @@
-import { hitOffsets, stepHitSettings } from './step-groove.js';
+import { layerSample, playsHit, sliceSchedule } from './creative.js?v=creative.4';
+import { hitOffsets, stepHitSettings } from './step-groove.js?v=creative.4';
 import { prepareEffects } from './fx-worklet.js';
 import { rhythmFor, tickTime } from './rhythm.js';
-import { createMixGraph, activeEffects, fxReader } from './mix.js?v=fx.1';
+import { createMixGraph, activeEffects, fxReader } from './mix.js?v=creative.4';
 import { PAD_COUNT, defaultPadSettings } from './banks.js';
-import { eachEvent, noteSettings, songBars, patternLength } from './song.js?v=groove.1';
+import { eachEvent, noteSettings, songBars, patternLength, songEndTick, songBlocksForLane, automationAt, LANES } from './song.js?v=creative.4';
 
 export const BUILTIN_SOURCE = Object.freeze({
   url: 'https://github.com/crptsajko/Sajko-Pocket-BeatStudio',
@@ -12,7 +13,7 @@ export const BUILTIN_SOURCE = Object.freeze({
 });
 
 export const STEPS = 16;
-export const PATTERNS = ['A', 'B', 'C', 'D'];
+export const PATTERNS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 export const KEYS = '1234qwerasdfzxcv';
 export const DEFAULT_TRACKS = [0, 1, 2, 4];
 export const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
@@ -123,7 +124,7 @@ function startVoice(context, destination, sample, settings, at) {
   // Preview can resume within the original bounds without changing the loop boundaries.
   const fraction = Number.isFinite(settings.previewStart) ? clamp(settings.previewStart, settings.start, settings.end) : (settings.reverse ? settings.end : settings.start);
   const initial = settings.reverse ? (settings.end - fraction) / (settings.end - settings.start) : (fraction - settings.start) / (settings.end - settings.start);
-  const seconds = looping ? fullSeconds : Math.min(fullSeconds, cycle * (1 - initial) / speed);
+  const seconds = Math.min(settings.clipSeconds ?? Infinity, looping ? fullSeconds : Math.min(fullSeconds, cycle * (1 - initial) / speed));
   const startOffset = offset + cycle * initial;
   const end = at + seconds;
   const edge = Math.min(.003, seconds / 2);
@@ -137,11 +138,18 @@ function startVoice(context, destination, sample, settings, at) {
     gain.gain.linearRampToValueAtTime(0, end);
   }
   voice.connect(gain);
+  let output = gain;
+  if (settings.cutoff && settings.cutoff < 20000) {
+    const lowpass = context.createBiquadFilter();
+    lowpass.frequency.value = settings.cutoff;
+    gain.connect(lowpass);
+    output = lowpass;
+  }
   if (settings.pan) {
     const pan = context.createStereoPanner();
     pan.pan.value = settings.pan / 100;
-    gain.connect(pan).connect(destination);
-  } else gain.connect(destination);
+    output.connect(pan).connect(destination);
+  } else output.connect(destination);
   if (looping) {
     voice.loop = true;
     voice.loopStart = offset;
@@ -194,14 +202,44 @@ export function playSample(context, destination, sample, settings, at) {
   return startVoice(context, destination, sample, settings, at).source;
 }
 
-export function createPadPlayer(context, graph) {
+function playChoppedLoop(context, destination, sample, settings, at) {
+  const pieces = sliceSchedule(sample, settings.bpm, settings.sliceIndex);
+  const voices = pieces.flatMap((piece) => {
+    const available = Math.min(settings.clipSeconds ?? Infinity, settings.gate ?? Infinity) - piece.at;
+    if (available <= 0) return [];
+    return [startVoice(context, destination, sample, { ...settings, start: piece.start, end: piece.end,
+      reverse: false, loop: false, sustain: false, fitBeats: 0, previewStart: undefined,
+      clipSeconds: Math.min(available, piece.length), gate: undefined }, at + piece.at)];
+  });
+  if (!voices.length) return;
+  return {
+    get end() { return Math.max(...voices.map((voice) => voice.end)); },
+    progress: (now) => voices.find((voice) => voice.progress(now) !== null)?.progress(now) ?? null,
+    cut: (when) => voices.forEach((voice) => voice.cut(when)),
+    release: () => voices.forEach((voice) => voice.release()),
+    onEnd: (fn) => { let left = voices.length; voices.forEach((voice) => voice.onEnd(() => { if (--left === 0) fn(); })); },
+  };
+}
+
+export function createPadPlayer(context, graph, sampleFor = () => undefined) {
+  const strikes = new Map();
   const groups = new Map();
   const voices = new Set();
   return {
     play(pad, sample, settings, note, bpm, at, sustain = false) {
-      if (!sample || !graph.audible(pad)) return;
+      if (!graph.audible(pad)) return;
+      const count = strikes.get(pad) ?? 0;
+      const chosen = settings.layers?.length ? layerSample(settings, note?.velocity ?? settings.hitVelocity ?? 100, count, sampleFor, sample) : sample;
+      if (!chosen) return;
+      if (settings.layers?.length) strikes.set(pad, count + 1);
       const voiceSettings = noteSettings({ ...settings, volume: settings.hitVelocity ?? 100, pan: 0, bpm, sustain }, note, bpm);
-      const voice = startVoice(context, graph.pad(pad), sample, voiceSettings, at);
+      voiceSettings.pan = note?.pan ?? settings.hitPan ?? 0;
+      voiceSettings.pitch += note?.tune ?? settings.tune ?? 0;
+      const destination = graph.pad(pad);
+      const voice = chosen.loopSlices && settings.start === 0 && settings.end === 1 && !settings.reverse
+        ? playChoppedLoop(context, destination, chosen, voiceSettings, at)
+        : startVoice(context, destination, chosen, voiceSettings, at);
+      if (!voice) return;
       const group = settings.choke;
       if (group) {
         const previous = groups.get(group);
@@ -220,6 +258,7 @@ export function createPadPlayer(context, graph) {
       for (const voice of voices) voice.cut(now);
       voices.clear();
       groups.clear();
+      strikes.clear();
     },
   };
 }
@@ -240,7 +279,7 @@ export async function renderAudio(project, samples, { song = false, preMaster = 
   const bars = song ? songBars(project) : patternLength(project, project.active);
   const rhythm = rhythmFor(project);
   const barSeconds = tickTime(rhythm.ticks, project.bpm);
-  const frames = Math.round(barSeconds * bars * rate);
+  const frames = Math.round((song ? tickTime(songEndTick(project), project.bpm) : barSeconds * bars) * rate);
   const context = new OfflineAudioContext(2, frames * (song ? 1 : 2), rate);
   const scopes = [...(preMaster ? [] : ['master']), ...Array.from({ length: PAD_COUNT }, (_, i) => i)];
   if (scopes.some((scope) => {
@@ -248,14 +287,20 @@ export async function renderAudio(project, samples, { song = false, preMaster = 
     return fx.crushRate > 0 && activeEffects(fx).includes('bitcrusher');
   }) && !await prepareEffects(context)) throw new Error('Sample rate reduction needs AudioWorklet support to export.');
   const graph = createMixGraph(context, context.destination, project, preMaster, isolatedPad);
-  const player = createPadPlayer(context, graph);
+  const player = createPadPlayer(context, graph, typeof samples === 'function' ? samples : (pad) => samples[pad]);
+  const clips = song && project.songCuts ? LANES.map((_, lane) => songBlocksForLane(project, lane)) : undefined;
   for (let bar = 0; bar < (song ? bars : bars * 2); bar++) {
     const events = [];
     for (const { tick } of rhythm.events) {
       const time = bar * barSeconds + tickTime(tick, project.bpm, project.swing);
+      if (isolatedPad === undefined && !preMaster) {
+        const automation = automationAt(project, song, bar % bars, tick, clips);
+        if (automation || tick === 0 && bar % bars === 0 && project.xyAutomation) graph.performanceFx(automation, time);
+      }
       eachEvent(project, song ? bar : -1, 0, (pad, note, groove) => {
+        if (!playsHit(note ?? groove, song ? bar : bar % bars, tick, pad, 0, note?.key)) return;
         for (const offset of hitOffsets(project, tick, groove, note)) events.push({ pad, note, groove, at: time + offset });
-      }, tick, bar % bars);
+      }, tick, bar % bars, clips);
     }
     events.sort((a, b) => a.at - b.at);
     for (const { pad, note, groove, at } of events) {

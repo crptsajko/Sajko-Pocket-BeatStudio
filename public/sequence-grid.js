@@ -81,6 +81,7 @@ export function appendBeatRuler(fragment, rhythm, caption, stepData, bars = [0],
     if (index >= limit) continue;
     const band = document.createElement('span');
     band.className = 'seq-beat seq-header-cell';
+    band.dataset.loopBeat = bar * rhythm.pulses.length + group + 1;
     band.style.gridColumn = (index + 2) + ' / span ' + Math.min(length, limit - index);
     band.textContent = group === 0 ? 'Bar ' + (bar + 1) + ' · Beat 1' : 'Beat ' + (group + 1);
     fragment.append(band);

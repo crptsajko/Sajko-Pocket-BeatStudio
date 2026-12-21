@@ -1,13 +1,14 @@
-import { hitOffsets, MAX_NUDGE_MS, stepHitSettings } from './step-groove.js';
+import { playsHit } from './creative.js?v=creative.4';
+import { hitOffsets, MAX_NUDGE_MS, stepHitSettings } from './step-groove.js?v=creative.4';
 import { prepareEffects, rateCrusherReady } from './fx-worklet.js';
-import { createMixGraph } from './mix.js?v=fx.1';
-import { eachEvent, songBars, patternLength } from './song.js?v=groove.1';
-import { click, createPadPlayer, playSampleVoice } from './audio.js?v=groove.1';
+import { createMixGraph } from './mix.js?v=creative.4';
+import { eachEvent, songBars, patternLength, songEndTick, songBlocksForLane, automationAt, LANES } from './song.js?v=creative.4';
+import { click, createPadPlayer, playSampleVoice } from './audio.js?v=creative.4';
 import { rhythmFor, tickTime } from './rhythm.js';
 import { createLivePads } from './live-pads.js?v=pad.2';
 import { createNoteRepeat, REPEAT_RATES } from './note-repeat.js?v=pad.2';
 
-export function createTransport(project, getSample, onStep, onToggle, { onRepeat, onVoice, onEnd, loop = () => true, latency = "interactive", countIn = () => true }) {
+export function createTransport(project, getSample, onStep, onToggle, { onRepeat, onVoice, onEnd, loop = () => true, loopRange = () => undefined, latency = "interactive", countIn = () => true }) {
   let context;
   let graph;
   let player;
@@ -22,6 +23,10 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
   let lastTick = -1;
   let nextBar = 0;
   let currentBar = 0;
+  let pass = 0;
+  let clips;
+  let songEnd;
+  let window;
   let song = false;
   let display = [];
   const pending = [];
@@ -59,7 +64,7 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
     if (!graph) {
       graph = createMixGraph(context, context.destination, project);
       graph.meter(showMeter, meterPads);
-      player = createPadPlayer(context, graph);
+      player = createPadPlayer(context, graph, getSample);
     }
     return context;
   }
@@ -130,8 +135,8 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
   function schedule() {
     const now = context.currentTime;
     repeat.flush(now);
-    const length = song ? songBars(project) : patternLength(project, project.active);
-    if (nextTime < now && (nextBar < length || loop())) nextTime = now + .012;
+    const end = window?.end ?? (song ? songEnd ??= songEndTick(project) : patternLength(project, project.active) * rhythm.ticks);
+    if (nextTime < now) nextTime = now + .012;
     while (endTime === undefined && nextTime < now + .09) {
       const at = nextTime;
       if (lead > 0) {
@@ -143,18 +148,22 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
         continue;
       }
 
-      const { tick, cell, beat } = rhythm.events[eventIndex];
-      if (nextBar >= length && !loop()) {
-        endTime = nextTime;
-        break;
+      if (nextBar * rhythm.ticks + rhythm.events[eventIndex].tick >= end) {
+        if (!loop()) { endTime = nextTime; break; }
+        pass++;
+        seek(window?.start ?? 0);
       }
-      nextBar %= length;
+      const { tick, cell, beat } = rhythm.events[eventIndex];
       display.push({ cell, tick, bar: nextBar, time: at });
+      if (song && project.songCuts && !clips) clips = LANES.map((_, lane) => songBlocksForLane(project, lane));
+      const point = automationAt(project, song, nextBar, tick, clips);
+      if (point || tick === 0 && nextBar === 0 && project.xyAutomation) graph.performanceFx(point, Math.max(now, at));
       const stepPads = repeat.active() && tick % repeatRate === 0 ? new Set() : null;
       eachEvent(project, song ? nextBar : -1, 0, (pad, note, groove) => {
+        if (!playsHit(note ?? groove, nextBar, tick, pad, pass, note?.key)) return;
         if (!note) stepPads?.add(pad);
         for (const offset of hitOffsets(project, tick, groove, note)) pending.push({ pad, note, groove, at: at + offset });
-      }, tick, nextBar);
+      }, tick, nextBar, clips);
       if (stepPads) {
         const bar = nextBar;
         pending.push({ at, repeat: (time) => {
@@ -164,7 +173,7 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
         } });
       }
       if (project.metronome && beat >= 0) scheduleClick(at, beat);
-      nextTime += tickTime(rhythm.events[eventIndex + 1]?.tick ?? rhythm.ticks, project.bpm, project.swing) -
+      nextTime += tickTime(Math.min(end - nextBar * rhythm.ticks, rhythm.events[eventIndex + 1]?.tick ?? rhythm.ticks), project.bpm, project.swing) -
         tickTime(tick, project.bpm, project.swing);
       eventIndex = (eventIndex + 1) % rhythm.events.length;
       if (eventIndex === 0) nextBar++;
@@ -179,6 +188,12 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
       else playPad(entry.pad, stepHitSettings(project.settings[entry.pad], entry.groove, project.bpm), entry.note, at);
     }
     if (count) pending.splice(0, count);
+  }
+
+  function seek(absoluteTick) {
+    nextBar = Math.floor(absoluteTick / rhythm.ticks);
+    eventIndex = rhythm.events.findIndex(({ tick }) => tick >= absoluteTick % rhythm.ticks);
+    if (eventIndex < 0) { nextBar++; eventIndex = 0; }
   }
 
   function animate() {
@@ -216,6 +231,7 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
     releaseRepeat();
     stopSlice();
     player?.stop();
+    graph?.resetPerformance();
     live.stop();
     for (const source of clicks) source.stop();
     clicks.clear();
@@ -241,6 +257,9 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
 
   return {
     ready, live, halt,
+    mixOutput: () => graph.output,
+    performanceFx: (point) => graph?.performanceFx(point),
+    arrangementChanged() { clips = undefined; songEnd = undefined; },
     setRepeatRate(rate) {
       repeatRate = REPEAT_RATES[rate];
       repeat.cancelPending(now());
@@ -313,6 +332,13 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
       song = mode;
       nextBar %= song ? songBars(project) : patternLength(project, project.active);
       rhythm = rhythmFor(project);
+      clips = undefined;
+      songEnd = undefined;
+      window = loop() ? loopRange(song) : undefined;
+      if (position < 0 || window && (nextBar * rhythm.ticks < window.start || nextBar * rhythm.ticks >= window.end)) {
+        seek(window?.start ?? 0);
+        pass = 0;
+      }
       nextTime = context.currentTime + .035;
       lead = position < 0 && countIn() ? (project.countIn ?? 0) * rhythm.pulses.length : 0;
       leadTotal = lead;

@@ -1,6 +1,6 @@
 import { icon } from './icons.js?v=sample-transport.1';
 import { BANKS, BANK_SIZE, bankOf, padLabel, padSlots } from './banks.js';
-import { duration } from './audio.js?v=groove.1';
+import { duration } from './audio.js?v=creative.4';
 import { analyzeSample, automaticCuts, barCuts, equalCuts, extractSlice, gridCuts, MAX_GRID_CUTS, MIN_SLICE_SECONDS, sliceRegions } from './sample-analysis.js?v=groove.1';
 
 export function sliceDestinations(source, bank, first, count) {
@@ -21,7 +21,7 @@ export function sliceChokeGroup(choice, destinations, settings) {
   return { group, full: !group };
 }
 
-export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceGroup, trim, audition, stopAudition, transfer, applyTempo, inset, toView, waveformFraction, tempo, beatsPerBar, onAssignMode, playTrim, onAudioError, onCutsChange, onLinkChange, sendToRoll }) {
+export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceGroup, trim, audition, stopAudition, transfer, applyTempo, inset, toView, waveformFraction, tempo, beatsPerBar, onAssignMode, playTrim, onAudioError, onCutsChange, onLinkChange, sendToRoll, sendLoopPad }) {
   const $ = (id) => document.getElementById(id);
   const cache = new WeakMap();
   let sample;
@@ -298,7 +298,7 @@ export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceG
     $('chop-unlink').hidden = !linked;
     $('chop-unlink').disabled = !open;
     $('chop-slice-roll').textContent = linked ? 'Open linked Slice Roll' : 'Send cuts to Slice Roll';
-    $('chop-slice-roll').disabled = parts.length < 2;
+    $('chop-slice-roll').disabled = $('chop-loop-pad').disabled = parts.length < 2;
     $('chop-auto').disabled = $('chop-time').disabled = $('chop-add').querySelector('button').disabled = linked;
     startPad.disabled = !open;
     $('slice-choke-control').hidden = parts.length < 2;
@@ -512,6 +512,11 @@ export function connectChopper({ pad, padHasSound, destinationBank, chooseSliceG
     if (!open || !sample) return;
     const parts = regions();
     if (parts.length >= 2) sendToRoll(sample, parts, trim(), pad(), $('chop-link').checked);
+  });
+  $('chop-loop-pad').addEventListener('click', () => {
+    if (!open || !sample) return;
+    const parts = regions();
+    if (parts.length >= 2) sendLoopPad(sample, parts, pad(), analysis().bpm);
   });
   $('chop-unlink').addEventListener('click', () => {
     if (!sample?.cutSource) return;

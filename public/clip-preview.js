@@ -1,7 +1,8 @@
-import { duration, playbackBounds } from './audio.js?v=groove.1';
+import { beatEnd } from './creative.js?v=creative.4';
+import { duration, playbackBounds } from './audio.js?v=creative.4';
 import { noteTicks, rhythmFor, tickTime, TICKS_PER_QUARTER } from './rhythm.js';
-import { hitsAt, noteSettings, notesAt, songPatternBar } from './song.js?v=groove.1';
-import { hitOffsets, stepGroove } from './step-groove.js';
+import { eachEvent, noteSettings, songBlocksForLane } from './song.js?v=creative.4';
+import { hitOffsets } from './step-groove.js?v=creative.4';
 
 function previewSvg(className, viewBox, pathData) {
   if (!pathData) return null;
@@ -69,28 +70,23 @@ export function appendNoteWave(cell, project, pad, note, start, from, to, getSam
 
 // Miniatures use the actual lane's pattern phase so an abbreviated Song block
 // still represents the bars and pads that play, rather than always using bar one.
-export function songPreviewPath(project, lane, start, length, pattern, trim = false) {
+export function songPreviewPath(project, lane, start, length, pattern, trim = false, beats) {
   const rhythm = rhythmFor(project);
   const firstPad = lane * 4;
   const marks = [];
   const secondsPerTick = 60 / (project.bpm * TICKS_PER_QUARTER);
+  const clips = project.songCuts && project.song.map((_, index) => index === lane ? songBlocksForLane(project, lane) : []);
   for (let bar = 0; bar < length; bar++) {
-    const part = songPatternBar(project, lane, start + bar);
     for (const { tick } of rhythm.events) {
       const swung = tickTime(tick, project.bpm, project.swing) / secondsPerTick;
-      const { bank, bit } = hitsAt(project, pattern, tick, part);
-      for (let pad = firstPad; pad < firstPad + 4; pad++) {
-        if (!(bank?.[pad] & bit)) continue;
-        const groove = stepGroove(project, pattern, part, tick, pad);
-        for (const offset of hitOffsets(project, tick, groove)) {
-          marks.push({ x: bar * rhythm.ticks + swung + offset / secondsPerTick, row: pad - firstPad, length: trim ? Math.max(1, groove?.gate || 0) : 1 });
+      eachEvent(project, start + bar, 0, (pad, note, groove) => {
+        if (pad < firstPad || pad >= firstPad + 4) return;
+        for (const offset of hitOffsets(project, tick, note ? undefined : groove, note)) {
+          marks.push({ x: bar * rhythm.ticks + swung + offset / secondsPerTick, row: pad - firstPad,
+            key: note && !note.sliceRoll ? note.key : undefined,
+            length: note ? noteTicks(note) : trim ? Math.max(1, groove?.gate || 0) : 1 });
         }
-      }
-      for (const note of notesAt(project, pattern, tick, part)) {
-        if (note.pad < firstPad || note.pad >= firstPad + 4) continue;
-        const x = bar * rhythm.ticks + swung + hitOffsets(project, tick, undefined, note)[0] / secondsPerTick;
-        marks.push({ x, row: note.pad - firstPad, key: note.sliceRoll ? undefined : note.key, length: noteTicks(note) });
-      }
+      }, tick, 0, clips, lane);
     }
   }
   let minKey = 127, maxKey = 0;
@@ -101,7 +97,8 @@ export function songPreviewPath(project, lane, start, length, pattern, trim = fa
   const hasMelody = minKey <= maxKey;
   const fullWidth = rhythm.ticks * length;
   let viewWidth = fullWidth;
-  if (trim) {
+  if (beats) viewWidth = Math.min(fullWidth, beatEnd(rhythm, beats));
+  else if (trim) {
     const end = marks.reduce((last, mark) => Math.max(last, mark.x + mark.length), 0);
     if (!end) return { path: '', viewWidth: 0 };
     const bar = Math.floor((Math.min(end, fullWidth) - 0.000001) / rhythm.ticks);
@@ -112,7 +109,7 @@ export function songPreviewPath(project, lane, start, length, pattern, trim = fa
     }
     viewWidth = Math.min(fullWidth, beatEnd);
   }
-  const path = marks.map(({ x, row, key, length: ticks }) => {
+  const path = marks.filter(({ x }) => x < viewWidth).map(({ x, row, key, length: ticks }) => {
     const y = key === undefined ? (hasMelody ? 75 + row * 7 : 18 + row * 21) :
       maxKey === minKey ? 38 : 65 - (key - minKey) / (maxKey - minKey) * 58;
     return 'M' + x.toFixed(2) + ' ' + y.toFixed(1) + 'H' + Math.min(viewWidth, x + ticks).toFixed(2);
@@ -120,8 +117,8 @@ export function songPreviewPath(project, lane, start, length, pattern, trim = fa
   return { path, viewWidth };
 }
 
-export function appendSongPreview(block, project, lane, start, length, pattern) {
-  const { path, viewWidth } = songPreviewPath(project, lane, start, length, pattern, true);
+export function appendSongPreview(block, project, lane, start, length, pattern, beats) {
+  const { path, viewWidth } = songPreviewPath(project, lane, start, length, pattern, true, beats);
   if (!viewWidth) return false;
   block.style.inlineSize = (viewWidth / (rhythmFor(project).ticks * length) * 100) + '%';
   const svg = previewSvg('seq-pattern-preview', '0 0 ' + viewWidth + ' 100', path);

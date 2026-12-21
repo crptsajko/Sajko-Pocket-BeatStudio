@@ -1,8 +1,11 @@
+import { bindHitCard, editHitDialog } from './creative-ui.js?v=creative.4';
+import { beatEnd, distributedHits, loopSliceDetails, usedBeats, variantRow } from './creative.js?v=creative.4';
+import { connectLooper } from './looper.js?v=creative.4';
 import { connectSequenceZoom } from './sequence-zoom.js?v=scroll.1';
 import { clearStepEvents, sliceNotesInStep, stepHasEvent } from './step-slices.js';
 import { captureDuration, createFreeRecording, createNoteRecorder, recordingTarget } from './performance-recording.js?v=grow.1';
 import { renderStretchedSample } from './time-stretch.js';
-import { replacePatternGroove, setStepGroove, stepGroove } from './step-groove.js';
+import { replacePatternGroove, setStepGroove, stepGroove } from './step-groove.js?v=creative.4';
 import { cutSource, linkedUpdates } from './linked-cuts.js';
 import { curatedFolders, curatedSoundPacks } from './curated-library.js?v=3';
 import { makeDemoProject } from './demo-project.js?v=credits.1';
@@ -16,7 +19,7 @@ import { BANKS, BANK_SIZE, bankOf, padSlots, padLabel } from './banks.js';
 import {
   PATTERNS, KEYS, DEFAULT_TRACKS, BUILTIN_SOURCE, clamp, duration, emptyPattern,
   defaultSettings, renderPattern, click, playbackBounds,
-} from './audio.js?v=groove.1';
+} from './audio.js?v=creative.4';
 import { icon } from './icons.js?v=transport.1';
 import { bindScrub } from './scrub.js';
 import { makeProject, newProjectId, projectAddress, showProjectMenu } from './project-menu.js?v=setup.1';
@@ -24,27 +27,27 @@ import { connectProjectSetup } from './project-setup.js?v=sajko.1';
 import { createProjectHistory } from './project-history.js?v=pad-tools.1';
 import { serializeSaves } from './save-queue.js';
 import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=sample-workflow.1';
-import { createTransport } from './transport.js?v=loop.1';
+import { createTransport } from './transport.js?v=creative.4';
 import { createTapTempo } from './tap-tempo.js';
 import { connectImporter } from './import-dialog.js?v=preview.2';
-import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=groove.1';
+import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=creative.4';
 import { analyzeSample, extractSlice } from './sample-analysis.js?v=groove.1';
-import { freeSlicePads } from './slice-roll.js?v=beats.1';
-import { connectArranger } from './arranger.js?v=clip.1';
-import { appendBeatRuler, barsInView, bindGridArrows, fillSteps, revealCell, viewStepRange, viewStepWindow } from './sequence-grid.js?v=grow.1';
+import { freeSlicePads } from './slice-roll.js?v=creative.4';
+import { connectArranger } from './arranger.js?v=creative.4';
+import { appendBeatRuler, barsInView, bindGridArrows, fillSteps, revealCell, viewStepRange, viewStepWindow } from './sequence-grid.js?v=creative.4';
 import { createKitLibrary, kits, sampleFolders } from './kits.js?v=credits.1';
 import { bindDialogScroll } from './dialog-scroll.js?v=rail.1';
 import { bindDialogDismiss } from './dialog-dismiss.js';
-import { blankNotes, copyPattern, emptyBar, ensurePatternBars, hasEvents, hasHit, notesAt, patternHasData, patternLength, PATTERN_BARS, upgradeProject, writeHit } from './song.js?v=groove.1';
+import { blankNotes, copyPattern, emptyBar, ensurePatternBars, enableExtraPatterns, hasEvents, hasHit, notesAt, patternHasData, patternLength, PATTERN_BARS, songEndTick, upgradeProject, writeHit } from './song.js?v=creative.4';
 import { MAX_TRIPLET_STEPS, TICKS_PER_QUARTER, rhythmFor } from './rhythm.js';
 import { createWaveView, editWave } from './wave-edit.js';
-import { channelAudible } from './mix.js?v=fx.1';
+import { channelAudible } from './mix.js?v=creative.4';
 import { PAD_PLAY_MODES, padPlayMode } from './live-pads.js';
 import { REPEAT_RATES } from './note-repeat.js';
 import { connectPadKnobs } from './pad-knobs.js?v=numeric.1';
 import { connectMixer } from './mixer-ui.js?v=performance.1';
 import { connectRangeReset } from './range-reset.js?v=mixer.2';
-import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=groove.1';
+import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=creative.4';
 import { decodeSample } from './sample-import.js?v=credits.1';
 
 async function initializeStudio() {
@@ -169,6 +172,7 @@ async function initializeStudio() {
   $('studio-actions').hidden = false;
 
   upgradeProject(project);
+  enableExtraPatterns(project);
   const history = createProjectHistory(project);
   let historyGroup;
   document.addEventListener('pointerdown', () => { historyGroup = {}; }, true);
@@ -186,6 +190,9 @@ async function initializeStudio() {
   let showTracks = false;
   let recording = false;
   let takeGroup;
+  let liveLooper;
+  let xyWriting = false;
+  let xyDirty = false;
   let freeTake;
   let takeTimer;
   const takeViews = ['steps-view', 'piano-view', 'slices-view'];
@@ -248,13 +255,19 @@ async function initializeStudio() {
       renderGrid();
       arranger.render();
     }
+    if (xyWriting && step >= 0 && bar < 0 && running) {
+      const key = project.active + ':' + patternBar + ':' + rhythmFor(project).steps[step].tick;
+      (project.xyAutomation ??= {})[key] = xyPoint();
+      xyDirty = true;
+    }
     markPlayhead();
     arranger.mark(bar, step, patternBar);
   }, (pad, active) => {
     if (bankOf(pad) === bank) padButtons[pad % BANK_SIZE].classList.toggle('sustaining', active);
   }, {
     loop: () => $('transport-loop').getAttribute('aria-pressed') === 'true',
-    onEnd: () => { running = false; updatePlay(); if (recording) finishRecording(); },
+    loopRange: activeLoopRange,
+    onEnd: () => { running = false; updatePlay(); if (recording) finishRecording(); flushXY(); },
     latency: preferences.latency,
     countIn: () => !preferences.recordCountIn,
     onVoice: trackVoice,
@@ -275,6 +288,7 @@ async function initializeStudio() {
     $('history-redo').disabled = !history.canRedo();
   }
   function queueSave(options) {
+    transport.arrangementChanged();
     history.capture(options?.take === true ? takeGroup : historyGroup);
     updateHistoryButtons();
     if (!db) { saveVersion++; return; }
@@ -341,7 +355,7 @@ async function initializeStudio() {
     page = next;
     (page === 'sequence' ? $('sequence-pads-slot') : $('pads-home')).append($('pad-performance-surface'));
     const transportAnchor = page === 'pads' ? $('pads-home') : page === 'sequence' ? $('sequence-pads') : $('studio-controls');
-    transportAnchor.before($('project-transport'));
+    transportAnchor.before($('project-transport'), $('xy-panel'), $('looper-panel'));
     $('pads-page').hidden = page !== 'pads';
     $('sample-editor-page').hidden = page !== 'sample';
     $('sequence-page').hidden = page !== 'sequence';
@@ -1378,6 +1392,7 @@ async function initializeStudio() {
     const groove = grooveHit && stepGroove(project, grooveHit.pattern, grooveHit.bar, grooveHit.tick, grooveHit.pad);
     $('groove-hit').textContent = grooveHit ? padLabel(grooveHit.pad) + ' · Step ' +
       (rhythmFor(project).steps.findIndex(({ tick }) => tick === grooveHit.tick) + 1) : 'Select a step with a hit.';
+    $('groove-card').disabled = !grooveHit;
     $('groove-velocity').disabled = $('groove-offset').disabled = $('groove-repeats').disabled = $('groove-apply').disabled = !grooveHit;
     $('groove-offset').value = groove?.offset ?? 0;
     $('groove-velocity').value = groove?.velocity ?? 100;
@@ -1392,7 +1407,7 @@ async function initializeStudio() {
     const previous = stepGroove(project, pattern, bar, tick, pad);
     const offset = $('groove-offset').valueAsNumber;
     setStepGroove(project, pattern, bar, tick, pad, offset, Number($('groove-repeats').value),
-      $('groove-velocity').valueAsNumber, offset === (previous?.offset ?? 0) ? previous?.delay : 0, previous?.gate, previous?.loop);
+      $('groove-velocity').valueAsNumber, offset === (previous?.offset ?? 0) ? previous?.delay : 0, previous?.gate, previous?.loop, previous);
     queueSave();
     renderGrid();
     announce('Step groove updated.');
@@ -1402,7 +1417,7 @@ async function initializeStudio() {
     const { pattern, bar, tick, pad } = grooveHit;
     const groove = stepGroove(project, pattern, bar, tick, pad);
     if (!groove?.delay) return;
-    setStepGroove(project, pattern, bar, tick, pad, 0, groove.repeats, groove.velocity, 0, groove.gate, groove.loop);
+    setStepGroove(project, pattern, bar, tick, pad, 0, groove.repeats, groove.velocity, 0, groove.gate, groove.loop, groove);
     queueSave();
     renderGrid();
   });
@@ -1543,7 +1558,7 @@ async function initializeStudio() {
     setStepAttribute(cell, 'title', slice ? 'Slice Roll note. Turn off to remove this step and its slice notes.' : null);
     cell.classList.toggle('step-grooved', Boolean(groove));
     cell.classList.toggle('step-groove-selected', grooveMode && grooveHit?.pad === pad && grooveHit?.tick === tick && grooveHit?.bar === bar);
-    setStepAttribute(cell, 'data-groove', groove ? (groove.repeats > 1 ? '×' + groove.repeats : groove.offset > 0 || groove.delay ? '+' : groove.offset < 0 ? '−' : String(groove.velocity)) : null);
+    setStepAttribute(cell, 'data-groove', groove ? (groove.repeats > 1 ? '×' + groove.repeats : groove.offset > 0 || groove.delay ? '+' : groove.offset < 0 ? '−' : groove.chance !== undefined ? groove.chance + '%' : String(groove.velocity ?? '•')) : null);
   }
 
   function renderGrid(force = false) {
@@ -1712,6 +1727,9 @@ async function initializeStudio() {
   $('clear-dialog').addEventListener('close', () => {
     if ($('clear-dialog').returnValue !== 'clear') return;
     replacePatternGroove(project, clearTarget);
+    for (const field of ['rowBars', 'xyAutomation']) {
+      for (const key of Object.keys(project[field] ?? {})) if (key.startsWith(clearTarget + ':')) delete project[field][key];
+    }
     project.patterns[clearTarget] = emptyPattern();
     project.tripletPatterns[clearTarget] = emptyPattern();
     project.tripletNotes[clearTarget] = blankNotes(MAX_TRIPLET_STEPS);
@@ -1755,9 +1773,11 @@ async function initializeStudio() {
     running = false;
     updatePlay();
     if (reset && recording) finishRecording();
+    flushXY();
   }
   function stopForPreview() {
     if (running || starting || recording) halt(true);
+    liveLooper?.stop();
   }
   $('transport-loop').addEventListener('click', (event) => {
     const button = event.currentTarget;
@@ -1773,6 +1793,58 @@ async function initializeStudio() {
     takeGroup = undefined;
     $('record').setAttribute('aria-pressed', 'false');
   }
+  function activeLoopRange(song) {
+    if (!$('loop-range-on').checked) return;
+    const rhythm = rhythmFor(project);
+    const total = song ? songEndTick(project) : rhythm.ticks * patternLength(project, project.active);
+    const first = $('loop-first').valueAsNumber;
+    const last = $('loop-last').valueAsNumber;
+    if (!Number.isInteger(first) || !Number.isInteger(last) || first < 1 || first > last) return;
+    const start = beatEnd(rhythm, Math.min(first - 1, PATTERN_BARS * 5));
+    const end = Math.min(total, beatEnd(rhythm, Math.min(last, PATTERN_BARS * 5)));
+    if (start < end) return { start, end };
+  }
+  function highlightRange() {
+    const first = $('loop-first').valueAsNumber;
+    const last = $('loop-last').valueAsNumber;
+    const enabled = $('loop-range-on').checked;
+    $('sequence-page').classList.toggle('picking-loop', enabled);
+    for (const band of document.querySelectorAll('[data-loop-beat]')) {
+      const beat = Number(band.dataset.loopBeat);
+      band.classList.toggle('loop-beat-mark', enabled && beat >= first && beat <= last);
+    }
+  }
+  const loopObserver = new MutationObserver(highlightRange);
+  for (const id of ['step-grid', 'piano-grid', 'slice-roll-grid']) loopObserver.observe($(id), { childList: true });
+  let rangeDrag;
+  const sequence = $('sequence-page');
+  sequence.addEventListener('pointerdown', (event) => {
+    const band = event.target.closest('[data-loop-beat]');
+    if (!band || !$('loop-range-on').checked || event.button !== 0) return;
+    rangeDrag = { id: event.pointerId, first: Number(band.dataset.loopBeat) };
+    if (running || starting) halt(true);
+    sequence.setPointerCapture(event.pointerId);
+    $('loop-first').value = $('loop-last').value = rangeDrag.first;
+    highlightRange();
+  });
+  sequence.addEventListener('pointermove', (event) => {
+    if (rangeDrag?.id !== event.pointerId) return;
+    const band = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-loop-beat]');
+    if (!band) return;
+    const beat = Number(band.dataset.loopBeat);
+    $('loop-first').value = Math.min(rangeDrag.first, beat);
+    $('loop-last').value = Math.max(rangeDrag.first, beat);
+    highlightRange();
+  });
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) sequence.addEventListener(name, (event) => {
+    if (rangeDrag?.id === event.pointerId) rangeDrag = undefined;
+  });
+  for (const id of ['loop-range-on', 'loop-first', 'loop-last']) $(id).addEventListener('change', () => {
+    if (running || starting) halt(true);
+    highlightRange();
+    if ($('loop-range-on').checked && !activeLoopRange(arranger.isSong())) announce('Choose a loop range inside the pattern or Song.');
+  });
+
   function togglePlay() {
     if (recording) finishRecording();
     if (running || starting) halt(false);
@@ -1789,7 +1861,7 @@ async function initializeStudio() {
     announce('Recording armed · play the pads to begin.');
   }
   $('play').addEventListener('click', togglePlay);
-  $('stop').addEventListener('click', () => halt(true));
+  $('stop').addEventListener('click', () => { halt(true); liveLooper?.stop(); });
   $('record').addEventListener('click', toggleRecord);
   let samplePreviewVoice;
   let samplePreviewPosition;
@@ -2081,6 +2153,7 @@ async function initializeStudio() {
 
   connectSequenceZoom();
 
+  const editHit = editHitDialog(getName, () => { queueSave(); renderGrid(); });
   const arranger = connectArranger({
     project,
     getName, hasSound, getSample, peaksFor,
@@ -2089,7 +2162,7 @@ async function initializeStudio() {
     selectPad,
     onChange: queueSave,
     editBar: () => editBar, goToBar,
-    announce,
+    announce, editHit,
     openSliceSource: (pad) => {
       if (pad !== null) selectPad(pad);
       editingDraft = pad === null;
@@ -2100,6 +2173,7 @@ async function initializeStudio() {
     onMode: (next, previous) => {
       if (next === 'song' || previous === 'song') halt(true);
       if (next === 'steps') { renderGrid(); requestAnimationFrame(markPlayhead); }
+      requestAnimationFrame(highlightRange);
     },
     listen: (note) => void transport.audition(note.pad, project.settings[note.pad], note).catch(audioError),
     perform: playRollInput,
@@ -2174,6 +2248,18 @@ async function initializeStudio() {
     transfer: (slices) => {
       installSamples(slices);
       announce('Loaded ' + slices.length + ' slices onto pads.');
+    },
+    sendLoopPad: (sample, parts, sourcePad, estimate) => {
+      const [pad] = freeSlicePads(project, editorBank, sourcePad, hasSound, 1);
+      if (pad === undefined) { $('chop-status').textContent = 'Free one unused pad in the bank.'; return; }
+      const sourceBpm = $('stretch-bpm').valueAsNumber;
+      const loopSlices = loopSliceDetails({ bpm: sample.bpm || sourceBpm || estimate || project.bpm,
+        bounds: [parts[0].start, ...parts.map((part) => part.end)] });
+      if (!loopSlices) { $('chop-status').textContent = 'The slice markers cannot be used for a loop.'; return; }
+      installSamples([{ pad, sample: { ...sample, name: sample.name.slice(0, 380) + ' · Loop', loopSlices },
+        settings: { ...defaultSettings(), playMode: 'shot' } }]);
+      $('chop-status').textContent = parts.length + ' slices on ' + padLabel(pad) + ' · source ' + Math.round(loopSlices.bpm) + ' BPM.';
+      announce('Loop assigned to ' + padLabel(pad) + '. Use Hit settings to select individual slices.');
     },
     sendToRoll: (sample, parts, settings, sourcePad, linked) => {
       if (sample.cutSource) {
@@ -2423,6 +2509,214 @@ async function initializeStudio() {
       announce('Sample opened in the editor. Trim or chop it, then assign it to pads.');
     },
   });
+
+  function openStepCard(hit) {
+    if (!hit) return false;
+    const { pad, tick, bar, pattern } = hit;
+    if (!hasHit(project, pattern, pad, tick, bar)) {
+      const [{ note } = {}] = sliceNotesInStep(project, pattern, bar, pad, tick);
+      if (!note) return false;
+      editHit(pad, note, (options) => {
+        for (const field of ['chance', 'tune', 'pan', 'cutoff', 'sliceIndex']) delete note[field];
+        Object.assign(note, options);
+      }, (getSample(pad)?.loopSlices?.bounds.length ?? 1) - 1);
+      return true;
+    }
+    const groove = stepGroove(project, pattern, bar, tick, pad);
+    editHit(pad, groove, (options) => setStepGroove(project, pattern, bar, tick, pad,
+      groove?.offset ?? 0, options.repeats, options.velocity, groove?.delay, groove?.gate, groove?.loop, options),
+    (getSample(pad)?.loopSlices?.bounds.length ?? 1) - 1);
+    return true;
+  }
+  $('groove-card').addEventListener('click', () => openStepCard(grooveHit));
+  bindHitCard(grid, '.step[aria-pressed=true]', (cell) => {
+    const tick = rhythmFor(project).steps[Number(cell.dataset.step)]?.tick;
+    if (paintSteps || tick === undefined) return false;
+    return openStepCard({ pattern: project.active, pad: Number(cell.dataset.pad), bar: Number(cell.dataset.bar), tick });
+  });
+
+  let variant;
+  const toolStatus = (message) => { $('pattern-tool-status').textContent = message; };
+  $('pattern-tools-open').addEventListener('click', () => {
+    $('pattern-tools-pad').textContent = padLabel(selected) + ' · ' + getName(selected);
+    $('row-bars').value = project.rowBars?.[project.active + ':' + selected] ?? 0;
+    $('row-bars').max = patternLength(project, project.active);
+    $('duplicate-to').value = rhythmFor(project).steps.length;
+    $('duplicate-from').value = 1;
+    toolStatus('');
+    $('pattern-tools').showModal();
+  });
+  $('row-bars-apply').addEventListener('click', () => {
+    if (!$('row-bars').checkValidity()) return;
+    const value = $('row-bars').valueAsNumber;
+    const rows = project.rowBars ??= {};
+    const key = project.active + ':' + selected;
+    if (value) rows[key] = value; else delete rows[key];
+    queueSave();
+    toolStatus(value ? 'This pad repeats its first ' + value + ' bar(s). Later notes are kept.' : 'This pad uses the full pattern.');
+  });
+
+  function writeSelection(op) {
+    const size = rhythmFor(project).steps.length;
+    const steps = rhythmFor(project).steps;
+    const limit = PATTERN_BARS * size;
+    const pattern = project.active;
+    const pad = selected;
+    function data(index) {
+      return { bar: Math.floor(index / size), tick: steps[index % size].tick };
+    }
+    const from = editBar * size;
+    if (op === 'euclid') {
+      const length = Math.min(limit - from, $('euclid-steps').valueAsNumber);
+      const count = $('euclid-count').valueAsNumber;
+      const rotate = $('euclid-rotate').valueAsNumber;
+      if (![length, count, rotate].every(Number.isInteger) || length < 1 || length > 64 || count < 1 || count > length || rotate < 0) {
+        toolStatus('Choose 1 to 64 steps and no more hits than steps.'); return;
+      }
+      ensurePatternBars(project, pattern, data(from + length - 1).bar + 1);
+      distributedHits(length, count, rotate).forEach((on, index) => {
+        if (!on) return;
+        const { bar, tick } = data(from + index);
+        writeHit(project, pattern, pad, tick, true, bar);
+      });
+      toolStatus('Rhythm added to the selected pad.');
+    } else {
+      const start = from + $('duplicate-from').valueAsNumber - 1;
+      const end = from + $('duplicate-to').valueAsNumber - 1;
+      const length = end - start + 1;
+      if (!Number.isInteger(start) || !Number.isInteger(end) || start < from || length < 1 || end + length >= limit ||
+          end >= patternLength(project, pattern) * size) { toolStatus('Choose a valid source and leave space for the copy.'); return; }
+      const entries = Array.from({ length }, (_, index) => {
+        const { bar, tick } = data(start + index);
+        return { hit: hasHit(project, pattern, pad, tick, bar), groove: stepGroove(project, pattern, bar, tick, pad),
+          notes: notesAt(project, pattern, tick, bar).filter((note) => note.pad === pad).map((note) => ({ ...note })) };
+      });
+      if (!entries.some(({ hit, notes }) => hit || notes.length)) { toolStatus('No notes for this pad in that range.'); return; }
+      ensurePatternBars(project, pattern, data(end + length).bar + 1);
+      entries.forEach(({ hit, groove, notes }, index) => {
+        const { bar, tick } = data(end + index + 1);
+        if (hit && !hasHit(project, pattern, pad, tick, bar)) {
+          writeHit(project, pattern, pad, tick, true, bar);
+          if (groove) setStepGroove(project, pattern, bar, tick, pad, groove.offset, groove.repeats, groove.velocity, groove.delay, groove.gate, groove.loop, groove);
+        }
+        const target = notesAt(project, pattern, tick, bar);
+        for (const note of notes) if (!target.some((old) => old.pad === pad && old.key === note.key && !!old.sliceRoll === !!note.sliceRoll)) target.push(note);
+      });
+      toolStatus('Selection copied without replacing existing notes.');
+    }
+    queueSave();
+    renderBarControls();
+    renderGrid(true);
+    arranger.render();
+  }
+
+  $('duplicate-selection').addEventListener('click', () => writeSelection('duplicate'));
+  $('euclid-apply').addEventListener('click', () => writeSelection('euclid'));
+  $('make-variant').addEventListener('click', () => {
+    const source = project.active;
+    const target = PATTERNS.findIndex((_, index) => index !== source && !patternHasData(project, index) &&
+      !project.song.some((lane) => lane.includes(index)));
+    if (target < 0) { toolStatus('No free pattern.'); return; }
+    if (!patternHasData(project, source)) { toolStatus('Add notes to the pattern first.'); return; }
+    copyPattern(project, source, target);
+    variant = { source, target };
+    const hits = variantRow(project, target, selected, hasHit, writeHit, stepGroove, setStepGroove);
+    if (!hits) {
+      let number = 0;
+      for (let bar = 0; bar < patternLength(project, target); bar++) {
+        for (const { tick } of rhythmFor(project).events) for (const note of notesAt(project, target, tick, bar)) {
+          if (note.pad === selected) note.velocity = clamp(note.velocity + (number++ % 2 ? 5 : -7), 1, 100);
+        }
+      }
+      if (!number) toolStatus('The chosen pad has no notes. The new pattern is an exact copy.');
+    }
+    queueSave();
+    $('variant-a').disabled = $('variant-b').disabled = false;
+    toolStatus((!hits ? 'Copied pattern. Pitched notes on the selected pad get a velocity variation. ' : '') + 'Compare ' + PATTERNS[source] + ' and ' + PATTERNS[target] + '.');
+  });
+  for (const [id, key] of [['variant-a', 'source'], ['variant-b', 'target']]) $(id).addEventListener('click', () => {
+    if (!variant) return;
+    halt(true);
+    selectPattern(variant[key]);
+    void start();
+  });
+
+  let layerPad;
+  const layerFields = [...document.querySelectorAll('.layer-source')];
+  $('pad-layers').addEventListener('click', () => {
+    layerPad = selected;
+    if (!hasSound(layerPad)) { announce('Load a sound onto this pad first.'); return; }
+    const settings = project.settings[layerPad];
+    $('layer-mode').value = settings.layerMode ?? 'round';
+    const choices = BANKS.flatMap((_, bank) => padSlots(bank)).filter((pad) => pad !== layerPad && hasSound(pad));
+    layerFields.forEach((field, index) => {
+      field.replaceChildren(new Option('None', ''), ...choices.map((pad) => new Option(padLabel(pad) + ' · ' + getName(pad), pad)));
+      field.value = settings.layers?.[index] ?? '';
+    });
+    $('pad-layers-dialog').showModal();
+  });
+  $('pad-layers-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const layers = [...new Set(layerFields.map((field) => field.value).filter((value) => value !== '').map(Number))];
+    const settings = project.settings[layerPad];
+    if (layers.length) { settings.layers = layers; settings.layerMode = $('layer-mode').value; }
+    else { delete settings.layers; delete settings.layerMode; }
+    queueSave();
+    $('pad-layers-dialog').close();
+  });
+
+  // The panels follow the transport when it moves between the main views.
+  for (const [id, panelId] of [['xy-open', 'xy-panel'], ['looper-open', 'looper-panel']]) {
+    $(id).addEventListener('click', () => {
+      const panel = $(panelId);
+      $('project-transport').after(panel);
+      panel.hidden = !panel.hidden;
+    });
+  }
+
+  const xyPoint = () => [$('xy-filter').valueAsNumber, $('xy-reverb').valueAsNumber];
+  function flushXY() {
+    if (xyDirty) { xyDirty = false; queueSave(); }
+  }
+  const xy = $('xy-surface');
+  function paintXY() {
+    const [x, y] = xyPoint();
+    xy.style.setProperty('--xy-x', x + '%');
+    xy.style.setProperty('--xy-y', 100 - y + '%');
+    void transport.ready().then(() => transport.performanceFx(xyPoint())).catch(audioError);
+  }
+  function moveXY(event) {
+    const rect = xy.getBoundingClientRect();
+    $('xy-filter').value = Math.round(clamp((event.clientX - rect.left) / rect.width, 0, 1) * 100);
+    $('xy-reverb').value = Math.round(clamp((rect.bottom - event.clientY) / rect.height, 0, 1) * 100);
+    paintXY();
+  }
+  xy.addEventListener('pointerdown', (event) => { xy.setPointerCapture(event.pointerId); moveXY(event); });
+  xy.addEventListener('pointermove', (event) => { if (xy.hasPointerCapture(event.pointerId)) moveXY(event); });
+  for (const id of ['xy-filter', 'xy-reverb']) $(id).addEventListener('input', paintXY);
+  $('xy-capture').addEventListener('click', () => {
+    xyWriting = !xyWriting;
+    $('xy-capture').setAttribute('aria-pressed', xyWriting);
+    if (!xyWriting) flushXY();
+  });
+  $('xy-clear').addEventListener('click', () => {
+    xyDirty = false;
+    xyWriting = false;
+    $('xy-capture').setAttribute('aria-pressed', 'false');
+    for (const key of Object.keys(project.xyAutomation ?? {})) if (key.startsWith(project.active + ':')) delete project.xyAutomation[key];
+    transport.performanceFx(null);
+    queueSave();
+  });
+  function sendLoopToPad(sample) {
+    const [pad] = freeSlicePads(project, bank, null, hasSound, 1);
+    if (pad === undefined) { announce('Free one unused pad first.'); return false; }
+    loadOnPad(pad, sample);
+    announce('Loop saved on ' + padLabel(pad) + '.');
+    return true;
+  }
+  liveLooper = connectLooper({ $, ready: transport.ready, input: transport.mixOutput, project, sendToPad: sendLoopToPad });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) liveLooper.stop(); });
+  if (androidApp) window.addEventListener('sajo-android-background', liveLooper.stop);
 
   function mixHasAudio(song) {
     const solo = project.settings.some((settings) => settings.solo);

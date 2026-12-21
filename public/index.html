@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.54-scroll.1">
-  <script type="module" src="studio.js?v=0.14.54-scroll.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.55-creative.4">
+  <script type="module" src="studio.js?v=0.14.55-creative.4"></script>
 </head>
 <body>
   <header class="topbar">
@@ -219,7 +219,7 @@
                     <div id="editor-banks" role="group" aria-label="Destination bank"></div>
                     <label>Start <select id="chop-start-pad" aria-label="First destination pad"></select></label>
                     <button type="button" id="chop-assign" class="export" disabled>Send all</button>
-                    <button type="button" id="chop-slice-roll" class="secondary" disabled>Send to pads &amp; Slice Roll</button>
+                    <button type="button" id="chop-slice-roll" class="secondary" disabled>Send to pads &amp; Slice Roll</button><button type="button" id="chop-loop-pad" class="secondary" disabled>Loop → one free pad</button>
                     <label id="chop-link-choice"><input type="checkbox" id="chop-link"> Link cuts to source</label>
                     <button type="button" id="chop-unlink" class="secondary" hidden>Unlink cuts</button>
                     <label id="slice-choke-control" hidden>Choke <select id="slice-choke" aria-label="Slice choke group"><option value="auto">Auto</option><option value="">Off</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
@@ -236,7 +236,11 @@
             </div>
           </div>
         </div>
-    <section class="transport panel" id="project-transport" aria-label="Transport">
+<section id="xy-panel" class="panel creative-panel" aria-labelledby="xy-title" hidden><h3 id="xy-title">Performance XY</h3><div id="xy-surface" aria-hidden="true"><span></span></div><div class="seq-tools">
+<label>Filter <input id="xy-filter" type="range" min="0" max="100" value="100"></label><label>Reverb <input id="xy-reverb" type="range" min="0" max="100" value="0"></label><button type="button" id="xy-capture" class="secondary" aria-pressed="false">Write gesture</button><button type="button" id="xy-clear" class="secondary">Clear gesture</button></div><p>Writes changes to the active pattern while it plays.</p></section>
+<section id="looper-panel" class="panel creative-panel" aria-labelledby="looper-title" hidden><h3 id="looper-title">Live Looper</h3><div class="seq-tools"><label>Length <select id="looper-length"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option></select></label><button type="button" id="looper-play" class="secondary">Play all</button><button type="button" id="looper-stop" class="secondary">Stop</button></div><p>Play your pads to record the studio output. Send a track to a free pad to save it with the project.</p><div id="looper-tracks"></div><output id="looper-status" role="status"></output></section>
+    <section class="transport panel" id="project-transport" aria-label="Transport"><details class="creative-panel"><summary>Loop range &amp; performance</summary><div class="seq-tools">
+<label><input id="loop-range-on" type="checkbox"> Loop range</label><label>First beat <input id="loop-first" type="number" min="1" max="320" value="1" required></label><label>Last beat <input id="loop-last" type="number" min="1" max="320" value="4" required></label><button type="button" id="xy-open" class="secondary">XY FX</button><button type="button" id="looper-open" class="secondary">Live Looper</button></div></details>
       <div class="transport-performance">
         <div class="transport-buttons" role="group" aria-label="Playback and recording">
           <button type="button" id="play" class="icon-button play transport-key" aria-label="Play" title="Play / Pause (Space)"><span data-icon="play" aria-hidden="true"></span><span id="play-label" aria-hidden="true">Play</span></button>
@@ -303,7 +307,7 @@
           <button type="button" id="pad-erase" class="secondary" aria-pressed="false" title="Erase: tap a pad to clear its sound"><span data-icon="trash"></span> Erase</button>
           <button type="button" id="pad-tool-sample" class="secondary"><span data-icon="wave"></span> Sample</button>
           <button type="button" id="pad-tool-mixer" class="secondary">Mixer</button>
-          <button type="button" id="pad-tool-more" class="secondary" aria-haspopup="dialog">More ▾</button>
+          <button type="button" id="pad-tool-more" class="secondary" aria-haspopup="dialog">More ▾</button><button type="button" id="pad-layers" class="secondary" aria-haspopup="dialog">Layers</button>
           <span id="pad-tool-hint">Select a pad, then tap More for its options.</span>
         </div>
         </div></div>
@@ -373,7 +377,7 @@
             <button type="button" class="secondary" id="step-tap" aria-pressed="true"><span data-icon="pointer"></span> Tap</button>
             <button type="button" class="secondary" id="step-paint" aria-pressed="false"><span data-icon="edit"></span> Paint</button>
           </div>
-          <button type="button" id="step-groove" class="secondary" aria-pressed="false">Groove</button>
+          <button type="button" id="step-groove" class="secondary" aria-pressed="false">Groove</button><button type="button" id="pattern-tools-open" class="secondary">Pattern tools</button>
           <button type="button" id="show-tracks" class="secondary" aria-pressed="false">Show all 16 pads</button>
           <details class="step-fill">
             <summary class="secondary">Fill selected pad <small class="disclosure-hint">Repeat hits by steps or beats</small></summary>
@@ -394,7 +398,7 @@
           <label>Shift (ms) <input id="groove-offset" type="number" min="-30" max="30" step="1" value="0" required disabled></label>
           <label>Hits <select id="groove-repeats" disabled><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
           <button type="button" id="groove-snap" class="secondary" disabled>Snap start</button>
-          <button id="groove-apply" class="secondary" disabled>Apply groove</button>
+          <button id="groove-apply" class="secondary" disabled>Apply groove</button><button type="button" id="groove-card" class="secondary" disabled>Hit settings</button>
         </form>
         <div class="step-scroll seq-scroll" id="step-scroll" tabindex="0" role="region" aria-label="Sequencer grid"><div class="step-grid seq-grid" id="step-grid"></div></div>
         <input class="grid-scrollbar" type="range" min="0" max="0" step="any" value="0" data-grid-scroll aria-label="Scroll grid horizontally">
@@ -426,7 +430,7 @@
           <label>Length <select id="piano-length"><option value="1">1 step</option><option value="2">2 steps</option><option value="4" selected>4 steps</option><option value="8">8 steps</option><option value="bar">To bar end</option></select></label>
           <label>Velocity <input id="piano-velocity" type="number" min="1" max="100" value="85"></label>
           <button type="button" id="piano-snap" class="secondary" disabled>Snap start</button>
-          <button type="button" id="piano-apply" class="secondary" disabled>Apply to note</button>
+          <button type="button" id="piano-apply" class="secondary" disabled>Apply to note</button><button type="button" id="piano-card" class="secondary" disabled>Note settings</button>
           <output id="piano-selection" class="seq-hint">Draw a note or select one to edit it.</output>
         </div>
         <div class="step-scroll seq-scroll piano-scroll" id="piano-scroll" tabindex="0" role="region" aria-label="Piano roll"><div id="piano-grid" class="step-grid seq-grid"></div></div>
@@ -467,7 +471,7 @@
           <button type="button" id="slice-copy" class="secondary" disabled>Copy note</button>
           <button type="button" id="slice-paste" class="secondary" aria-pressed="false" disabled>Paste note</button>
           <button type="button" id="slice-roll-snap" class="secondary" disabled>Snap start</button>
-          <button type="button" id="slice-roll-apply" class="secondary" disabled>Apply to note</button>
+          <button type="button" id="slice-roll-apply" class="secondary" disabled>Apply to note</button><button type="button" id="slice-card" class="secondary" disabled>Note settings</button>
         </div>
         <p class="seq-hint" id="slice-roll-hint">Tap a cell to place a cut. A quarter note is 12 ticks. Longer notes loop the cut.</p>
         <output id="slice-roll-status" role="status" class="seq-hint"></output>
@@ -486,7 +490,7 @@
           <p>Pinch the grid with two fingers to zoom columns and rows.</p>
         </details>
         <div class="seq-tools">
-          <div class="song-palette" id="song-palette" role="group" aria-label="Arrange patterns"></div>
+          <div class="song-palette" id="song-palette" role="group" aria-label="Arrange patterns"></div><form id="song-resize" class="seq-tools" hidden><label>Clip beats <input id="song-clip-beats" type="number" min="1" max="320" value="4" required></label><button class="secondary">Resize clip</button></form>
           <label class="seq-label seq-jump">Go to bar <select id="song-jump" aria-label="Go to song bar"><option>1</option><option>9</option><option>17</option><option>25</option></select></label>
           <span class="seq-hint" id="song-hint">Tap an empty bar to place the pattern. Play and export use the song arrangement.</span>
         </div>
@@ -881,10 +885,11 @@
           </ol>
         </details>
         <details><summary>06 · Steps, Piano Roll, Slice Roll and Song</summary>
-          <p>In Steps, Piano Roll and Slice Roll, View size selects how many bars or beats to show from Edit bar, within the pattern length; scroll sideways for the rest. Patterns A–D can be up to 64 bars long; <strong>Edit bar</strong> selects the bar to edit. <strong>Copy pattern</strong> copies steps and notes across all banks; <strong>Clear pattern</strong> removes the pattern data. Overwriting a pattern also changes the Song clips that use it.</p>
+          <p>In Steps, Piano Roll and Slice Roll, View size selects how many bars or beats to show from Edit bar, within the pattern length; scroll sideways for the rest. Patterns A–H can be up to 64 bars long; <strong>Edit bar</strong> selects the bar to edit. <strong>Copy pattern</strong> copies steps and notes across all banks; <strong>Clear pattern</strong> removes the pattern data. Overwriting a pattern also changes the Song clips that use it.</p>
           <p>In <strong>Steps</strong>, Tap toggles individual hits, while Paint adds or removes them by dragging. <strong>Piano Roll</strong> uses the selected pad sample. In Piano Roll and Slice Roll, tap with the pencil to add a block or tap any part of an existing block to remove it. The pointer selects blocks for editing, and the eraser only removes them. Blocks show the waveform; Song clips show the pattern notes and hits.</p>
           <p>In <strong>Steps → Groove</strong>, tap a filled step, enter <strong>Shift (ms)</strong> (negative is earlier, positive is later), choose up to four <strong>Hits</strong> and tap <strong>Apply groove</strong>. The first step cannot shift outside its bar. Set 0 ms and one hit to restore it.</p>
-          <p>In <strong>Song</strong>, arrange patterns as blocks across up to 64 bars. Move shifts a block by dragging or two taps; Erase bar removes one bar. Follow playback scrolls the view with playback.</p>
+          <p><strong>Pattern tools</strong> adds a rhythm, duplicates a range for the selected pad, sets its independent row length or makes an A/B variation. Hold a note or right-click for <strong>Hit settings</strong>. Enable <strong>Loop range</strong> and drag across the beat ruler to audition a section.</p>
+          <p>In <strong>Song</strong>, put clips on bar lines. New clips end on the last beat with an event on that lane; <strong>Resize</strong> edits their length in beats. Existing clips keep their original timing. <strong>Follow playback</strong> scrolls with the playhead.</p>
         </details>
         <details><summary>07 · Tutorial: arrange sample cuts over drums in Slice Roll</summary>
           <p>Each sequencer view has its own <strong>View size</strong> controls for column width, row height and maximum view height. Pinch the grid with two fingers to zoom columns and rows. <strong>Reset view</strong> restores that view’s defaults.</p>
@@ -981,10 +986,11 @@
         </ol>
       </details>
       <details><summary>06 · Steps, Piano Roll, Slice Roll i Song</summary>
-        <p>W Steps, Piano Roll i Slice Roll menu View size wybiera liczbę taktów lub beatów widocznych od Edit bar, w granicach długości patternu; pozostałe przewiniesz w bok. Patterny A–D mogą mieć do 64 taktów; <strong>Edit bar</strong> wybiera edytowany takt. <strong>Copy pattern</strong> kopiuje kroki i nuty wszystkich banków; <strong>Clear pattern</strong> usuwa dane patternu. Jeśli kopia nadpisze pattern używany w Song, jego klipy też się zmienią.</p>
+        <p>W Steps, Piano Roll i Slice Roll menu View size wybiera liczbę taktów lub beatów widocznych od Edit bar, w granicach długości patternu; pozostałe przewiniesz w bok. Patterny A–H mogą mieć do 64 taktów; <strong>Edit bar</strong> wybiera edytowany takt. <strong>Copy pattern</strong> kopiuje kroki i nuty wszystkich banków; <strong>Clear pattern</strong> usuwa dane patternu. Jeśli kopia nadpisze pattern używany w Song, jego klipy też się zmienią.</p>
         <p>W <strong>Steps</strong> tryb Tap przełącza pojedyncze uderzenia, a Paint dodaje lub usuwa je przeciągnięciem. <strong>Piano Roll</strong> używa sampla wybranego pada. W Piano Roll i Slice Roll ołówek dodaje klocek, a dotknięcie dowolnej części istniejącego klocka go usuwa. Strzałka zaznacza klocki do edycji, a gumka tylko je usuwa. Klocki pokazują falę dźwięku, a klipy w Song pokazują nuty i uderzenia patternu.</p>
         <p>W <strong>Steps → Groove</strong> dotknij wypełnionego kroku. <strong>Shift (ms)</strong> przyspiesza (wartość ujemna) lub opóźnia (dodatnia) uderzenie. <strong>Hits</strong> ustawia od 1 do 4 uderzeń w tym kroku. Zatwierdź przez <strong>Apply groove</strong>. Pierwszy krok nie może wyjść przed takt. Ustaw 0 ms i jedno uderzenie, żeby wrócić do siatki.</p>
-        <p>W <strong>Song</strong> układaj patterny jako bloki na osi do 64 taktów. Move przesuwa blok przeciągnięciem lub dwoma stuknięciami; Erase bar usuwa jeden takt. Follow playback przewija widok wraz z odtwarzaniem.</p>
+        <p><strong>Pattern tools</strong> rozkłada uderzenia, powiela zaznaczony zakres dla wybranego pada, ustawia własną długość rzędu i tworzy wariant do odsłuchu A/B. Przytrzymaj nutę lub kliknij prawym przyciskiem, aby otworzyć <strong>Hit settings</strong>. Włącz <strong>Loop range</strong> i przeciągnij po nagłówkach beatów, by odsłuchać fragment.</p>
+        <p>W <strong>Song</strong> wstawiaj klipy na początku taktu. Nowe klipy kończą się na ostatnim beacie z nutą danej ścieżki. <strong>Resize</strong> zmienia ich długość w beatach. Poprzednie klipy zachowują swoje pozycje i długości. <strong>Follow playback</strong> przewija widok wraz z odtwarzaniem.</p>
       </details>
       <details><summary>07 · Tutorial: ułóż cięcia sampla pod perkusję w Slice Roll</summary>
         <p>Każdy widok Sequence ma własne ustawienia <strong>View size</strong>: szerokość kolumn, wysokość rzędów i maksymalną wysokość widoku. Szczypnij siatkę dwoma palcami, żeby zmienić skalę. <strong>Reset view</strong> przywraca domyślny rozmiar tego widoku.</p>
@@ -1057,5 +1063,90 @@
     <p>This removes steps and notes from the selected pattern across all banks. Your samples stay loaded.</p>
     <form method="dialog" class="dialog-actions"><button type="submit" class="secondary">Cancel</button><button type="submit" value="clear" class="export">Clear pattern</button></form>
   </dialog>
+<dialog id="hit-card" class="creative-dialog" aria-labelledby="hit-card-title">
+    <header class="dialog-heading">
+    <h2 id="hit-card-title">Hit settings</h2>
+    <form method="dialog">
+    <button class="icon-button" aria-label="Close">×</button>
+    </form>
+    </header>
+    <output>
+    </output>
+    <form class="creative-fields">
+    <label>Velocity % <input name="velocity" type="number" min="1" max="100" value="100" required>
+    </label>
+    <label>Chance % <input name="chance" type="number" min="0" max="100" value="100" required>
+    </label>
+    <label>Pitch ± semitones <input name="tune" type="number" min="-24" max="24" value="0" required>
+    </label>
+    <label>Pan <input name="pan" type="number" min="-100" max="100" value="0" required>
+    </label>
+    <label>Low-pass Hz <input name="cutoff" type="number" min="80" max="20000" value="20000" required>
+    </label>
+    <label>Hits <input name="repeats" type="number" min="1" max="4" value="1" required>
+    </label>
+    <label>Slice (0 = whole loop) <input name="sliceIndex" type="number" min="0" max="32" value="0" required>
+    </label>
+    <button class="export">Apply hit</button>
+    </form>
+    </dialog>
+<dialog id="pattern-tools" class="creative-dialog" aria-labelledby="pattern-tools-title">
+    <header class="dialog-heading">
+    <h2 id="pattern-tools-title">Pattern tools</h2>
+    <form method="dialog">
+    <button class="icon-button" aria-label="Close">×</button>
+    </form>
+    </header>
+    <p id="pattern-tools-pad">
+    </p>
+    <div class="creative-fields">
+    <label>Row length (bars, 0 = full) <input id="row-bars" type="number" min="0" max="64" value="0" required>
+    </label>
+    <button type="button" id="row-bars-apply" class="secondary">Set row length</button>
+    <label>Rhythm hits <input id="euclid-count" type="number" min="0" max="64" value="5" required>
+    </label>
+    <label>Steps <input id="euclid-steps" type="number" min="1" max="64" value="16" required>
+    </label>
+    <label>Rotate <input id="euclid-rotate" type="number" min="0" max="63" value="0" required>
+    </label>
+    <button type="button" id="euclid-apply" class="secondary">Fill selected pad</button>
+    <label>From step <input id="duplicate-from" type="number" min="1" max="1280" value="1" required>
+    </label>
+    <label>To step <input id="duplicate-to" type="number" min="1" max="1280" value="16" required>
+    </label>
+    <button type="button" id="duplicate-selection" class="secondary">Duplicate selection after range</button>
+    <button type="button" id="make-variant" class="secondary">Make variant in free pattern</button>
+    <button type="button" id="variant-a" class="secondary" disabled>Audition original</button>
+    <button type="button" id="variant-b" class="secondary" disabled>Audition variant</button>
+    </div>
+    <p id="pattern-tool-status" role="status">
+    </p>
+    </dialog>
+<dialog id="pad-layers-dialog" class="creative-dialog" aria-labelledby="pad-layers-dialog-title">
+    <header class="dialog-heading">
+    <h2 id="pad-layers-dialog-title">Pad layers</h2>
+    <form method="dialog">
+    <button class="icon-button" aria-label="Close">×</button>
+    </form>
+    </header>
+    <p>Use loaded pads as sample sources. The selected pad keeps its mix and sequence.</p>
+    <form id="pad-layers-form" class="creative-fields">
+    <label>Play style <select id="layer-mode">
+    <option value="round">Round robin</option>
+    <option value="velocity">Velocity</option>
+    </select>
+    </label>
+    <label>Alt 1 <select class="layer-source">
+    </select>
+    </label>
+    <label>Alt 2 <select class="layer-source">
+    </select>
+    </label>
+    <label>Alt 3 <select class="layer-source">
+    </select>
+    </label>
+    <button class="export">Apply layers</button>
+    </form>
+    </dialog>
 </body>
 </html>

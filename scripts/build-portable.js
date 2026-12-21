@@ -41,7 +41,9 @@ const makeModules = `(() => {
     get stemWorkerUrl() { return stemWorkerUrl ||= toModule('portable-stem-worker'); },
     // Chromium may reject a blob:null worklet from a standalone file.
     get crushWorkletUrl() { return 'data:text/javascript;base64,' + document.getElementById('portable-crush-worklet').textContent.trim(); },
-    get workletUrl() { return workletUrl ||= toModule('portable-take-worklet'); },
+    get workletUrl() { return workletUrl ||= location.protocol === 'file:'
+      ? 'data:text/javascript;base64,' + document.getElementById('portable-take-worklet').textContent.trim()
+      : toModule('portable-take-worklet'); },
   };
 })();`;
 const offline = template
