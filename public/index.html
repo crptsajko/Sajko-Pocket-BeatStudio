@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.47-perf.1">
-  <script type="module" src="studio.js?v=0.14.47-perf.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.48-transport.1">
+  <script type="module" src="studio.js?v=0.14.48-transport.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -76,43 +76,51 @@
     </div>
   </main>
   <main class="workspace" id="studio-workspace" hidden>
-    <section class="transport panel" aria-label="Transport">
-      <div class="transport-buttons">
-        <button type="button" id="play" class="icon-button play" aria-label="Play" title="Play / Pause (Space)" data-icon="play"></button>
-        <button type="button" id="stop" class="icon-button" aria-label="Stop" title="Stop" data-icon="stop"></button>
-        <button type="button" id="record" class="icon-button record" aria-label="Record pads" aria-pressed="false" title="Record into the selected destination" data-icon="record"></button>
-        <label class="record-destination">Record to <select id="record-destination" title="Auto follows the selected Sequence view; Pads records regular hits to Steps">
-          <option value="auto">Auto</option><option value="steps">Steps</option>
-          <option value="piano">Piano Roll</option><option value="slices">Slice Roll</option>
-        </select></label>
-        <button class="secondary" type="button" id="record-quantize" aria-pressed="true" title="Snap new recordings to the grid">Quantize</button>
-      </div>
-      <div class="tempo transport-group">
-        <label class="transport-value"><span>TEMPO</span><span><input id="bpm" type="number" min="40" max="240" value="92" aria-label="Tempo in BPM"> <small>BPM</small></span></label>
-        <button type="button" class="secondary tap-tempo" id="tap-tempo" aria-label="Tap tempo" title="Tap at least three times in rhythm to set the BPM">Tap</button>
-        <label class="transport-value swing"><span>SWING</span><span><input id="swing" type="number" min="0" max="75" value="0" aria-label="Swing percent"> <small>%</small></span></label>
-      </div>
-      <div class="transport-group master">
-        <span data-icon="volume"></span>
-        <label for="master">MASTER</label>
-        <input id="master" class="control-number" type="number" inputmode="numeric" min="0" max="100" value="80">
-        <output id="master-value" for="master">80%</output>
-      </div>
-      <div class="rhythm-transport"><output id="count-status" aria-live="polite"></output>
-      <button type="button" id="rhythm-settings" class="secondary" aria-label="Rhythm and metronome settings" aria-haspopup="dialog">4/4</button>
-      <button type="button" class="icon-button metronome" id="metronome" aria-label="Metronome" aria-pressed="false" title="Metronome" data-icon="metronome"></button></div>
-    </section>
-
-    <div id="studio-controls">
     <div class="studio-nav">
       <nav class="page-tabs" aria-label="Studio pages">
         <button type="button" data-page="pads" aria-pressed="true" aria-controls="pads-page"><span data-icon="grid"></span> Pads</button>
         <button type="button" data-page="sample" aria-label="Sample Editor" aria-pressed="false" aria-controls="sample-editor-page"><span data-icon="chop"></span> Sample</button>
         <button type="button" data-page="sequence" aria-pressed="false" aria-controls="sequence-page"><span data-icon="steps"></span> Sequence</button>
-        <button type="button" data-page="mixer" aria-pressed="false" aria-controls="faders-page effects-page"><span data-icon="volume"></span> Mixer</button>
+        <button type="button" data-page="mixer" aria-pressed="false" aria-controls="faders-page effects-page"><span data-icon="faders"></span> Mixer</button>
       </nav>
     </div>
 
+    <section class="transport panel" aria-label="Transport">
+      <div class="transport-performance">
+        <div class="transport-buttons" role="group" aria-label="Playback and recording">
+          <button type="button" id="play" class="icon-button play transport-key" aria-label="Play" title="Play / Pause (Space)"><span data-icon="play" aria-hidden="true"></span><span id="play-label" aria-hidden="true">Play</span></button>
+          <button type="button" id="stop" class="icon-button transport-key" aria-label="Stop" title="Stop and return to the beginning"><span data-icon="stop" aria-hidden="true"></span><span aria-hidden="true">Stop</span></button>
+          <button type="button" id="record" class="icon-button record transport-key" aria-label="Record pads" aria-pressed="false" title="Record into the selected destination"><span data-icon="record" aria-hidden="true"></span><span aria-hidden="true">Record</span></button>
+        </div>
+        <div class="transport-capture" role="group" aria-label="Recording settings">
+          <label class="record-destination">Record to <select id="record-destination" title="Auto follows the selected Sequence view; Pads records regular hits to Steps">
+            <option value="auto">Auto</option><option value="steps">Steps</option><option value="piano">Piano Roll</option><option value="slices">Slice Roll</option>
+          </select></label>
+          <button class="secondary" type="button" id="record-quantize" aria-pressed="true" title="Snap new recordings to the grid">Quantize</button>
+        </div>
+      </div>
+      <div class="transport-mix">
+        <div class="tempo transport-group" role="group" aria-label="Tempo and swing">
+          <label class="transport-value"><span>TEMPO</span><span><input id="bpm" type="number" min="40" max="240" value="92" aria-label="Tempo in BPM"> <small>BPM</small></span></label>
+          <button type="button" class="secondary tap-tempo" id="tap-tempo" aria-label="Tap tempo" title="Tap at least three times in rhythm to set the BPM">Tap</button>
+          <label class="transport-value swing"><span>SWING</span><span><input id="swing" type="number" min="0" max="75" value="0" aria-label="Swing percent"> <small>%</small></span></label>
+        </div>
+        <div class="rhythm-transport" role="group" aria-label="Rhythm">
+          <button type="button" id="rhythm-settings" class="secondary" aria-label="Rhythm and metronome settings" aria-haspopup="dialog">4/4</button>
+          <button type="button" class="icon-button metronome" id="metronome" aria-label="Metronome" aria-pressed="false" title="Metronome" data-icon="metronome"></button>
+        </div>
+        <div class="transport-group master">
+          <label for="master">MASTER</label>
+          <div class="master-controls">
+            <input id="master" class="control-number" type="number" inputmode="numeric" min="0" max="100" value="80">
+            <output id="master-value" for="master">80%</output>
+          </div>
+        </div>
+      </div>
+      <output id="count-status" aria-live="polite"></output>
+    </section>
+
+    <div id="studio-controls">
     <div class="bank-panel panel">
       <div class="bank-control"><span class="bank-title">PAD BANK</span><div id="banks" aria-label="Pad bank"></div></div>
       <button type="button" id="pad-display" aria-haspopup="dialog" aria-controls="pad-picker"><span id="pad-display-id"></span><strong id="pad-display-name"></strong><span aria-hidden="true">▾</span></button>

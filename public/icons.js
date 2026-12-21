@@ -18,6 +18,7 @@ const shapes = {
   loop: '<path d="m17 2 4 4-4 4m4-4H6a3 3 0 0 0-3 3v2m4 11-4-4 4-4m-4 4h15a3 3 0 0 0 3-3v-2"/>',
   microphone: '<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11v1a6 6 0 0 0 12 0v-1M12 18v3m-4 0h8"/>',
   record: '<circle cx="12" cy="12" r="6"/>',
+  faders: '<path d="M5 3v7m0 4v7M12 3v12m0 4v2M19 3v2m0 4v12M2 10h6m1 9h6m1-14h6"/>',
   volume: '<path d="M4 9v6h4l5 4V5L8 9zM16 9a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12"/>',
   metronome: '<path d="m4 20 4-15h7l5 15zM10 16l8-7m-6 11v-4"/>',
   layers: '<path d="m12 4 9 5-9 5-9-5 9-5zm-9 9 9 5 9-5m-18 4 9 5 9-5"/>',

@@ -17,7 +17,7 @@ import {
   PATTERNS, KEYS, DEFAULT_TRACKS, BUILTIN_SOURCE, clamp, duration, emptyPattern,
   defaultSettings, renderPattern, click, playbackBounds,
 } from './audio.js?v=groove.1';
-import { icon } from './icons.js?v=clips.1';
+import { icon } from './icons.js?v=transport.1';
 import { bindScrub } from './scrub.js';
 import { makeProject, newProjectId, projectAddress, showProjectMenu } from './project-menu.js?v=setup.1';
 import { connectProjectSetup } from './project-setup.js?v=sajko.1';
@@ -1696,8 +1696,11 @@ async function initializeStudio() {
   });
 
   function updatePlay() {
-    $('play').innerHTML = icon(running ? 'pause' : 'play');
-    $('play').setAttribute('aria-label', running ? 'Pause' : 'Play');
+    const play = $('play');
+    const label = running ? 'Pause' : 'Play';
+    play.querySelector('[data-icon]').innerHTML = icon(running ? 'pause' : 'play');
+    $('play-label').textContent = label;
+    play.setAttribute('aria-label', label);
   }
   async function start() {
     if (starting || running) return;
