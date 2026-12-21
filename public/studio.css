@@ -1728,3 +1728,28 @@ dialog { max-width: min(calc(430px * var(--window-size-scale)), calc((100vw - 28
   content: ""; position: absolute; top: 24%; bottom: 24%; left: 50%; width: 2px; background: currentColor;
 }
 #piano-grid .piano-drag-ghost { box-shadow: inset 0 0 0 2px var(--accent-edge); }
+
+/* Keep performance pads and sequencing together while retaining one pad state. */
+.sequence-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.sequence-pads { margin: 0 0 12px; padding: 8px; border: 1px solid var(--line); background: var(--case); }
+.sequence-pads summary { cursor: pointer; font-weight: 700; padding: 5px; }
+#sequence-pads-slot .pad { min-height: 48px; }
+#sequence-pads-slot .pad-tools { display: flex; flex-wrap: wrap; gap: 5px; }
+#step-grid .step-slice::after { content: '•'; font-weight: 900; }
+#step-grid .step-slice.step-grooved::after { content: attr(data-groove); }
+#studio-workspace > .transport { flex-wrap: wrap; gap: 8px 14px; margin-bottom: 8px; }
+#studio-workspace > .transport .master { margin-left: auto; }
+@media (max-width: 700px) {
+  #studio-workspace > .transport { position: sticky; top: 0; z-index: 20; gap: 4px 8px; padding: 5px; }
+  #studio-workspace > .transport .tempo { padding-left: 4px; gap: 7px; }
+  #studio-workspace > .transport .master { margin-left: 0; }
+  #sequence-pads-slot .pad { min-height: 48px; }
+}
+.sequence-workspace { display: grid; grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.sequence-editor { min-width: 0; }
+#sequence-pads-slot .pads { height: 300px; min-height: 0; grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 6px; }
+#sequence-pads-slot .pad-wave { min-height: 0; }
+@media (max-width: 850px) {
+  .sequence-workspace { display: block; }
+  #sequence-pads-slot .pads { height: 280px; }
+}

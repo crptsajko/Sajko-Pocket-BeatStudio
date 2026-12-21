@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.37-record.1">
-  <script type="module" src="studio.js?v=0.14.37-record.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.38-sequence.1">
+  <script type="module" src="studio.js?v=0.14.38-sequence.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -76,13 +76,12 @@
     </div>
   </main>
   <main class="workspace" id="studio-workspace" hidden>
-    <div id="studio-controls">
     <section class="transport panel" aria-label="Transport">
       <div class="transport-buttons">
         <button type="button" id="play" class="icon-button play" aria-label="Play" title="Play / Pause (Space)" data-icon="play"></button>
         <button type="button" id="stop" class="icon-button" aria-label="Stop" title="Stop" data-icon="stop"></button>
         <button type="button" id="record" class="icon-button record" aria-label="Record pads" aria-pressed="false" title="Record into the selected destination" data-icon="record"></button>
-        <label class="record-destination">Record to <select id="record-destination" title="Auto sends regular pads to Steps and 16 Levels or MIDI to Piano Roll">
+        <label class="record-destination">Record to <select id="record-destination" title="Auto follows the selected Sequence view; Pads records regular hits to Steps">
           <option value="auto">Auto</option><option value="steps">Steps</option>
           <option value="piano">Piano Roll</option><option value="slices">Slice Roll</option>
         </select></label>
@@ -103,6 +102,7 @@
       <button type="button" class="icon-button metronome" id="metronome" aria-label="Metronome" aria-pressed="false" title="Metronome" data-icon="metronome"></button></div>
     </section>
 
+    <div id="studio-controls">
     <div class="studio-nav">
       <nav class="page-tabs" aria-label="Studio pages">
         <button type="button" data-page="pads" aria-pressed="true" aria-controls="pads-page"><span data-icon="grid"></span> Pads</button>
@@ -245,7 +245,7 @@
                     <div id="editor-banks" role="group" aria-label="Destination bank"></div>
                     <label>Start <select id="chop-start-pad" aria-label="First destination pad"></select></label>
                     <button type="button" id="chop-assign" class="export" disabled>Send all</button>
-                    <button type="button" id="chop-slice-roll" class="secondary" disabled>Send cuts to Slice Roll</button>
+                    <button type="button" id="chop-slice-roll" class="secondary" disabled>Send to pads &amp; Slice Roll</button>
                     <label id="chop-link-choice"><input type="checkbox" id="chop-link"> Link cuts to source</label>
                     <button type="button" id="chop-unlink" class="secondary" hidden>Unlink cuts</button>
                     <label id="slice-choke-control" hidden>Choke <select id="slice-choke" aria-label="Slice choke group"><option value="auto">Auto</option><option value="">Off</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
@@ -262,6 +262,7 @@
             </div>
           </div>
         </div>
+        <div id="pads-home"><div id="pad-performance-surface">
         <div class="repeat-controls" role="group" aria-label="Note Repeat controls">
             <button type="button" class="secondary" id="note-repeat" aria-pressed="false" aria-describedby="repeat-hint">Note Repeat</button>
             <label for="repeat-rate" class="deck-label repeat-setting">Rate
@@ -296,6 +297,7 @@
           <button type="button" id="pad-tool-more" class="secondary" aria-haspopup="dialog">More ▾</button>
           <span id="pad-tool-hint">Select a pad, then tap More for its options.</span>
         </div>
+        </div></div>
         <div class="panel-foot pad-footer"><span><span data-icon="keyboard"></span> Tap a pad or use your keyboard.</span></div>
         <details class="pad-fx-panel">
           <summary><span data-icon="volume"></span> Pad FX <span id="pad-fx-target"></span></summary>
@@ -312,6 +314,11 @@
     </section>
 
     <section class="panel sequence-panel" id="sequence-page" aria-labelledby="sequence-title" hidden>
+      <div class="sequence-actions">
+        <button type="button" class="secondary" id="sequence-sample">Sample</button>
+        <button type="button" class="secondary" id="sequence-chop">Chop</button>
+        <button type="button" class="secondary" id="sequence-resample">Resample to pad</button>
+      </div>
       <header class="seq-header">
         <div class="panel-title"><span class="section-icon" data-icon="steps"></span><div><h2 id="sequence-title">Sequencer</h2><p id="sequence-caption"></p></div></div>
         <label class="seq-follow"><input type="checkbox" id="seq-follow"> Follow playback</label>
@@ -331,6 +338,12 @@
           <button type="button" id="clear" class="secondary"><span data-icon="trash"></span> Clear pattern</button>
         </div>
       </div>
+      <div class="sequence-workspace">
+      <details id="sequence-pads" class="sequence-pads" open>
+        <summary>Performance pads</summary>
+        <div id="sequence-pads-slot"></div>
+      </details>
+      <div class="sequence-editor">
       <div id="steps-view" class="seq-view">
         <div class="seq-tools">
           <div class="seq-tool-group" role="group" aria-label="Step editing tool">
@@ -339,7 +352,7 @@
           </div>
           <button type="button" id="step-groove" class="secondary" aria-pressed="false">Groove</button>
           <button type="button" id="show-tracks" class="secondary" aria-pressed="false">Show all 16 pads</button>
-          <span class="seq-hint" id="step-hint">Tap a cell to toggle a hit. Swipe to scroll.</span>
+          <span class="seq-hint" id="step-hint">Tap a cell to toggle a hit. Slice notes also appear here; clearing a cell removes its slice notes.</span>
         </div>
         <form id="step-groove-controls" class="seq-note-tools" hidden>
           <output id="groove-hit">Select a step with a hit.</output>
@@ -405,6 +418,7 @@
         </div>
         <div class="step-scroll seq-scroll" id="song-scroll" tabindex="0" role="region" aria-label="Song timeline"><div id="song-grid" class="seq-grid"></div></div>
       </div>
+      </div></div>
     </section>
     <section class="panel mixer-page" id="faders-page" aria-labelledby="faders-title" hidden>
       <header class="panel-heading"><div class="panel-title"><span class="section-icon" data-icon="volume"></span><div><h2 id="faders-title">Mixer</h2><p id="fader-bank"></p></div></div><div class="mixer-heading-actions"><button class="secondary" id="fader-master-effects" type="button">Master FX</button><button class="secondary" id="fader-resample" type="button">Resample to pad</button></div></header>
@@ -778,10 +792,11 @@
           <p>In <strong>Song</strong>, arrange patterns as blocks across up to 32 bars. Move shifts a block by dragging or two taps; Erase bar removes one bar. Follow playback scrolls the view with playback.</p>
         </details>
         <details><summary>07 · Tutorial: arrange sample cuts over drums in Slice Roll</summary>
+          <p>Sequence includes a collapsible pad panel and Sample, Chop and Resample shortcuts. With Record to Auto, playing pads records to the selected Steps, Piano Roll or Slice Roll view. Slice notes appear in Steps too; clearing that cell removes its slice notes.</p>
           <p>To record your performance, choose a destination under <strong>Record to</strong> next to the transport. Use <strong>Piano Roll</strong> for pitches or <strong>Slice Roll</strong> for a row per sound. Arm Record and play the pads, the piano keys or the cut names. Starts snap to the current grid and the note length follows your hold up to the end of the bar. In Piano Roll use <strong>Select</strong> to move a note or drag its right edge to resize. <strong>Snap start</strong> aligns a selected note recorded on a different grid.</p>
           <ol>
             <li>Start with drums in <strong>Pattern A</strong>, with 4/4 and a Straight grid. In <strong>Sample Editor</strong>, open <strong>Chop options</strong>, choose <strong>Equal slices</strong> and <strong>4</strong>, then tap <strong>Auto Chop</strong>. You can move the markers or use <strong>Listen</strong> to audition the cuts first.</li>
-            <li>Tap <strong>Send cuts to Slice Roll</strong>. The app copies the cuts to free pads and opens <strong>Sequence → Slice Roll</strong> with their group selected in <strong>Sounds</strong>. It needs one free, unused pad per cut. If there isn’t room, try fewer cuts. The original sample and drum pattern stay in place.</li>
+            <li>Tap <strong>Send to pads &amp; Slice Roll</strong>. The app copies the cuts to free pads and opens <strong>Sequence → Slice Roll</strong> with their group selected in <strong>Sounds</strong>. It needs one free, unused pad per cut. If there isn’t room, try fewer cuts. The original sample and drum pattern stay in place.</li>
             <li>Choose <strong>Pattern A → Bar 1</strong>. Tap a row label to hear the cut. With <strong>Draw</strong>, place Cut 01 on step 1, Cut 03 on step 7 and Cut 02 on step 11. On a narrow screen, swipe the grid sideways to reach later steps. Press <strong>Play</strong> to hear the cuts and drums together.</li>
             <li>In <strong>Select</strong>, drag a note to move it, or drag the grip on its right edge to resize. Use 1/16, 1/8 or 1/4 for common lengths. Use <strong>Copy note → Paste note</strong> and tap an empty step to duplicate a note. For precise edits, tap a note. Change <strong>Start step</strong>, <strong>Length (ticks)</strong>, <strong>Pitch (semitones)</strong> or <strong>Velocity</strong>, then press <strong>Apply to note</strong>. Try 6 ticks for an eighth note or 12 for a quarter note. A shorter note stops the cut early; a note longer than the cut loops it until the note ends. Length stays within the edited bar. <strong>Erase</strong> removes a note; use Undo to bring it back.</li>
             <li>To try another version, use <strong>Copy pattern</strong> to copy A to an unused pattern. For a <strong>Song</strong> arrangement, place the pattern on the lanes for both the drum and cut pads. Use <strong>File → Save project file</strong> to keep the cuts and notes in a <strong>.spbm</strong> file.</li>
@@ -876,10 +891,11 @@
         <p>W <strong>Song</strong> układaj patterny jako bloki na osi do 32 taktów. Move przesuwa blok przeciągnięciem lub dwoma stuknięciami; Erase bar usuwa jeden takt. Follow playback przewija widok wraz z odtwarzaniem.</p>
       </details>
       <details><summary>07 · Tutorial: ułóż cięcia sampla pod perkusję w Slice Roll</summary>
+        <p>W Sequence znajdziesz zwijane pady oraz przyciski Sample, Chop i Resample. Gdy Record to jest ustawione na Auto, pady nagrywają do wybranego widoku Steps, Piano Roll lub Slice Roll. Nuty Slice Roll widać również w Steps; wyłączenie pola usuwa jego nuty Slice Roll.</p>
         <p>Żeby nagrać grę, wybierz cel w <strong>Record to</strong> obok transportu. <strong>Piano Roll</strong> zapisuje wysokości, a <strong>Slice Roll</strong> układa dźwięki w osobnych rzędach. Włącz Record i graj na padach, klawiszach pianina albo nazwach cięć. Początek nuty trafia na siatkę, a długość wynika z przytrzymania, do końca taktu. W Piano Roll wybierz <strong>Select</strong>, żeby przeciągnąć nutę lub zmienić długość jej prawą krawędzią. <strong>Snap start</strong> dopasowuje początek nuty zapisanej w innej siatce.</p>
         <ol>
           <li>Zacznij od perkusji w <strong>Pattern A</strong>, w metrum 4/4 i z siatką Straight. W <strong>Sample Editor</strong> otwórz <strong>Chop options</strong>, wybierz <strong>Equal slices</strong> i <strong>4</strong>, a potem <strong>Auto Chop</strong>. Możesz przesunąć markery lub odsłuchać cięcia w trybie <strong>Listen</strong>.</li>
-          <li>Naciśnij <strong>Send cuts to Slice Roll</strong>. Apka skopiuje cięcia na wolne pady i otworzy <strong>Sequence → Slice Roll</strong> z grupą wybraną w polu <strong>Sounds</strong>. Każde cięcie potrzebuje wolnego, nieużywanego pada. Jeśli brakuje miejsca, wybierz mniej cięć. Oryginalny sampel i perkusja pozostają na miejscu.</li>
+          <li>Naciśnij <strong>Send to pads &amp; Slice Roll</strong>. Apka skopiuje cięcia na wolne pady i otworzy <strong>Sequence → Slice Roll</strong> z grupą wybraną w polu <strong>Sounds</strong>. Każde cięcie potrzebuje wolnego, nieużywanego pada. Jeśli brakuje miejsca, wybierz mniej cięć. Oryginalny sampel i perkusja pozostają na miejscu.</li>
           <li>Wybierz <strong>Pattern A → Bar 1</strong>. Dotknij nazwy rzędu, żeby odsłuchać fragment. W trybie <strong>Draw</strong> wstaw Cut 01 na kroku 1, Cut 03 na kroku 7 i Cut 02 na kroku 11. Na wąskim ekranie przesuń siatkę w bok, żeby dotrzeć do dalszych kroków. Naciśnij <strong>Play</strong>, żeby usłyszeć cięcia razem z perkusją.</li>
           <li>W <strong>Select</strong> przeciągnij nutę, żeby ją przesunąć, albo złap uchwyt na prawej krawędzi, żeby zmienić długość. Typowe długości ustawisz przez 1/16, 1/8 i 1/4. <strong>Copy note → Paste note</strong> i stuknięcie pustego pola pozwala skopiować nutę. Do precyzyjnej edycji dotknij nuty. Zmień krok startu (<strong>Start step</strong>), długość w tickach (<strong>Length</strong>), wysokość w półtonach (<strong>Pitch</strong>) lub siłę uderzenia (<strong>Velocity</strong>), a następnie wciśnij <strong>Apply to note</strong>. Spróbuj 6 ticków na ósemkę lub 12 na ćwierćnutę. Krótsza nuta ucina fragment wcześniej, a dłuższa zapętla go do końca nuty. Długość mieści się w edytowanym takcie. <strong>Erase</strong> usuwa nutę, a Undo ją przywraca.</li>
           <li>Jeśli chcesz spróbować innej wersji, skopiuj A do wolnego patternu przez <strong>Copy pattern</strong>. W <strong>Song</strong> wstaw pattern na ścieżki padów z perkusją i z cięciami. Przez <strong>File → Save project file</strong> zapiszesz cięcia i nuty w pliku <strong>.spbm</strong>.</li>

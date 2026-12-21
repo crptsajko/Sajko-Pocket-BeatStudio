@@ -1,3 +1,4 @@
+import { clearStepEvents, sliceNotesInStep, stepHasEvent } from './step-slices.js';
 import { createNoteRecorder, recordingTarget } from './performance-recording.js';
 import { renderStretchedSample } from './time-stretch.js';
 import { replacePatternGroove, setStepGroove, stepGroove } from './step-groove.js';
@@ -187,7 +188,7 @@ async function initializeStudio() {
     if (page !== 'sequence' || recordingPaint !== undefined) return;
     recordingPaint = requestAnimationFrame(() => {
       recordingPaint = undefined;
-      if (page === 'sequence') arranger.render();
+      if (page === 'sequence') { renderGrid(); arranger.render(); }
     });
   });
   let repeating = false;
@@ -316,7 +317,7 @@ async function initializeStudio() {
   });
   const pageButtons = [...document.querySelectorAll('[data-page]')];
   function showPage(next) {
-    if (page === 'pads' && next !== page) {
+    if (['pads', 'sequence'].includes(page) && !['pads', 'sequence'].includes(next)) {
       transport.releaseRepeat();
       stopSamplePreview();
     }
@@ -325,6 +326,7 @@ async function initializeStudio() {
       chopper.close();
     }
     page = next;
+    (page === 'sequence' ? $('sequence-pads-slot') : $('pads-home')).append($('pad-performance-surface'));
     $('pads-page').hidden = page !== 'pads';
     $('sample-editor-page').hidden = page !== 'sample';
     $('sequence-page').hidden = page !== 'sequence';
@@ -339,9 +341,9 @@ async function initializeStudio() {
     if (page === 'sample') $('sample-preview-bpm').value = samplePreviewBpm ?? project.bpm;
     $('import-label').textContent = page === 'sample' ? 'Import' : 'Import to pad';
     (page === 'sample' ? $('editor-timeline-slot') : $('sample-panel').querySelector('.sample-panel-body')).append($('sample-timeline'));
-    if (page === 'pads' || page === 'sample') {
+    if (page === 'pads' || page === 'sample' || page === 'sequence') {
       updatePads();
-      updateEditor();
+      if (page !== 'sequence') updateEditor();
       if (page === 'sample' && editorSample()) chopper.open();
       requestAnimationFrame(paintTrim);
     }
@@ -353,6 +355,13 @@ async function initializeStudio() {
     mixer.show(page);
   }
   pageButtons.forEach((node) => node.addEventListener('click', () => showPage(node.dataset.page)));
+  $('sequence-sample').addEventListener('click', () => showPage('sample'));
+  $('sequence-chop').addEventListener('click', () => {
+    showPage('sample');
+    showSampleOptions('chop');
+    $('sample-chop-toggle').focus({ preventScroll: true });
+  });
+  $('sequence-resample').addEventListener('click', () => openResample());
   $('effects-back').addEventListener('click', () => {
     showPage('mixer');
     document.querySelector('[data-page="mixer"]').focus({ preventScroll: true });
@@ -526,7 +535,7 @@ async function initializeStudio() {
         const pad = erasePointers.get(event.pointerId);
         erasePointers.delete(event.pointerId);
         releasePerformance(event.pointerId);
-        if (eventName === 'pointerup' && pad !== undefined && page === 'pads') requestClearPad(pad);
+        if (eventName === 'pointerup' && pad !== undefined && (page === 'pads' || page === 'sequence')) requestClearPad(pad);
       });
     }
     node.addEventListener('keydown', (event) => {
@@ -588,7 +597,7 @@ async function initializeStudio() {
   const waveCursor = $('wave-play-position');
 
   function updatePadWaveforms() {
-    if (page !== 'pads' || !preferences.padWaveforms) return;
+    if (!['pads', 'sequence'].includes(page) || !preferences.padWaveforms) return;
     const levelSample = levels === 'off' ? null : getSample(selected);
     for (const [slot, path] of padWavePaths.entries()) {
       const sample = levels === 'off' ? getSample(bank * BANK_SIZE + slot) : levelSample;
@@ -761,7 +770,7 @@ async function initializeStudio() {
   }
 
   function flashPad(pad) {
-    if (bankOf(pad) !== bank || page !== 'pads') return;
+    if (bankOf(pad) !== bank || (page !== 'pads' && page !== 'sequence')) return;
     const node = padButtons[pad % BANK_SIZE];
     node.classList.add('hit');
     clearTimeout(flashes.get(node));
@@ -1362,8 +1371,12 @@ async function initializeStudio() {
 
   function editCell(pad, step, on) {
     const tick = rhythmFor(project).steps[step]?.tick;
-    if (tick === undefined || hasHit(project, project.active, pad, tick, editBar) === on) return;
-    setHitAt(project.active, pad, tick, on, editBar);
+    if (tick === undefined || stepHasEvent(project, project.active, editBar, pad, tick) === on) return;
+    if (on) setHitAt(project.active, pad, tick, true, editBar);
+    else if (clearStepEvents(project, project.active, editBar, pad, tick)) {
+      queueSave();
+      renderGrid();
+    }
     if (on && preferences.previewSteps && !running && !starting && hasSound(pad)) void transport.audition(pad).catch(audioError);
   }
 
@@ -1379,7 +1392,7 @@ async function initializeStudio() {
     grid.classList.toggle('seq-painting', paint);
     $('step-tap').setAttribute('aria-pressed', !paint && !grooveMode);
     $('step-paint').setAttribute('aria-pressed', paint);
-    $('step-hint').textContent = grooveMode ? 'Tap a filled cell. Negative shift plays earlier; positive plays later.' : paint ? 'Drag along a row. Start on a filled cell to erase.' : 'Tap a cell to toggle a hit. Swipe to scroll.';
+    $('step-hint').textContent = grooveMode ? 'Tap a filled cell. Negative shift plays earlier; positive plays later.' : paint ? 'Drag along a row. Start on a filled cell to erase.' : 'Tap a cell to toggle a hit. Slice notes also appear here; clearing a cell removes its slice notes.';
   }
   $('step-tap').addEventListener('click', () => selectStepTool('tap'));
   $('step-paint').addEventListener('click', () => selectStepTool('paint'));
@@ -1437,9 +1450,13 @@ async function initializeStudio() {
     queueSave();
   }
   function paintStep(cell, pad, tick) {
-    const on = hasHit(project, project.active, pad, tick, editBar);
-    const groove = on && stepGroove(project, project.active, editBar, tick, pad);
+    const slice = sliceNotesInStep(project, project.active, editBar, pad, tick).length > 0;
+    const hit = hasHit(project, project.active, pad, tick, editBar);
+    const on = hit || slice;
+    const groove = hit && stepGroove(project, project.active, editBar, tick, pad);
     cell.setAttribute('aria-pressed', on);
+    cell.classList.toggle('step-slice', slice);
+    cell.title = slice ? 'Slice Roll note. Turn off to remove this step and its slice notes.' : '';
     cell.classList.toggle('step-grooved', Boolean(groove));
     cell.classList.toggle('step-groove-selected', grooveMode && grooveHit?.pad === pad && grooveHit?.tick === tick);
     if (groove) cell.dataset.groove = groove.repeats > 1 ? '×' + groove.repeats : groove.offset > 0 ? '+' : '−';
@@ -1900,7 +1917,7 @@ async function initializeStudio() {
     } else if (!event.shiftKey && preferences.keyboardPads) {
       const key = event.key.toLowerCase();
       const pad = key.length === 1 ? KEYS.indexOf(key) : -1;
-      if (pad >= 0 && page === 'pads') {
+      if (pad >= 0 && (page === 'pads' || page === 'sequence')) {
         if (eraseMode) requestClearPad(bank * BANK_SIZE + pad);
         else strike(bank * BANK_SIZE + pad, keyToken(event));
       }
@@ -1939,7 +1956,7 @@ async function initializeStudio() {
     },
     onMode: (next, previous) => {
       if (next === 'song' || previous === 'song') halt(true);
-      if (next === 'steps') requestAnimationFrame(markPlayhead);
+      if (next === 'steps') { renderGrid(); requestAnimationFrame(markPlayhead); }
     },
     listen: (note) => void transport.audition(note.pad, project.settings[note.pad], note).catch(audioError),
     perform: playRollInput,
@@ -2017,6 +2034,8 @@ async function initializeStudio() {
     },
     sendToRoll: (sample, parts, settings, sourcePad, linked) => {
       if (sample.cutSource) {
+        const firstCut = Object.entries(project.samples).find(([, entry]) => entry.slice?.group === sample.cutSource.group);
+        if (firstCut) selectBank(bankOf(Number(firstCut[0])));
         arranger.openSlices(sample.cutSource.group);
         showPage('sequence');
         return;
@@ -2033,6 +2052,7 @@ async function initializeStudio() {
         sample: { ...extractSlice(sample, region, index), slice: { group, index, name: sample.name } },
         settings: { ...settings, start: 0, end: 1, playMode: 'shot', choke: '' },
       })));
+      selectBank(bankOf(destinations[0]));
       arranger.openSlices(group);
       showPage('sequence');
       document.querySelector('[data-mode="slices"]').focus({ preventScroll: true });
@@ -2130,7 +2150,10 @@ async function initializeStudio() {
   });
 
   function writePerformance(source, { pad, key = 60, velocity = 100, pattern, bar, tick, token, oneShot, ticks }) {
-    const target = recordingTarget(recordDestination.value, source);
+    const view = document.querySelector('[data-mode][aria-pressed="true"]')?.dataset.mode;
+    const followView = recordDestination.value === 'auto' && page === 'sequence' &&
+      ['pads', 'midi-pads'].includes(source) && ['steps', 'piano', 'slices'].includes(view);
+    const target = followView ? view : recordingTarget(recordDestination.value, source);
     if (target === 'steps') setHitAt(pattern, pad, tick, true, bar);
     else noteRecorder.press({ target, pad, key, velocity, pattern, bar, tick, token, ticks,
       oneShot: recordDestination.value === 'auto' && oneShot });

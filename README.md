@@ -425,7 +425,14 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 
 <!-- coderabbit-ai-generated-section:v1:252821c3aa4a672067155638eea4b49958d60cd5c5c9bb9324c4ecb92a389b34 -->
 
-- **Slice Roll:** In Sample Editor, create slices and choose **Send cuts to Slice Roll**. In **Select**, drag a note or its right edge to move or resize it. Use length presets or enter ticks (12 = a quarter note). Copy and paste a note to another step or cut. To update cuts from the original waveform, check **Link cuts to source** before sending, then use **Open source waveform** and drag a marker. Each cut uses a free pad. The project file includes the sounds, linked markers and notes. See **Guide → Tutorial: arrange sample cuts over drums in Slice Roll** for an example.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:581663292c205450ae3f4d7e1d556cbef41eecb1bcc90d8bd2c56fceaba4a6fb -->
+
+- **Slice Roll:** In Sample Editor, create slices and choose **Send to pads & Slice Roll**. In **Select**, drag a note or its right edge to move or resize it. Use length presets or enter ticks (12 = a quarter note). Copy and paste a note to another step or cut. To update cuts from the original waveform, check **Link cuts to source** before sending, then use **Open source waveform** and drag a marker. Each cut uses a free pad. The project file includes the sounds, linked markers and notes. See **Guide → Tutorial: arrange sample cuts over drums in Slice Roll** for an example.
+- **Sequence performance:** Open the Performance pads panel to play beside Steps, Piano Roll or Slice Roll; collapse it on a small screen. Record to Auto follows the selected view while playing these pads. Slice Roll notes also appear in Steps; clearing a filled cell removes its slice notes and any regular hit in that cell. Use the Sample, Chop and Resample shortcuts above the sequencer.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - **Step groove:** In **Sequence → Steps → Groove**, select a filled step and set its offset (−30 to +30 ms) and 1–4 hits for that step. Pattern playback, Song, audio render and MIDI export use the groove.
 - **Fit to project BPM:** In **Sample Editor → Edit options**, set the source BPM and use **Fit to project BPM → free pad**. The app renders a new sample using the IN/OUT trim and keeps the original; pitch is retained without processing it during playback.
 
