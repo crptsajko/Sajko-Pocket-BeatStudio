@@ -182,10 +182,11 @@ async function initializeStudio() {
   const empty = { name: 'Empty pad', rate: 32000, channels: [new Float32Array(3200)] };
   let showTracks = false;
   let recording = false;
+  let takeGroup;
   let recordingPaint;
   const recordDestination = $('record-destination');
   const noteRecorder = createNoteRecorder(project, () => {
-    queueSave();
+    queueSave({ take: true });
     if (page !== 'sequence' || recordingPaint !== undefined) return;
     recordingPaint = requestAnimationFrame(() => {
       recordingPaint = undefined;
@@ -259,8 +260,8 @@ async function initializeStudio() {
     $('history-undo').disabled = !history.canUndo();
     $('history-redo').disabled = !history.canRedo();
   }
-  function queueSave() {
-    history.capture(historyGroup);
+  function queueSave(options) {
+    history.capture(options?.take === true ? takeGroup : historyGroup);
     updateHistoryButtons();
     if (!db) { saveVersion++; return; }
     saveVersion++;
@@ -1354,18 +1355,33 @@ async function initializeStudio() {
     const groove = grooveHit && stepGroove(project, grooveHit.pattern, grooveHit.bar, grooveHit.tick, grooveHit.pad);
     $('groove-hit').textContent = grooveHit ? padLabel(grooveHit.pad) + ' · Step ' +
       (rhythmFor(project).steps.findIndex(({ tick }) => tick === grooveHit.tick) + 1) : 'Select a step with a hit.';
-    $('groove-offset').disabled = $('groove-repeats').disabled = $('groove-apply').disabled = !grooveHit;
+    $('groove-velocity').disabled = $('groove-offset').disabled = $('groove-repeats').disabled = $('groove-apply').disabled = !grooveHit;
     $('groove-offset').value = groove?.offset ?? 0;
+    $('groove-velocity').value = groove?.velocity ?? 100;
+    $('groove-hit').textContent += groove?.delay ? ' · Live timing' : '';
+    $('groove-snap').disabled = !groove?.delay;
     $('groove-repeats').value = groove?.repeats ?? 1;
   }
   $('step-groove-controls').addEventListener('submit', (event) => {
     event.preventDefault();
     if (!grooveHit) return;
     const { pattern, bar, tick, pad } = grooveHit;
-    setStepGroove(project, pattern, bar, tick, pad, $('groove-offset').valueAsNumber, Number($('groove-repeats').value));
+    const previous = stepGroove(project, pattern, bar, tick, pad);
+    const offset = $('groove-offset').valueAsNumber;
+    setStepGroove(project, pattern, bar, tick, pad, offset, Number($('groove-repeats').value),
+      $('groove-velocity').valueAsNumber, offset === (previous?.offset ?? 0) ? previous?.delay : 0);
     queueSave();
     renderGrid();
     announce('Step groove updated.');
+  });
+  $('groove-snap').addEventListener('click', () => {
+    if (!grooveHit) return;
+    const { pattern, bar, tick, pad } = grooveHit;
+    const groove = stepGroove(project, pattern, bar, tick, pad);
+    if (!groove?.delay) return;
+    setStepGroove(project, pattern, bar, tick, pad, 0, groove.repeats, groove.velocity);
+    queueSave();
+    renderGrid();
   });
   let stroke;
   let ignoreStepClick = false;
@@ -1472,7 +1488,7 @@ async function initializeStudio() {
     cell.title = slice ? 'Slice Roll note. Turn off to remove this step and its slice notes.' : '';
     cell.classList.toggle('step-grooved', Boolean(groove));
     cell.classList.toggle('step-groove-selected', grooveMode && grooveHit?.pad === pad && grooveHit?.tick === tick);
-    if (groove) cell.dataset.groove = groove.repeats > 1 ? '×' + groove.repeats : groove.offset > 0 ? '+' : '−';
+    if (groove) cell.dataset.groove = groove.repeats > 1 ? '×' + groove.repeats : groove.offset > 0 || groove.delay ? '+' : groove.offset < 0 ? '−' : String(groove.velocity);
     else delete cell.dataset.groove;
   }
 
@@ -1667,8 +1683,13 @@ async function initializeStudio() {
     if (arranger.isSong()) { announce('Leave Song to record into a pattern.'); return; }
     recording = !recording;
     $('record').setAttribute('aria-pressed', recording);
-    if (recording) void start();
-    else noteRecorder.finish();
+    if (recording) {
+      takeGroup = {};
+      void start();
+    } else {
+      noteRecorder.finish();
+      takeGroup = undefined;
+    }
   }
   $('play').addEventListener('click', togglePlay);
   $('stop').addEventListener('click', () => halt(true));
@@ -2164,22 +2185,30 @@ async function initializeStudio() {
     },
   });
 
-  function writePerformance(source, { pad, key = 60, velocity = 100, pattern, bar, tick, token, oneShot, ticks }) {
+  function writePerformance(source, { pad, key = 60, velocity = 100, pattern, bar, tick, token, oneShot, ticks, delay }) {
     const view = document.querySelector('[data-mode][aria-pressed="true"]')?.dataset.mode;
     const followView = recordDestination.value === 'auto' && page === 'sequence' &&
       ['pads', 'midi-pads'].includes(source) && ['steps', 'piano', 'slices'].includes(view);
     const target = followView ? view : recordingTarget(recordDestination.value, source);
-    if (target === 'steps') setHitAt(pattern, pad, tick, true, bar);
-    else noteRecorder.press({ target, pad, key, velocity, pattern, bar, tick, token, ticks,
+    if (target === 'steps') {
+      const previous = stepGroove(project, pattern, bar, tick, pad);
+      writeHit(project, pattern, pad, tick, true, bar);
+      // A deliberate pad strike replaces the take in this cell. Note Repeat
+      // keeps any manually set groove or velocity.
+      if (token !== undefined || delay !== undefined) setStepGroove(project, pattern, bar, tick, pad,
+        delay === undefined ? previous?.offset ?? 0 : 0, previous?.repeats ?? 1, velocity, delay);
+      queueSave({ take: true });
+      if (page === 'sequence') renderGrid();
+    } else noteRecorder.press({ target, pad, key, velocity, pattern, bar, tick, token, ticks, delay,
       oneShot: recordDestination.value === 'auto' && oneShot });
   }
 
   function capturePerformance(source, note) {
     if (!recording || !running) return;
-    const point = transport.recordStep();
+    const point = transport.recordStep($('record-quantize').checked);
     if (!point) return;
     const tick = rhythmFor(project).steps[point.step]?.tick;
-    if (tick !== undefined) writePerformance(source, { ...note, pattern: project.active, bar: point.bar, tick });
+    if (tick !== undefined) writePerformance(source, { ...note, pattern: project.active, bar: point.bar, tick, delay: point.delay });
   }
 
   function releasePerformance(token) {

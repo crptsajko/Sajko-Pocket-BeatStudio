@@ -1,4 +1,4 @@
-import { hitOffsets, MAX_NUDGE_MS } from './step-groove.js';
+import { hitOffsets, MAX_NUDGE_MS, recordedPosition, stepHitSettings } from './step-groove.js';
 import { prepareEffects, rateCrusherReady } from './fx-worklet.js';
 import { createMixGraph } from './mix.js?v=fx.1';
 import { eachEvent, songBars, patternLength } from './song.js?v=groove.1';
@@ -149,7 +149,7 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
       const stepPads = repeat.active() && tick % repeatRate === 0 ? new Set() : null;
       eachEvent(project, song ? nextBar : -1, 0, (pad, note, groove) => {
         if (!note) stepPads?.add(pad);
-        for (const offset of hitOffsets(project, tick, groove)) pending.push({ pad, note, at: at + offset });
+        for (const offset of hitOffsets(project, tick, groove, note)) pending.push({ pad, note, groove, at: at + offset });
       }, tick, nextBar);
       if (stepPads) {
         const pattern = !song && isRecording() ? project.active : null;
@@ -173,7 +173,7 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
       const entry = pending[count++];
       const at = Math.max(now, entry.at);
       if (entry.repeat) entry.repeat(at);
-      else playPad(entry.pad, project.settings[entry.pad], entry.note, at);
+      else playPad(entry.pad, stepHitSettings(project.settings[entry.pad], entry.groove), entry.note, at);
     }
     if (count) pending.splice(0, count);
   }
@@ -313,7 +313,7 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
       lead = 0;
       onStep(position, reset || !song ? -1 : currentBar, 0);
     },
-    recordStep: () => {
+    recordStep: (quantize = true) => {
       if (!context || context.currentTime < playableAt) return null;
       const event = rhythm.events[eventIndex];
       const future = rhythm.events.slice(eventIndex).find(({ cell }) => cell >= 0);
@@ -323,9 +323,9 @@ export function createTransport(project, getSample, onStep, onToggle, { onRepeat
       const candidates = [
         ...(lastPoint ? [{ step: lastPoint.cell, bar: lastPoint.bar, time: lastPoint.time }] : []),
         ...display.filter((point) => point.cell >= 0).map((point) => ({ step: point.cell, bar: point.bar, time: point.time })),
-        { step: nextCell, bar: future ? nextBar : (nextBar + 1) % patternLength(project, project.active), time: nextTime + distance },
+        { step: nextCell, bar: (nextBar + (future ? 0 : 1)) % patternLength(project, project.active), time: nextTime + distance },
       ];
-      return candidates.reduce((best, item) => !best || Math.abs(item.time - context.currentTime) < Math.abs(best.time - context.currentTime) ? item : best, null);
+      return recordedPosition(candidates, context.currentTime, project.bpm, quantize);
     },
     setMaster: () => graph?.update('master'),
     updateMix: (scope) => graph?.update(scope),

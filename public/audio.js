@@ -1,4 +1,4 @@
-import { hitOffsets } from './step-groove.js';
+import { hitOffsets, stepHitSettings } from './step-groove.js';
 import { prepareEffects } from './fx-worklet.js';
 import { rhythmFor, tickTime } from './rhythm.js';
 import { createMixGraph, activeEffects, fxReader } from './mix.js?v=fx.1';
@@ -200,7 +200,7 @@ export function createPadPlayer(context, graph) {
   return {
     play(pad, sample, settings, note, bpm, at, sustain = false) {
       if (!sample || !graph.audible(pad)) return;
-      const voiceSettings = noteSettings({ ...settings, volume: 100, pan: 0, bpm, sustain }, note, bpm);
+      const voiceSettings = noteSettings({ ...settings, volume: settings.hitVelocity ?? 100, pan: 0, bpm, sustain }, note, bpm);
       const voice = startVoice(context, graph.pad(pad), sample, voiceSettings, at);
       const group = settings.choke;
       if (group) {
@@ -254,13 +254,13 @@ export async function renderAudio(project, samples, { song = false, preMaster = 
     for (const { tick } of rhythm.events) {
       const time = bar * barSeconds + tickTime(tick, project.bpm, project.swing);
       eachEvent(project, song ? bar : -1, 0, (pad, note, groove) => {
-        for (const offset of hitOffsets(project, tick, groove)) events.push({ pad, note, at: time + offset });
+        for (const offset of hitOffsets(project, tick, groove, note)) events.push({ pad, note, groove, at: time + offset });
       }, tick, bar % bars);
     }
     events.sort((a, b) => a.at - b.at);
-    for (const { pad, note, at } of events) {
+    for (const { pad, note, groove, at } of events) {
       const sample = typeof samples === 'function' ? samples(pad) : samples[pad];
-      player.play(pad, sample, project.settings[pad], note, project.bpm, at);
+      player.play(pad, sample, stepHitSettings(project.settings[pad], groove), note, project.bpm, at);
     }
   }
   const rendered = await context.startRendering();

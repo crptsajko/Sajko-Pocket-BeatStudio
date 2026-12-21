@@ -23,7 +23,7 @@ export function createNoteRecorder(project, onChange, clock = () => performance.
   }
 
   return {
-    press({ target, pad, key, velocity, pattern, bar, tick, token, oneShot = false, ticks }) {
+    press({ target, pad, key, velocity, pattern, bar, tick, token, oneShot = false, ticks, delay }) {
       if (token !== undefined) release(token);
       const rhythm = rhythmFor(project);
       const maximum = rhythm.ticks - tick;
@@ -32,7 +32,7 @@ export function createNoteRecorder(project, onChange, clock = () => performance.
       const existing = row.findIndex((note) => Boolean(note.sliceRoll) === isSlice &&
         note.pad === pad && (isSlice || note.key === key));
       const note = {
-        pad, key: isSlice ? 60 : key, velocity,
+        pad, key: isSlice ? 60 : key, velocity, ...(delay && { delay }),
         ticks: Math.min(maximum, ticks ?? (oneShot ? 3 : 1)),
         ...(isSlice ? { sliceRoll: true } : oneShot ? { oneShot: true } : {}),
       };

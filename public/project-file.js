@@ -1,4 +1,4 @@
-import { validStepGroove } from './step-groove.js';
+import { validStepGroove, validRecordDelay } from './step-groove.js';
 import { readCutSource } from './linked-cuts.js';
 import { PAD_COUNT } from './banks.js';
 import { kits } from './kits.js?v=sajko.1';
@@ -57,7 +57,7 @@ function validFx(fx) {
 
 function note(value) {
   return object(value) && integer(value.pad, 0, PAD_COUNT - 1) && integer(value.key, 0, 127) &&
-    between(value.velocity, 1, 100) && optional(value.oneShot, bool) && optional(value.sliceRoll, bool) &&
+    between(value.velocity, 1, 100) && optional(value.delay, validRecordDelay) && optional(value.oneShot, bool) && optional(value.sliceRoll, bool) &&
     (value.ticks === undefined ? integer(value.length, 1, 64) : integer(value.ticks, 1, 64));
 }
 

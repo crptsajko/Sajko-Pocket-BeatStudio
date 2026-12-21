@@ -274,7 +274,7 @@ export function connectArranger({ project, getName, hasSound, selectedPad, activ
     const note = selectedNote && noteAt(context, selectedNote.key, selectedNote.tick).entry;
     $('piano-start-step').max = rhythmFor(project).steps.length;
     $('piano-start-step').disabled = $('piano-apply').disabled = !note;
-    $('piano-snap').disabled = !note || selectedNote.tick % rhythmFor(project).division === 0;
+    $('piano-snap').disabled = !note || (!note.delay && selectedNote.tick % rhythmFor(project).division === 0);
     $('piano-selection').value = note ? noteLabel(note.key) + ' · velocity ' + note.velocity :
       pianoTool === 'erase' ? 'Tap any part of a note to erase it.' :
       pianoTool === 'select' ? 'Tap a note to edit it. Drag to move, or drag its right edge to resize.' : 'Tap a step to draw a note.';
@@ -294,7 +294,7 @@ export function connectArranger({ project, getName, hasSound, selectedPad, activ
     onChange();
   }
 
-  function changePianoNote(from, key, tick, length, velocity, resize) {
+  function changePianoNote(from, key, tick, length, velocity, resize, snap = false) {
     const old = noteAt(from, from.key, from.tick);
     if (!old.entry) return;
     const target = noteAt(from, key, tick);
@@ -304,6 +304,7 @@ export function connectArranger({ project, getName, hasSound, selectedPad, activ
     }
     const ticks = clamp(length, 1, rhythmFor(project).ticks - tick);
     const note = { ...old.entry, key, ticks, velocity };
+    if (snap || tick !== from.tick) delete note.delay;
     if (resize || ticks !== noteTicks(old.entry)) delete note.oneShot;
     if (target.entry === old.entry) old.notes[old.index] = note;
     else {
@@ -507,7 +508,7 @@ export function connectArranger({ project, getName, hasSound, selectedPad, activ
     if (!current) return;
     const nearest = rhythm.steps.reduce((best, step) =>
       Math.abs(step.tick - selectedNote.tick) < Math.abs(best.tick - selectedNote.tick) ? step : best);
-    changePianoNote(selectedNote, selectedNote.key, nearest.tick, noteTicks(current), current.velocity, false);
+    changePianoNote(selectedNote, selectedNote.key, nearest.tick, noteTicks(current), current.velocity, false, true);
     renderPiano();
   });
   $('piano-apply').addEventListener('click', () => {

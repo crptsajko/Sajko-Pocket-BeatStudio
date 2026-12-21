@@ -1815,3 +1815,8 @@ dialog { max-width: min(calc(430px * var(--window-size-scale)), calc((100vw - 28
   .rotate-hint { animation-timing-function: steps(1, end); }
   .rotate-hint svg { animation: none; }
 }
+
+.record-quantize { display: inline-flex; align-items: center; gap: 3px; font-size: .75rem; }
+@media (max-width: 480px) {
+  .transport-buttons { flex-wrap: wrap; }
+}

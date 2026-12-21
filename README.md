@@ -440,7 +440,14 @@ The APK requires Android 9 or newer and an up-to-date Android System WebView. In
 <!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
-- **Step groove:** In **Sequence → Steps → Groove**, select a filled step and set its offset (−30 to +30 ms) and 1–4 hits for that step. Pattern playback, Song, audio render and MIDI export use the groove.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:6494e551f3a5650cfbdf0edd8179cef322a6bcd36473152794486f82e7877d8e -->
+
+- **Step groove:** In **Sequence → Steps → Groove**, select a filled step and set its velocity (1–100), offset (−30 to +30 ms) and 1–4 hits. These settings affect playback, Song, audio and MIDI exports.
+- **Live timing:** Turn off **Quantize** beside Record to keep the timing within each step. Recording another hit on the same pad and step replaces it. **Snap start** restores alignment in Groove, Piano Roll or Slice Roll. Note Repeat still follows its selected rate. A continuous take can be undone and redone from the header.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - **Fit to project BPM:** In **Sample Editor → Edit options**, set the source BPM and use **Fit to project BPM → free pad**. The app renders a new sample using the IN/OUT trim and keeps the original; pitch is retained without processing it during playback.
 
 <!-- /coderabbit-ai-generated:v1 -->

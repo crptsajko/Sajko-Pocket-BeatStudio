@@ -30,7 +30,9 @@ export function editSliceNote(project, { pattern, bar, pad, tick, from, length, 
   const target = row.findIndex((note) => note.sliceRoll && note.pad === pad);
   const old = previous?.findIndex((note) => note.sliceRoll && note.pad === pad) ?? -1;
   if (from !== undefined && (old < 0 || (from !== tick && target >= 0))) return null;
+  const delay = from === tick ? previous?.[old]?.delay : undefined;
   const note = {
+    ...(delay && { delay }),
     pad, key: 60 + bounded(pitch, 0, -24, 24),
     ticks: bounded(length, 12, 1, rhythm.ticks - tick),
     velocity: bounded(velocity, 85, 1, 100), sliceRoll: true,
@@ -105,6 +107,7 @@ export function connectSliceRoll({ project, getName, hasSound, activeBank, editB
     apply.disabled = start.disabled = $('slice-copy').disabled = !selected;
     $('slice-paste').disabled = !clipboard;
     $('slice-paste').setAttribute('aria-pressed', pasting);
+    $('slice-roll-snap').disabled = true;
     if (selected) {
       const note = events.get(selected.pad).find(({ tick }) => tick === selected.tick).note;
       start.value = Math.floor(selected.tick / rhythm.division) + 1;
@@ -112,6 +115,7 @@ export function connectSliceRoll({ project, getName, hasSound, activeBank, editB
       length.value = noteTicks(note);
       pitch.value = note.key - 60;
       velocity.value = note.velocity;
+      $('slice-roll-snap').disabled = !note.delay;
     } else {
       length.max = rhythm.ticks;
       if (Number(length.value) > rhythm.ticks) length.value = rhythm.ticks;
@@ -281,6 +285,15 @@ export function connectSliceRoll({ project, getName, hasSound, activeBank, editB
   $('slice-open-source').addEventListener('click', () => {
     const original = linkedSource();
     if (original) openSource(original.pad);
+  });
+  $('slice-roll-snap').addEventListener('click', () => {
+    if (!selected) return;
+    const { pad, pattern, bar, tick } = selected;
+    const note = notesAt(project, pattern, tick, bar).find((entry) => entry.sliceRoll && entry.pad === pad);
+    if (!note?.delay) return;
+    delete note.delay;
+    onChange();
+    render();
   });
   $('slice-copy').addEventListener('click', () => {
     if (!selected) return;
