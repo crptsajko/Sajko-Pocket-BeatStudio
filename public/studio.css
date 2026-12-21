@@ -1041,7 +1041,7 @@ footer strong { color: var(--text); }
 .seq-grid .step-index.current { background: var(--accent); color: var(--accent-ink); }
 .seq-grid .step.current { box-shadow: inset 0 0 0 2px var(--accent-edge); }
 .seq-grid.seq-painting .step { touch-action: none; cursor: crosshair; }
-.sequence-panel #piano-grid { --seq-ruler: 71px; grid-auto-rows: 35px; grid-template-columns: var(--seq-ruler) repeat(var(--step-count), minmax(var(--seq-cell), 1fr)); gap: var(--seq-grid-gap); }
+.sequence-panel #piano-grid { --seq-ruler: 71px; grid-auto-rows: var(--seq-row, 46px); grid-template-columns: var(--seq-ruler) repeat(var(--step-count), minmax(var(--seq-cell), 1fr)); gap: var(--seq-grid-gap); }
 .sequence-panel #piano-grid .piano-key { min-height: 0; border-inline-start-color: var(--line); background: var(--piano-white); color: var(--piano-black); }
 .sequence-panel #piano-grid .piano-key.black { background: var(--piano-black); color: var(--piano-white); }
 .sequence-panel #piano-grid .piano-note { min-height: 0; border-radius: 0; --pad-color: var(--pad-2); }
@@ -1054,7 +1054,7 @@ footer strong { color: var(--text); }
 .sequence-panel #piano-grid .seq-note-selected { outline: 2px solid var(--accent-edge); outline-offset: -2px; }
 .seq-note-tools { margin: 6px 0 8px; align-items: end; }
 .seq-note-tools output { align-self: center; }
-.sequence-panel #song-grid { --seq-cell: 62px; --step-count: 32; grid-auto-rows: minmax(50px, auto); grid-template-rows: var(--ruler-height); grid-template-columns: var(--seq-ruler) repeat(32, minmax(var(--seq-cell), 1fr)); gap: var(--seq-grid-gap); }
+.sequence-panel #song-grid { --seq-cell: 70px; --step-count: 32; grid-auto-rows: minmax(var(--seq-row, 56px), auto); grid-template-rows: var(--ruler-height); grid-template-columns: var(--seq-ruler) repeat(32, minmax(var(--seq-cell), 1fr)); gap: var(--seq-grid-gap); }
 .seq-grid .song-track { padding-inline: 7px; background: var(--panel); font-size: 11px; }
 .seq-grid .song-clip { min-height: 48px; margin: 0; color: var(--muted); }
 .seq-grid .song-clip.populated { background: transparent !important; border-color: transparent !important; position: relative; z-index: 1; }
@@ -1687,15 +1687,17 @@ dialog { max-width: min(calc(430px * var(--window-size-scale)), calc((100vw - 28
 .seq-views { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 640px) { .seq-views { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 #slice-roll-grid {
-  display: grid; grid-auto-rows: 38px; grid-template-columns: 108px repeat(var(--step-count), minmax(var(--seq-cell), 1fr));
+  display: grid; grid-auto-rows: var(--seq-row, 46px); grid-template-columns: 108px repeat(var(--step-count), minmax(var(--seq-cell), 1fr));
   gap: var(--seq-grid-gap); min-width: max-content;
 }
 #slice-roll-grid button { zoom: 1; }
 #slice-roll-grid .seq-track { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #slice-roll-grid .step { min-height: 0; }
-#slice-roll-grid .slice-tail { background: var(--selected); }
 #slice-roll-grid .slice-selected { outline: 2px solid var(--accent-edge); outline-offset: -2px; }
-#slice-roll-grid .slice-tail .slice-tail-fill { display: block; height: 6px; background: var(--accent-edge); }
+#slice-roll-grid .slice-tail .slice-tail-fill {
+  position: absolute; inset-inline-start: 0; inset-block-end: 0; height: 2px;
+  background: currentColor; opacity: .25; pointer-events: none;
+}
 #slice-roll-grid .slice-start { font: 700 10px var(--mono); }
 #slice-roll-scroll { max-height: 55vh; }
 #slices-view .piano-controls input { width: 6ch; }
@@ -1820,3 +1822,33 @@ dialog { max-width: min(calc(430px * var(--window-size-scale)), calc((100vw - 28
 @media (max-width: 480px) {
   .transport-buttons { flex-wrap: wrap; }
 }
+
+/* Note and pattern artwork stays behind labels and edit handles. */
+.seq-edit-tool { display: inline-grid; place-items: center; width: 44px; min-height: 44px; padding: 0; }
+.seq-edit-tool svg { display: block; width: 19px; height: 19px; }
+#piano-grid .seq-note, #slice-roll-grid :is(.slice-start, .slice-tail) {
+  position: relative; overflow: hidden;
+}
+#slice-roll-grid .slice-tail {
+  background: color-mix(in srgb, var(--matrix-hit) 80%, var(--panel));
+  color: var(--accent-ink);
+}
+#slice-roll-grid .slice-start { border-start-start-radius: 5px; border-end-start-radius: 5px; }
+.seq-note-wave, .seq-pattern-preview {
+  position: absolute; pointer-events: none; fill: none; stroke: currentColor;
+}
+.seq-note-wave { inset-block-end: 3px; height: 63%; stroke-width: .8; opacity: .58; }
+.seq-note-label, .seq-pattern-label {
+  position: absolute; pointer-events: none; white-space: nowrap;
+  inset-inline-start: 5px; inset-block-start: 2px; z-index: 1;
+}
+#piano-grid .piano-resize, #slice-roll-grid .slice-resize { z-index: 2; }
+.seq-song-block {
+  position: relative; overflow: hidden; border-radius: 5px;
+  background: linear-gradient(160deg, var(--matrix-hit), color-mix(in srgb, var(--matrix-hit) 82%, var(--panel)));
+}
+.seq-pattern-preview {
+  inset-inline: 4px; inset-block-end: 3px; width: calc(100% - 8px);
+  height: calc(100% - 20px); opacity: .75; stroke-linecap: round;
+}
+.seq-pattern-preview path { stroke-width: 1.5; vector-effect: non-scaling-stroke; }

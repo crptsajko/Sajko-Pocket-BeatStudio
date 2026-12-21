@@ -1,6 +1,7 @@
+import { appendNoteWave, appendSongPreview } from './clip-preview.js';
 import { bindRollPresses } from './performance-recording.js';
 import { rhythmFor, noteTicks, TRIPLET } from './rhythm.js';
-import { connectSliceRoll } from './slice-roll.js?v=zoom.1';
+import { connectSliceRoll } from './slice-roll.js?v=clips.1';
 import { padSlots, padLabel } from './banks.js';
 import { BARS, LANES, blankNotes, notesAt, patternLength } from './song.js?v=groove.1';
 import { clamp, PATTERNS } from './audio.js?v=groove.1';
@@ -10,13 +11,13 @@ const KEYS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A�
 const color = (index) => 'var(--pad-' + (index + 1) + ')';
 const noteLabel = (note) => KEYS[note % 12] + (Math.floor(note / 12) - 1);
 
-export function connectArranger({ project, getName, hasSound, selectedPad, activeBank, selectPad, onChange, onMode, listen, perform, editBar, announce, openSliceSource }) {
+export function connectArranger({ project, getName, hasSound, getSample, peaksFor, selectedPad, activeBank, selectPad, onChange, onMode, listen, perform, editBar, announce, openSliceSource }) {
   const $ = (id) => document.getElementById(id);
   const tabs = [...document.querySelectorAll('[data-mode]')];
   const timeline = $('song-grid');
   const piano = $('piano-grid');
   const palette = $('song-palette');
-  const slices = connectSliceRoll({ project, getName, hasSound, activeBank, editBar, listen, perform, onChange, openSource: openSliceSource });
+  const slices = connectSliceRoll({ project, getName, hasSound, getSample, peaksFor, activeBank, editBar, listen, perform, onChange, openSource: openSliceSource });
   bindGridArrows(piano, 'note-key', 'piano-step');
   bindRollPresses(piano, '[data-play-key]', (button) => ({
     pad: selectedPad(), key: Number(button.dataset.playKey), velocity: 85,
@@ -202,7 +203,11 @@ export function connectArranger({ project, getName, hasSound, selectedPad, activ
         block.style.gridRow = group + 2;
         block.style.gridColumn = (start + 2) + ' / span ' + length;
         block.style.setProperty('--clip-color', color(pattern));
-        block.textContent = PATTERNS[pattern];
+        const label = document.createElement('span');
+        label.textContent = PATTERNS[pattern];
+        label.className = 'seq-pattern-label';
+        block.append(label);
+        appendSongPreview(block, project, lane, start, length, pattern);
         block.setAttribute('aria-hidden', 'true');
         fragment.append(block);
       }
@@ -277,7 +282,7 @@ export function connectArranger({ project, getName, hasSound, selectedPad, activ
     $('piano-snap').disabled = !note || (!note.delay && selectedNote.tick % rhythmFor(project).division === 0);
     $('piano-selection').value = note ? noteLabel(note.key) + ' · velocity ' + note.velocity :
       pianoTool === 'erase' ? 'Tap any part of a note to erase it.' :
-      pianoTool === 'select' ? 'Tap a note to edit it. Drag to move, or drag its right edge to resize.' : 'Tap a step to draw a note.';
+      pianoTool === 'select' ? 'Tap a note to edit it. Drag to move, or drag its right edge to resize.' : 'Tap an empty step to add a note, or tap a note to remove it.';
   }
 
   function setNote(context, key, tick) {
@@ -404,7 +409,13 @@ export function connectArranger({ project, getName, hasSound, selectedPad, activ
           if (starts) cell.classList.add('seq-note-start');
           if (map[step + 1] !== note) cell.classList.add('seq-note-end');
           if (selectedNote?.key === key && selectedNote.tick === note.tick) cell.classList.add('seq-note-selected');
-          if (starts) cell.textContent = noteLabel(key);
+          appendNoteWave(cell, project, context.pad, note.entry, note.tick, tick, Math.min(tick + rhythm.division, rhythm.ticks), getSample, peaksFor);
+          if (starts) {
+            const label = document.createElement('span');
+            label.className = 'seq-note-label';
+            label.textContent = noteLabel(key);
+            cell.append(label);
+          }
           cell.style.setProperty('--note-velocity', note.entry.velocity + '%');
           if (pianoTool === 'select') {
             const tail = note.tick + noteTicks(note.entry);
@@ -433,14 +444,14 @@ export function connectArranger({ project, getName, hasSound, selectedPad, activ
         cell.addEventListener('pointerdown', () => { suppressPianoClick = false; });
         cell.addEventListener('click', (event) => {
           if (suppressPianoClick && event.detail !== 0) return;
-          if (pianoTool === 'draw') setNote(context, key, tick);
-          else if (note && pianoTool === 'select') selectNote(context, key, note);
-          else if (note && pianoTool === 'erase') {
+          if (note && pianoTool === 'select') selectNote(context, key, note);
+          else if (note && (pianoTool === 'draw' || pianoTool === 'erase')) {
             const { notes, index } = noteAt(context, key, note.tick);
             if (index >= 0) notes.splice(index, 1);
             if (selectedNote?.key === key && selectedNote.tick === note.tick) selectedNote = undefined;
             onChange();
-          } else return;
+          } else if (pianoTool === 'draw') setNote(context, key, tick);
+          else return;
           renderPiano();
         });
         content.append(cell);

@@ -1,4 +1,4 @@
-import { connectSequenceZoom } from './sequence-zoom.js';
+import { connectSequenceZoom } from './sequence-zoom.js?v=clips.1';
 import { clearStepEvents, sliceNotesInStep, stepHasEvent } from './step-slices.js';
 import { createNoteRecorder, recordingTarget } from './performance-recording.js';
 import { renderStretchedSample } from './time-stretch.js';
@@ -17,7 +17,7 @@ import {
   PATTERNS, KEYS, DEFAULT_TRACKS, BUILTIN_SOURCE, clamp, duration, emptyPattern,
   defaultSettings, renderPattern, click,
 } from './audio.js?v=groove.1';
-import { icon } from './icons.js?v=pad.2';
+import { icon } from './icons.js?v=clips.1';
 import { bindScrub } from './scrub.js';
 import { makeProject, newProjectId, projectAddress, showProjectMenu } from './project-menu.js?v=setup.1';
 import { connectProjectSetup } from './project-setup.js?v=sajko.1';
@@ -30,7 +30,7 @@ import { connectImporter } from './import-dialog.js?v=kitlist.1';
 import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=groove.1';
 import { analyzeSample, extractSlice } from './sample-analysis.js?v=groove.1';
 import { freeSlicePads } from './slice-roll.js?v=record.1';
-import { connectArranger } from './arranger.js?v=zoom.1';
+import { connectArranger } from './arranger.js?v=clips.1';
 import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
 import { createKitLibrary, kits, sampleFolders } from './kits.js?v=credits.1';
 import { bindDialogScroll } from './dialog-scroll.js?v=rail.1';
@@ -1976,7 +1976,7 @@ async function initializeStudio() {
 
   const arranger = connectArranger({
     project,
-    getName, hasSound,
+    getName, hasSound, getSample, peaksFor,
     selectedPad: () => selected,
     activeBank: () => bank,
     selectPad,

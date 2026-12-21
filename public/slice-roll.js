@@ -1,3 +1,4 @@
+import { appendNoteWave } from './clip-preview.js';
 import { bindRollPresses } from './performance-recording.js';
 import { BANKS, padLabel, padSlots } from './banks.js';
 import { notesAt } from './song.js?v=groove.1';
@@ -43,7 +44,7 @@ export function editSliceNote(project, { pattern, bar, pad, tick, from, length, 
   return note;
 }
 
-export function connectSliceRoll({ project, getName, hasSound, activeBank, editBar, listen, perform, onChange, openSource }) {
+export function connectSliceRoll({ project, getName, hasSound, getSample, peaksFor, activeBank, editBar, listen, perform, onChange, openSource }) {
   const $ = (id) => document.getElementById(id);
   const grid = $('slice-roll-grid');
   const sources = $('slice-roll-source');
@@ -145,11 +146,15 @@ export function connectSliceRoll({ project, getName, hasSound, activeBank, editB
         cell.dataset.slicePad = pad;
         cell.dataset.sliceStep = step;
         cell.dataset.sliceCell = pad + ':' + step;
-        cell.setAttribute('aria-pressed', Boolean(head));
+        cell.setAttribute('aria-pressed', Boolean(event));
         cell.setAttribute('aria-label', label + ', step ' + (step + 1) + (event ? ', note ' + noteTicks(event.note) + ' ticks' : ''));
+        if (event) appendNoteWave(cell, project, pad, event.note, event.tick, tick, end, getSample, peaksFor);
         if (head) {
           cell.classList.add('slice-start');
-          cell.textContent = noteTicks(event.note) + 't';
+          const label = document.createElement('span');
+          label.className = 'seq-note-label';
+          label.textContent = noteTicks(event.note) + 't';
+          cell.append(label);
         } else if (event) {
           cell.classList.add('slice-tail');
           const fill = document.createElement('span');
@@ -194,17 +199,18 @@ export function connectSliceRoll({ project, getName, hasSound, activeBank, editB
             status.textContent = 'Note pasted.';
             onChange();
             listen(note);
+          } else if (event && tool === 'select') {
+            selected = { pattern, bar, pad, tick: event.tick };
+          } else if (event && (tool === 'draw' || tool === 'erase')) {
+            const row = notesAt(project, pattern, event.tick, bar);
+            const index = row.indexOf(event.note);
+            if (index >= 0) row.splice(index, 1);
+            if (selected?.pad === pad && selected.tick === event.tick) selected = undefined;
+            onChange();
           } else if (tool === 'draw') {
             const note = write({ pattern, bar, pad, tick });
             selected = undefined;
             listen(note);
-          } else if (event && tool === 'select' && !pasting) {
-            selected = { pattern, bar, pad, tick: event.tick };
-          } else if (event && tool === 'erase') {
-            const row = notesAt(project, pattern, event.tick, bar);
-            row.splice(row.indexOf(event.note), 1);
-            if (selected?.pad === pad && selected.tick === event.tick) selected = undefined;
-            onChange();
           } else return;
           render();
         });
@@ -213,7 +219,8 @@ export function connectSliceRoll({ project, getName, hasSound, activeBank, editB
     }
     $('slice-roll-scroll').hidden = !pads.length;
     $('slice-roll-hint').textContent = pads.length ?
-      'Use Select to drag a note or its right edge. A quarter note is 12 ticks. Longer notes loop the cut.' :
+      (tool === 'draw' ? 'Tap to add or remove a cut. Use Select to move it or resize its right edge.' :
+        'Use Select to drag a note or its right edge. A quarter note is 12 ticks. Longer notes loop the cut.') :
       'No sounds in this bank. In Sample Editor, add markers and choose Send cuts to Slice Roll.';
     grid.style.setProperty('--step-count', rhythm.steps.length);
     grid.replaceChildren(content);

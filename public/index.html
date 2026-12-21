@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.41-groove.1">
-  <script type="module" src="studio.js?v=0.14.41-groove.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.42-clips.1">
+  <script type="module" src="studio.js?v=0.14.42-clips.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -396,9 +396,9 @@
           <label>Sound <select id="piano-pad"></select></label>
           <label>Octave <select id="piano-octave"><option value="36">2</option><option value="48">3</option><option value="60" selected>4</option><option value="72">5</option><option value="84">6</option></select></label>
           <div class="seq-tool-group" role="group" aria-label="Piano editing tool">
-            <button type="button" class="secondary" id="piano-draw" data-piano-tool="draw" aria-pressed="true"><span data-icon="edit"></span> Draw</button>
-            <button type="button" class="secondary" id="piano-select" data-piano-tool="select" aria-pressed="false"><span data-icon="pointer"></span> Select</button>
-            <button type="button" class="secondary" id="piano-erase" data-piano-tool="erase" aria-pressed="false"><span data-icon="trash"></span> Erase</button>
+            <button type="button" class="secondary seq-edit-tool" id="piano-draw" data-piano-tool="draw" aria-pressed="true" aria-label="Draw" title="Draw"><span data-icon="edit" aria-hidden="true"></span></button>
+            <button type="button" class="secondary seq-edit-tool" id="piano-select" data-piano-tool="select" aria-pressed="false" aria-label="Select" title="Select"><span data-icon="pointer" aria-hidden="true"></span></button>
+            <button type="button" class="secondary seq-edit-tool" id="piano-erase" data-piano-tool="erase" aria-pressed="false" aria-label="Erase" title="Erase"><span data-icon="eraser" aria-hidden="true"></span></button>
           </div>
         </div>
         <div class="seq-note-tools piano-controls">
@@ -426,9 +426,9 @@
           <label>Sounds <select id="slice-roll-source"></select></label>
           <button type="button" id="slice-open-source" class="secondary" hidden>Open source waveform</button>
           <div class="seq-tool-group" role="group" aria-label="Slice editing tool">
-            <button type="button" class="secondary" data-slice-tool="draw" aria-pressed="true">Draw</button>
-            <button type="button" class="secondary" data-slice-tool="select" aria-pressed="false">Select</button>
-            <button type="button" class="secondary" data-slice-tool="erase" aria-pressed="false">Erase</button>
+            <button type="button" class="secondary seq-edit-tool" data-slice-tool="draw" aria-pressed="true" aria-label="Draw" title="Draw"><span data-icon="edit" aria-hidden="true"></span></button>
+            <button type="button" class="secondary seq-edit-tool" data-slice-tool="select" aria-pressed="false" aria-label="Select" title="Select"><span data-icon="pointer" aria-hidden="true"></span></button>
+            <button type="button" class="secondary seq-edit-tool" data-slice-tool="erase" aria-pressed="false" aria-label="Erase" title="Erase"><span data-icon="eraser" aria-hidden="true"></span></button>
           </div>
         </div>
         <div class="seq-note-tools piano-controls">
@@ -849,7 +849,7 @@
         </details>
         <details><summary>06 · Steps, Piano Roll, Slice Roll and Song</summary>
           <p>Patterns A–D can be 1, 2 or 4 bars long; <strong>Edit bar</strong> selects the bar to edit. <strong>Copy pattern</strong> copies steps and notes across all banks; <strong>Clear pattern</strong> removes the pattern data. Overwriting a pattern also changes the Song clips that use it.</p>
-          <p>In <strong>Steps</strong>, Tap toggles individual hits, while Paint adds or removes them by dragging. <strong>Piano Roll</strong> uses the selected pad sample: Draw places notes, Select chooses them for length and Velocity edits, and Erase removes them.</p>
+          <p>In <strong>Steps</strong>, Tap toggles individual hits, while Paint adds or removes them by dragging. <strong>Piano Roll</strong> uses the selected pad sample. In Piano Roll and Slice Roll, tap with the pencil to add a block or tap any part of an existing block to remove it. The pointer selects blocks for editing, and the eraser only removes them. Blocks show the waveform; Song clips show the pattern notes and hits.</p>
           <p>In <strong>Steps → Groove</strong>, tap a filled step, enter <strong>Shift (ms)</strong> (negative is earlier, positive is later), choose up to four <strong>Hits</strong> and tap <strong>Apply groove</strong>. The first step cannot shift outside its bar. Set 0 ms and one hit to restore it.</p>
           <p>In <strong>Song</strong>, arrange patterns as blocks across up to 32 bars. Move shifts a block by dragging or two taps; Erase bar removes one bar. Follow playback scrolls the view with playback.</p>
         </details>
@@ -949,7 +949,7 @@
       </details>
       <details><summary>06 · Steps, Piano Roll, Slice Roll i Song</summary>
         <p>Patterny A–D mają długość 1, 2 lub 4 taktów; <strong>Edit bar</strong> wybiera edytowany takt. <strong>Copy pattern</strong> kopiuje kroki i nuty wszystkich banków; <strong>Clear pattern</strong> usuwa dane patternu. Jeśli kopia nadpisze pattern używany w Song, jego klipy też się zmienią.</p>
-        <p>W <strong>Steps</strong> tryb Tap przełącza pojedyncze uderzenia, a Paint dodaje lub usuwa je przeciągnięciem. <strong>Piano Roll</strong> używa sampla wybranego pada: Draw rysuje nuty, Select wybiera je do edycji długości i Velocity, Erase usuwa.</p>
+        <p>W <strong>Steps</strong> tryb Tap przełącza pojedyncze uderzenia, a Paint dodaje lub usuwa je przeciągnięciem. <strong>Piano Roll</strong> używa sampla wybranego pada. W Piano Roll i Slice Roll ołówek dodaje klocek, a dotknięcie dowolnej części istniejącego klocka go usuwa. Strzałka zaznacza klocki do edycji, a gumka tylko je usuwa. Klocki pokazują falę dźwięku, a klipy w Song pokazują nuty i uderzenia patternu.</p>
         <p>W <strong>Steps → Groove</strong> dotknij wypełnionego kroku. <strong>Shift (ms)</strong> przyspiesza (wartość ujemna) lub opóźnia (dodatnia) uderzenie. <strong>Hits</strong> ustawia od 1 do 4 uderzeń w tym kroku. Zatwierdź przez <strong>Apply groove</strong>. Pierwszy krok nie może wyjść przed takt. Ustaw 0 ms i jedno uderzenie, żeby wrócić do siatki.</p>
         <p>W <strong>Song</strong> układaj patterny jako bloki na osi do 32 taktów. Move przesuwa blok przeciągnięciem lub dwoma stuknięciami; Erase bar usuwa jeden takt. Follow playback przewija widok wraz z odtwarzaniem.</p>
       </details>

@@ -22,6 +22,7 @@ const shapes = {
   metronome: '<path d="m4 20 4-15h7l5 15zM10 16l8-7m-6 11v-4"/>',
   layers: '<path d="m12 4 9 5-9 5-9-5 9-5zm-9 9 9 5 9-5m-18 4 9 5 9-5"/>',
   trash: '<path d="M4 7h16m-13 0 1 13h8l1-13M9 7V4h6v3m-5 4v5m4-5v5"/>',
+  eraser: '<path d="M3 14 13 4a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-8 8H8l-5-4a1.5 1.5 0 0 1 0-2Zm4-4 9 8m-3 2h8"/>',
   pointer: '<path d="m5 3 14 10-7 1-3 7z"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',

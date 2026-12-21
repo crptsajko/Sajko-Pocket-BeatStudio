@@ -1,8 +1,8 @@
 const DEFAULTS = {
   steps: { width: 37, row: 38 },
-  piano: { width: 37, row: 35 },
-  slices: { width: 37, row: 38 },
-  song: { width: 62, row: 50 },
+  piano: { width: 46, row: 46 },
+  slices: { width: 46, row: 46 },
+  song: { width: 70, row: 56 },
 };
 const LIMITS = { width: [24, 128], row: [24, 96], height: [160, 1000] };
 const bound = (number, [min, max]) => Math.max(min, Math.min(max, Math.round(number)));
