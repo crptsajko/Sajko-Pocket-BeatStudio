@@ -32,7 +32,7 @@ import { serializeSaves } from './save-queue.js';
 import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=studio.1';
 import { createTransport } from './transport.js?v=studio.1';
 import { createTapTempo } from './tap-tempo.js';
-import { connectImporter } from './import-dialog.js?v=library.1';
+import { connectImporter } from './import-dialog.js?v=library.2';
 import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=studio.1';
 import { analyzeSample, extractSlice } from './sample-analysis.js?v=groove.1';
 import { freeSlicePads } from './slice-roll.js?v=studio.1';

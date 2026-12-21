@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.57-library.1">
-  <script type="module" src="studio.js?v=0.14.57-library.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.58-library.1">
+  <script type="module" src="studio.js?v=0.14.58-library.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -719,11 +719,26 @@
       </details>
       <form id="import-search-form">
         <label for="import-query">Search sample libraries</label>
-        <div class="import-field"><input type="search" id="import-query" placeholder="Try ‘drum’, ‘bass’, or ‘rain’" required maxlength="80" autocomplete="off"><button type="submit" class="secondary">Search</button></div>
+        <div class="import-field"><input type="search" id="import-query" placeholder="Try ‘drum’, ‘bass’, or ‘rain’" maxlength="80" autocomplete="off"><button type="submit" class="secondary">Search</button></div>
         <div class="import-search-options">
           <label>Library <select id="import-provider"><option value="all">All libraries</option><option value="commons">Wikimedia Commons</option><option value="openverse">Openverse</option><option value="freesound">Freesound via Openverse</option><option value="archive">Internet Archive</option></select></label>
           <label>Rights <select id="import-rights"><option value="all">All, including unknown</option><option value="commercial">Marked for commercial remix</option></select></label>
         </div>
+        <details class="find-folder" id="import-filters">
+          <summary>Style &amp; tags <small class="disclosure-hint">Genre · type · drums</small></summary>
+          <div class="import-search-options">
+            <label>Genre <select id="import-genre"><option value="">Any genre</option><option value="hip-hop">Hip-hop</option><option value="boom-bap">Boom bap</option><option value="trap">Trap</option><option value="lo-fi">Lo-fi</option><option value="house">House</option><option value="techno">Techno</option><option value="jazz">Jazz</option><option value="soul">Soul</option><option value="funk">Funk</option><option value="drum-and-bass">Drum &amp; bass</option><option value="ambient">Ambient</option><option value="rock">Rock</option><option value="reggae">Reggae</option></select></label>
+            <label>Sample type <select id="import-type"><option value="">Any type</option><option value="melodic">Melodic loop</option><option value="break">Drum break</option><option value="drums">Drum loop</option><option value="oneshot">One shot</option><option value="piano">Piano</option><option value="keys">Keys</option><option value="guitar">Guitar</option><option value="bass">Bass</option><option value="synth">Synth</option><option value="kick">Kick</option><option value="snare">Snare</option><option value="hihat">Hi-hat</option><option value="percussion">Percussion</option><option value="vocal">Vocal</option><option value="texture">Texture</option><option value="fx">Sound effect</option></select></label>
+            <label>Drums <select id="import-drums"><option value="">Any</option><option value="with">With drums</option><option value="without">Drumless</option></select></label>
+          </div>
+          <div id="import-tag-chips" class="sample-tag-chips" role="group" aria-label="Quick tags">
+            <button type="button" data-tag="dark" aria-pressed="false">Dark</button><button type="button" data-tag="dreamy" aria-pressed="false">Dreamy</button><button type="button" data-tag="warm" aria-pressed="false">Warm</button><button type="button" data-tag="vintage" aria-pressed="false">Vintage</button><button type="button" data-tag="dusty" aria-pressed="false">Dusty</button><button type="button" data-tag="vinyl" aria-pressed="false">Vinyl</button><button type="button" data-tag="acoustic" aria-pressed="false">Acoustic</button><button type="button" data-tag="jazzy" aria-pressed="false">Jazzy</button>
+          </div>
+          <label>More tags <input id="import-tags" type="text" maxlength="240" placeholder="e.g. 90 bpm, Rhodes, mellow" autocomplete="off"></label>
+          <button type="button" class="secondary" id="import-filters-reset">Clear style &amp; tags</button>
+          <p class="import-message">Searches names and descriptions. Drumless depends on how the sound was labeled; listen to check.</p>
+        </details>
+        <p class="import-message" id="import-active-terms" aria-live="polite"></p>
         <p class="import-message">A preview or download is not permission to reuse. Check the source and license before releasing a beat.</p>
         <a id="import-freesound-site" class="sample-source" href="https://freesound.org/" target="_blank" rel="noopener noreferrer">Search directly on Freesound ↗</a>
       </form>

@@ -1,7 +1,8 @@
+import { searchPhrase, searchTerms } from './sample-filters.js';
 import { encodeWav } from './audio.js?v=0.11.0';
 import { padLabel } from './banks.js';
 import { connectFinder } from './finder.js?v=sample-transport.1';
-import { MAX_BYTES, commercialRemixLabel, decodeRemote, downloadSample, searchArchivePage, searchCommonsPage, searchOpenversePage } from './sample-import.js?v=library.1';
+import { MAX_BYTES, commercialRemixLabel, decodeRemote, downloadSample, searchArchivePage, searchCommonsPage, searchOpenversePage } from './sample-import.js?v=library.2';
 
 export function connectImporter({ onOpen, currentTarget, selectedPad, folders, onLoad, onFavorite, announce }) {
   const $ = (id) => document.getElementById(id);
@@ -116,7 +117,7 @@ export function connectImporter({ onOpen, currentTarget, selectedPad, folders, o
     }
   });
 
-  function addResult(list, { filename, detail, source, provider, external, local, getSample }) {
+  function addResult(list, { filename, detail, tags, source, provider, external, local, getSample }) {
     const row = document.createElement('li');
     row.className = 'sample-result';
     const metadata = document.createElement('div');
@@ -139,6 +140,25 @@ export function connectImporter({ onOpen, currentTarget, selectedPad, folders, o
       const info = document.createElement('small');
       info.textContent = detail;
       metadata.append(info);
+    }
+    if (tags?.length) {
+      const tagList = document.createElement('div');
+      tagList.className = 'sample-result-tags';
+      for (const tag of tags) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'sample-result-tag';
+        chip.textContent = tag;
+        chip.title = 'Search for this tag';
+        chip.addEventListener('click', () => {
+          const current = $('import-tags').value.split(',').map((value) => value.trim()).filter(Boolean);
+          if (!current.some((value) => value.toLowerCase() === tag.toLowerCase()) && current.length < 8) current.push(tag);
+          $('import-tags').value = current.join(', ').slice(0, 240);
+          $('import-search-form').requestSubmit();
+        });
+        tagList.append(chip);
+      }
+      metadata.append(tagList);
     }
     if (external) { row.append(metadata); list.append(row); return; }
     const actions = document.createElement('span');
@@ -309,9 +329,9 @@ export function connectImporter({ onOpen, currentTarget, selectedPad, folders, o
 
   const catalogs = {
     Commons: [searchCommonsPage, undefined],
-    Openverse: [searchOpenversePage, 1],
     'Internet Archive': [searchArchivePage, 1],
-    'Freesound (Openverse)': [(query, signal, cursor) => searchOpenversePage(query, signal, cursor, 'freesound'), 1],
+    'Freesound (Openverse)': [(query, signal, cursor, terms) => searchOpenversePage(query, signal, cursor, 'freesound', terms), 1],
+    Openverse: [(query, signal, cursor, terms) => searchOpenversePage(query, signal, cursor, undefined, terms), 1],
   };
   const libraries = { all: ['Commons', 'Openverse', 'Internet Archive'], commons: ['Commons'],
     openverse: ['Openverse'], archive: ['Internet Archive'], freesound: ['Freesound (Openverse)'] };
@@ -326,16 +346,16 @@ export function connectImporter({ onOpen, currentTarget, selectedPad, folders, o
     await Promise.all(providers.map(async (name) => {
       const [searchCatalog] = catalogs[name];
       try {
-        const { matches, next } = await searchCatalog(session.query, session.controller.signal, session.cursors[name]);
+        const { matches, next } = await searchCatalog(session.query, session.controller.signal, session.cursors[name], session.terms);
         if (search !== session || session.controller.signal.aborted) return;
         session.cursors[name] = next;
         session.unavailable.delete(name);
         for (const result of matches) {
-          const { filename, media, source, detail, external, resolve } = result;
+          const { filename, media, source, detail, tags, external, resolve } = result;
           const id = media ?? source.url;
           if (session.seen.has(id) || session.commercial && (external || !commercialRemixLabel(source.license))) continue;
           session.seen.add(id);
-          addResult(results, { filename, source, detail, external, provider: name, async getSample(signal) {
+          addResult(results, { filename, source, detail, tags, external, provider: name, async getSample(signal) {
             const asset = resolve ? await resolve(signal) : { media, source };
             if (session.commercial && !commercialRemixLabel(asset.source.license)) {
               throw new Error('The item details do not confirm a license matching this filter. Check the source page.');
@@ -367,13 +387,29 @@ export function connectImporter({ onOpen, currentTarget, selectedPad, folders, o
   $('import-search-form').addEventListener('submit', (event) => {
     event.preventDefault();
     const query = $('import-query').value.trim();
-    if (!query) return;
+    const terms = searchTerms({
+      genre: $('import-genre').value, type: $('import-type').value, drums: $('import-drums').value,
+      tags: [...$('import-tag-chips').querySelectorAll('[aria-pressed="true"]')].map((button) => button.dataset.tag),
+      custom: $('import-tags').value,
+    });
+    if (!query && !terms.length) {
+      search?.controller.abort();
+      search = undefined;
+      stopPreview();
+      results.replaceChildren();
+      more.hidden = true;
+      $('import-active-terms').textContent = '';
+      $('import-query').focus();
+      $('import-search-status').textContent = 'Enter a search or choose a tag.';
+      return;
+    }
     search?.controller.abort();
     stopPreview();
     const providers = libraries[$('import-provider').value];
     const commercial = $('import-rights').value === 'commercial';
-    $('import-freesound-site').href = 'https://freesound.org/search/?q=' + encodeURIComponent(query);
-    search = { query, commercial, controller: new AbortController(), seen: new Set(),
+    $('import-freesound-site').href = 'https://freesound.org/search/?q=' + encodeURIComponent(searchPhrase(query, terms));
+    $('import-active-terms').textContent = 'Searching: ' + searchPhrase(query, terms);
+    search = { query, terms, commercial, controller: new AbortController(), seen: new Set(),
       cursors: Object.fromEntries(providers.map((name) => [name, catalogs[name][1]])), unavailable: new Set(), loading: false };
     $('import-error').textContent = '';
     results.replaceChildren();
@@ -381,7 +417,22 @@ export function connectImporter({ onOpen, currentTarget, selectedPad, folders, o
   });
 
   for (const id of ['import-provider', 'import-rights']) $(id).addEventListener('change', () => {
-    if ($('import-query').value.trim()) $('import-search-form').requestSubmit();
+    if (search) $('import-search-form').requestSubmit();
+  });
+
+  $('import-tag-chips').addEventListener('click', (event) => {
+    const chip = event.target.closest('button[data-tag]');
+    if (!chip) return;
+    chip.setAttribute('aria-pressed', String(chip.getAttribute('aria-pressed') !== 'true'));
+    if (search) $('import-search-form').requestSubmit();
+  });
+  $('import-filters-reset').addEventListener('click', () => {
+    for (const id of ['import-genre', 'import-type', 'import-drums', 'import-tags']) $(id).value = '';
+    $('import-tag-chips').querySelectorAll('button').forEach((button) => button.setAttribute('aria-pressed', 'false'));
+    if (search) $('import-search-form').requestSubmit();
+  });
+  for (const id of ['import-genre', 'import-type', 'import-drums']) $(id).addEventListener('change', () => {
+    if (search) $('import-search-form').requestSubmit();
   });
 
   $('waveform').addEventListener('dragover', (event) => {

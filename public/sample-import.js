@@ -1,3 +1,4 @@
+import { resultTags, searchPhrase } from './sample-filters.js';
 import { readPcm16 } from './pcm.js';
 
 export const MAX_BYTES = 25 * 1024 * 1024;
@@ -178,10 +179,10 @@ export function commercialRemixLabel(license) {
   return /^(CC0(?: 1\.0)?|Public domain(?: mark(?: 1\.0)?)?|CC BY(?:-SA)?(?: [1-4]\.0)?)$/i.test(license);
 }
 
-export async function searchCommonsPage(query, signal, cursor) {
+export async function searchCommonsPage(query, signal, cursor, terms = []) {
   const url = new URL('https://commons.wikimedia.org/w/api.php');
   url.search = new URLSearchParams({
-    origin: '*', action: 'query', generator: 'search', gsrsearch: 'filetype:audio ' + query,
+    origin: '*', action: 'query', generator: 'search', gsrsearch: 'filetype:audio ' + searchPhrase(query, terms),
     gsrnamespace: '6', gsrlimit: '12', prop: 'imageinfo', iiprop: 'url|mime|size|extmetadata',
     iiextmetadatafilter: 'LicenseShortName|Artist', format: 'json', formatversion: '2',
   });
@@ -223,9 +224,9 @@ export async function searchCommons(query, signal) {
   return (await searchCommonsPage(query, signal)).matches;
 }
 
-export async function searchOpenversePage(query, signal, page = 1, provider) {
+export async function searchOpenversePage(query, signal, page = 1, provider, terms = []) {
   const url = new URL('https://api.openverse.org/v1/audio/');
-  url.search = new URLSearchParams({ q: query, page_size: '12', page: String(page) });
+  url.search = new URLSearchParams({ q: searchPhrase(query, terms), page_size: '12', page: String(page) });
   if (provider === 'freesound') url.searchParams.set('source', provider);
   const response = await fetch(catalogEndpoint(url), {
     credentials: 'omit', referrerPolicy: 'no-referrer',
@@ -244,7 +245,7 @@ export async function searchOpenversePage(query, signal, page = 1, provider) {
           ? 'CC ' + item.license.toUpperCase() + (/^[1-4]\.0$/.test(item.license_version) ? ' ' + item.license_version : '')
           : UNKNOWN_RIGHTS;
       const creator = plainCredit(item.creator);
-      return [{ filename: item.title, media: media.href, source: { url: source.href, license, ...(creator && { creator }) } }];
+      return [{ filename: item.title, media: media.href, source: { url: source.href, license, ...(creator && { creator }) }, ...(item.tags?.length && { tags: resultTags(item.tags) }) }];
     } catch {
       return [];
     }
@@ -279,13 +280,14 @@ function archiveSource(id, metadata) {
   return { url: archiveOrigin + '/details/' + id, license: licenseLabel(metadata.licenseurl || metadata.rights), ...(creator && { creator }) };
 }
 
-export async function searchArchivePage(query, signal, page = 1) {
+export async function searchArchivePage(query, signal, page = 1, terms = []) {
   const phrase = query.trim().replace(/["\\]/g, ' ').replace(/\s+/g, ' ');
-  if (!phrase) return { matches: [], next: null };
+  const parts = [phrase, ...terms.map((term) => term.replace(/["\\]/g, ' ').replace(/\s+/g, ' ').trim())].filter(Boolean);
+  if (!parts.length) return { matches: [], next: null };
   const limit = 10;
   const data = await archiveJson('/advancedsearch.php', [
-    ['q', 'mediatype:audio AND "' + phrase + '"'], ['rows', String(limit)], ['page', String(page)], ['output', 'json'],
-    ...['identifier', 'title', 'creator', 'licenseurl', 'rights', 'access-restricted-item'].map((key) => ['fl[]', key]),
+    ['q', 'mediatype:audio AND ' + parts.map((part) => '"' + part + '"').join(' AND ')], ['rows', String(limit)], ['page', String(page)], ['output', 'json'],
+    ...['identifier', 'title', 'creator', 'licenseurl', 'rights', 'access-restricted-item', 'subject'].map((key) => ['fl[]', key]),
   ], signal);
   const docs = data.response?.docs;
   if (!Array.isArray(docs)) throw new Error('Internet Archive unavailable');
@@ -295,7 +297,7 @@ export async function searchArchivePage(query, signal, page = 1) {
     const filename = plainCredit(item.title) || id;
     const source = archiveSource(id, item);
     const restricted = [true, 'true', '1', 1].includes(item['access-restricted-item']);
-    return [{ filename, source, detail: restricted ? 'Open at Internet Archive · access restricted' : 'Audio item · file checked on preview',
+    return [{ filename, source, ...(item.subject && { tags: resultTags(item.subject) }), detail: restricted ? 'Open at Internet Archive · access restricted' : 'Audio item · file checked on preview',
       ...(restricted ? { external: true } : { resolve: (signal) => resolveArchiveAudio(id, source, signal) }) }];
   });
   return { matches, next: page * limit < Number(data.response.numFound) && docs.length > 0 ? page + 1 : null };

@@ -2080,3 +2080,9 @@ label:has(> input[type="checkbox"]:checked) {
 .import-search-options { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .6rem; }
 .import-search-options label { flex: 1 1 9rem; min-width: 0; }
 .import-search-options select { display: block; width: 100%; }
+
+.sample-tag-chips, .sample-result-tags { display: flex; flex-wrap: wrap; gap: .35rem; margin: .4rem 0; }
+.sample-tag-chips button, .sample-result-tag { border: 1px solid #777; border-radius: 1rem; padding: .22rem .6rem; color: inherit; background: transparent; }
+.sample-tag-chips button[aria-pressed="true"] { border-color: var(--accent, #f4c36b); box-shadow: inset 0 -2px var(--accent, #f4c36b); }
+#import-tags { display: block; width: 100%; }
+#import-filters-reset { margin-top: .5rem; }
