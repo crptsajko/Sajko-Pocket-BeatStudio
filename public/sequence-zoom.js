@@ -20,6 +20,21 @@ export function connectSequenceZoom(root = document, storage) {
     const panel = view.querySelector('[data-view-size]');
     const grid = view.querySelector('.seq-grid');
     const scroll = view.querySelector('.seq-scroll');
+    const scrollbar = view.querySelector('[data-grid-scroll]');
+    if (scrollbar) {
+      const sync = () => {
+        const max = Math.max(0, scroll.scrollWidth - scroll.clientWidth);
+        scrollbar.max = max;
+        scrollbar.value = scroll.scrollLeft;
+        scrollbar.disabled = max === 0;
+      };
+      scrollbar.addEventListener('input', () => { scroll.scrollLeft = scrollbar.valueAsNumber; });
+      scroll.addEventListener('scroll', sync, { passive: true });
+      const observer = new ResizeObserver(sync);
+      observer.observe(scroll);
+      observer.observe(grid);
+      sync();
+    }
     const bars = panel.querySelector('[data-view-bars]');
     const beats = panel.querySelector('[data-view-beats]');
     const width = panel.querySelector('[data-size="width"]');
@@ -60,16 +75,19 @@ export function connectSequenceZoom(root = document, storage) {
     bars?.addEventListener('change', () => {
       current.bars = [1, 2, 4, 8].includes(Number(bars.value)) ? Number(bars.value) : 1;
       apply();
+      delete view.dataset.takeThrough;
       grid.dispatchEvent(new CustomEvent('sequence-bars-change', { bubbles: true }));
     });
     beats?.addEventListener('change', () => {
       current.beats = Number(beats.value);
       apply();
+      delete view.dataset.takeThrough;
       grid.dispatchEvent(new CustomEvent('sequence-bars-change', { bubbles: true }));
     });
     panel.querySelector('[data-size-reset]').addEventListener('click', () => {
       current = { ...defaults, height: null, bars: 1, beats: 0 };
       apply();
+      delete view.dataset.takeThrough;
       if (bars) grid.dispatchEvent(new CustomEvent('sequence-bars-change', { bubbles: true }));
     });
     apply(false);

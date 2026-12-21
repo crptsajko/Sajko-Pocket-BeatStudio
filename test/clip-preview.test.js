@@ -32,3 +32,16 @@ test('Song artwork shows relative pitches and only plays the pattern bars and pa
   assert.deepEqual(songPreviewPath(project, 0, 9, 1, 1), { viewWidth: 48, path: 'M6.00 65.0H9.00M12.00 7.0H18.00' });
   assert.deepEqual(songPreviewPath(project, 0, 10, 1, 1), { viewWidth: 48, path: 'M0.00 18.0H1.00' });
 });
+
+test('trimmed Song artwork removes silent trailing beats, but keeps timing and note tails', () => {
+  const project = upgradeProject(starterProject());
+  project.swing = 0;
+  project.patternLengths[1] = 2;
+  project.song[0].fill(1, 8, 10);
+  assert.equal(songPreviewPath(project, 0, 8, 2, 1, true).viewWidth, 0);
+  notesAt(project, 1, 9, 0).push({ pad: 0, key: 60, velocity: 80, ticks: 10 });
+  assert.deepEqual(songPreviewPath(project, 0, 8, 2, 1, true), {
+    viewWidth: 24, path: 'M9.00 38.0H19.00',
+  });
+  assert.deepEqual(project.song[0].slice(8, 10), [1, 1]);
+});

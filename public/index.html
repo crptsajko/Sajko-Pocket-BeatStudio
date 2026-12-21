@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.53-loop.1">
-  <script type="module" src="studio.js?v=0.14.53-loop.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.54-scroll.1">
+  <script type="module" src="studio.js?v=0.14.54-scroll.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -397,6 +397,7 @@
           <button id="groove-apply" class="secondary" disabled>Apply groove</button>
         </form>
         <div class="step-scroll seq-scroll" id="step-scroll" tabindex="0" role="region" aria-label="Sequencer grid"><div class="step-grid seq-grid" id="step-grid"></div></div>
+        <input class="grid-scrollbar" type="range" min="0" max="0" step="any" value="0" data-grid-scroll aria-label="Scroll grid horizontally">
       </div>
       <div id="piano-view" class="seq-view" hidden>
         <details class="view-size" data-view-size>
@@ -429,6 +430,7 @@
           <output id="piano-selection" class="seq-hint">Draw a note or select one to edit it.</output>
         </div>
         <div class="step-scroll seq-scroll piano-scroll" id="piano-scroll" tabindex="0" role="region" aria-label="Piano roll"><div id="piano-grid" class="step-grid seq-grid"></div></div>
+        <input class="grid-scrollbar" type="range" min="0" max="0" step="any" value="0" data-grid-scroll aria-label="Scroll grid horizontally">
       </div>
       <section id="slices-view" class="seq-view" aria-label="Slice Roll" hidden>
         <details class="view-size" data-view-size>
@@ -470,6 +472,7 @@
         <p class="seq-hint" id="slice-roll-hint">Tap a cell to place a cut. A quarter note is 12 ticks. Longer notes loop the cut.</p>
         <output id="slice-roll-status" role="status" class="seq-hint"></output>
         <div class="step-scroll seq-scroll" id="slice-roll-scroll" tabindex="0" role="region" aria-label="Slice timeline"><div id="slice-roll-grid" class="step-grid seq-grid"></div></div>
+        <input class="grid-scrollbar" type="range" min="0" max="0" step="any" value="0" data-grid-scroll aria-label="Scroll grid horizontally">
       </section>
       <div id="song-view" class="seq-view" hidden>
         <details class="view-size" data-view-size>
@@ -488,6 +491,7 @@
           <span class="seq-hint" id="song-hint">Tap an empty bar to place the pattern. Play and export use the song arrangement.</span>
         </div>
         <div class="step-scroll seq-scroll" id="song-scroll" tabindex="0" role="region" aria-label="Song timeline"><div id="song-grid" class="seq-grid"></div></div>
+        <input class="grid-scrollbar" type="range" min="0" max="0" step="any" value="0" data-grid-scroll aria-label="Scroll grid horizontally">
       </div>
       </div>
       <details id="sequence-pads" class="sequence-pads">

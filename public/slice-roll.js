@@ -3,7 +3,7 @@ import { bindRollPresses } from './performance-recording.js';
 import { BANKS, padLabel, padSlots } from './banks.js';
 import { notesAt, patternLength, visibleNotesByBar } from './song.js?v=perf.1';
 import { noteTicks, rhythmFor } from './rhythm.js';
-import { appendBeatRuler, stepWindow, bindGridArrows, revealCell } from './sequence-grid.js';
+import { appendBeatRuler, viewStepWindow, bindGridArrows, revealCell } from './sequence-grid.js?v=grow.1';
 
 // Muted/cleared pads may still be used by an existing pattern. Keep those slots reserved.
 export function freeSlicePads(project, preferredBank, sourcePad, hasSound, count) {
@@ -100,8 +100,7 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
       groups.get(source).pads.sort((a, b) => a.index - b.index);
 
     const view = $('slices-view');
-    const { bars, columns } = stepWindow(project, pattern, bar, rhythm,
-      Number(view.querySelector('[data-view-bars]').value), Number(view.querySelector('[data-view-beats]').value));
+    const { bars, columns } = viewStepWindow(project, pattern, bar, rhythm, view);
     const stepsByBar = new Map(bars.map((visibleBar) => [visibleBar, columns.filter((column) => column.bar === visibleBar)]));
     const barEvents = visibleNotesByBar(project, pattern, bars, rhythm, (note) => note.sliceRoll);
     for (const [visibleBar, notes] of barEvents) {

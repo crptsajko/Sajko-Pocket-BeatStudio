@@ -69,7 +69,7 @@ export function appendNoteWave(cell, project, pad, note, start, from, to, getSam
 
 // Miniatures use the actual lane's pattern phase so an abbreviated Song block
 // still represents the bars and pads that play, rather than always using bar one.
-export function songPreviewPath(project, lane, start, length, pattern) {
+export function songPreviewPath(project, lane, start, length, pattern, trim = false) {
   const rhythm = rhythmFor(project);
   const firstPad = lane * 4;
   const marks = [];
@@ -81,8 +81,9 @@ export function songPreviewPath(project, lane, start, length, pattern) {
       const { bank, bit } = hitsAt(project, pattern, tick, part);
       for (let pad = firstPad; pad < firstPad + 4; pad++) {
         if (!(bank?.[pad] & bit)) continue;
-        for (const offset of hitOffsets(project, tick, stepGroove(project, pattern, part, tick, pad))) {
-          marks.push({ x: bar * rhythm.ticks + swung + offset / secondsPerTick, row: pad - firstPad, length: 1 });
+        const groove = stepGroove(project, pattern, part, tick, pad);
+        for (const offset of hitOffsets(project, tick, groove)) {
+          marks.push({ x: bar * rhythm.ticks + swung + offset / secondsPerTick, row: pad - firstPad, length: trim ? Math.max(1, groove?.gate || 0) : 1 });
         }
       }
       for (const note of notesAt(project, pattern, tick, part)) {
@@ -98,7 +99,19 @@ export function songPreviewPath(project, lane, start, length, pattern) {
     maxKey = Math.max(maxKey, mark.key);
   }
   const hasMelody = minKey <= maxKey;
-  const viewWidth = rhythm.ticks * length;
+  const fullWidth = rhythm.ticks * length;
+  let viewWidth = fullWidth;
+  if (trim) {
+    const end = marks.reduce((last, mark) => Math.max(last, mark.x + mark.length), 0);
+    if (!end) return { path: '', viewWidth: 0 };
+    const bar = Math.floor((Math.min(end, fullWidth) - 0.000001) / rhythm.ticks);
+    let beatEnd = bar * rhythm.ticks;
+    for (const pulse of rhythm.pulses) {
+      beatEnd += pulse;
+      if (beatEnd >= end) break;
+    }
+    viewWidth = Math.min(fullWidth, beatEnd);
+  }
   const path = marks.map(({ x, row, key, length: ticks }) => {
     const y = key === undefined ? (hasMelody ? 75 + row * 7 : 18 + row * 21) :
       maxKey === minKey ? 38 : 65 - (key - minKey) / (maxKey - minKey) * 58;
@@ -108,7 +121,10 @@ export function songPreviewPath(project, lane, start, length, pattern) {
 }
 
 export function appendSongPreview(block, project, lane, start, length, pattern) {
-  const { path, viewWidth } = songPreviewPath(project, lane, start, length, pattern);
+  const { path, viewWidth } = songPreviewPath(project, lane, start, length, pattern, true);
+  if (!viewWidth) return false;
+  block.style.inlineSize = (viewWidth / (rhythmFor(project).ticks * length) * 100) + '%';
   const svg = previewSvg('seq-pattern-preview', '0 0 ' + viewWidth + ' 100', path);
   if (svg) block.append(svg);
+  return true;
 }

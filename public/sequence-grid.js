@@ -40,6 +40,19 @@ export function barsInView(project, pattern, start, requested) {
     (_, index) => start + index);
 }
 
+export function viewStepRange(start, rhythm, view) {
+  const bars = Number(view.querySelector('[data-view-bars]').value);
+  const beats = Number(view.querySelector('[data-view-beats]').value);
+  const take = Number(view.dataset.takeThrough || 0) - start * rhythm.pulses.length;
+  const requested = beats || bars * rhythm.pulses.length;
+  return { bars, beats: take > requested ? take : beats };
+}
+
+export function viewStepWindow(project, pattern, start, rhythm, view) {
+  const { bars, beats } = viewStepRange(start, rhythm, view);
+  return stepWindow(project, pattern, start, rhythm, bars, beats);
+}
+
 export function stepWindow(project, pattern, start, rhythm, barCount, beats) {
   const perBar = rhythm.pulses.length;
   const bars = barsInView(project, pattern, start, beats ? Math.ceil(beats / perBar) : barCount);

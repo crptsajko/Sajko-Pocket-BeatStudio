@@ -1,11 +1,11 @@
-import { appendNoteWave, appendSongPreview } from './clip-preview.js';
+import { appendNoteWave, appendSongPreview } from './clip-preview.js?v=clip.1';
 import { bindRollPresses } from './performance-recording.js';
 import { rhythmFor, noteTicks, TRIPLET } from './rhythm.js';
-import { connectSliceRoll } from './slice-roll.js?v=beats.1';
+import { connectSliceRoll } from './slice-roll.js?v=grow.1';
 import { padSlots, padLabel } from './banks.js';
 import { BARS, LANES, blankNotes, notesAt, patternLength, visibleNotesByBar } from './song.js?v=perf.1';
 import { clamp, PATTERNS } from './audio.js?v=groove.1';
-import { appendBeatRuler, stepWindow, bindGridArrows, moveSongBlock, revealCell, songBlocks } from './sequence-grid.js';
+import { appendBeatRuler, viewStepWindow, bindGridArrows, moveSongBlock, revealCell, songBlocks } from './sequence-grid.js?v=grow.1';
 
 const KEYS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const color = (index) => 'var(--pad-' + (index + 1) + ')';
@@ -207,7 +207,7 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
         label.textContent = PATTERNS[pattern];
         label.className = 'seq-pattern-label';
         block.append(label);
-        appendSongPreview(block, project, lane, start, length, pattern);
+        if (!appendSongPreview(block, project, lane, start, length, pattern)) continue;
         block.setAttribute('aria-hidden', 'true');
         fragment.append(block);
       }
@@ -380,8 +380,7 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
     const focused = piano.contains(document.activeElement) ? document.activeElement.dataset : {};
     const content = document.createDocumentFragment();
     const view = $('piano-view');
-    const { bars, columns } = stepWindow(project, context.pattern, context.bar, rhythm,
-      Number(view.querySelector('[data-view-bars]').value), Number(view.querySelector('[data-view-beats]').value));
+    const { bars, columns } = viewStepWindow(project, context.pattern, context.bar, rhythm, view);
     const stepsByBar = new Map(bars.map((bar) => [bar, columns.filter((column) => column.bar === bar)]));
     appendBeatRuler(content, rhythm, 'Pitch', 'pianoStep', bars, columns.length);
     const recorded = visibleNotesByBar(project, context.pattern, bars, rhythm,

@@ -18,6 +18,13 @@ export function createFreeRecording(project, pattern, startBar) {
   let origin;
   return {
     pattern,
+    cursor(time) {
+      if (origin === undefined) return null;
+      const elapsed = Math.max(0, (time - origin) / 1000);
+      const offset = Math.floor(elapsed / secondsPerBar);
+      const bar = startBar + offset;
+      return bar < PATTERN_BARS ? { bar, tick: (elapsed / secondsPerBar - offset) * rhythm.ticks } : null;
+    },
     position(time, quantize) {
       origin ??= time;
       const elapsed = Math.max(0, (time - origin) / 1000);

@@ -1,6 +1,6 @@
-import { connectSequenceZoom } from './sequence-zoom.js?v=beats.1';
+import { connectSequenceZoom } from './sequence-zoom.js?v=scroll.1';
 import { clearStepEvents, sliceNotesInStep, stepHasEvent } from './step-slices.js';
-import { captureDuration, createFreeRecording, createNoteRecorder, recordingTarget } from './performance-recording.js?v=take.1';
+import { captureDuration, createFreeRecording, createNoteRecorder, recordingTarget } from './performance-recording.js?v=grow.1';
 import { renderStretchedSample } from './time-stretch.js';
 import { replacePatternGroove, setStepGroove, stepGroove } from './step-groove.js';
 import { cutSource, linkedUpdates } from './linked-cuts.js';
@@ -30,8 +30,8 @@ import { connectImporter } from './import-dialog.js?v=preview.2';
 import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=groove.1';
 import { analyzeSample, extractSlice } from './sample-analysis.js?v=groove.1';
 import { freeSlicePads } from './slice-roll.js?v=beats.1';
-import { connectArranger } from './arranger.js?v=beats.1';
-import { appendBeatRuler, barsInView, bindGridArrows, fillSteps, revealCell, stepWindow } from './sequence-grid.js';
+import { connectArranger } from './arranger.js?v=clip.1';
+import { appendBeatRuler, barsInView, bindGridArrows, fillSteps, revealCell, viewStepRange, viewStepWindow } from './sequence-grid.js?v=grow.1';
 import { createKitLibrary, kits, sampleFolders } from './kits.js?v=credits.1';
 import { bindDialogScroll } from './dialog-scroll.js?v=rail.1';
 import { bindDialogDismiss } from './dialog-dismiss.js';
@@ -187,6 +187,8 @@ async function initializeStudio() {
   let recording = false;
   let takeGroup;
   let freeTake;
+  let takeTimer;
+  const takeViews = ['steps-view', 'piano-view', 'slices-view'];
   const takeToggles = new Map();
   let recordingPaint;
   const quantize = $('record-quantize');
@@ -1364,6 +1366,7 @@ async function initializeStudio() {
   bindGridArrows(grid, 'pad', 'step');
   let renderedTracks = [];
   let renderedBars = [];
+  let renderedColumns;
   let gridNeedsRebuild = true;
   let paintSteps = false;
   let grooveMode = false;
@@ -1478,14 +1481,12 @@ async function initializeStudio() {
   });
   grid.addEventListener('sequence-zoom-cancel', () => { stroke = undefined; });
   function visibleStepWindow() {
-    return stepWindow(project, project.active, editBar, rhythmFor(project),
-      Number(document.querySelector('#steps-view [data-view-bars]').value),
-      Number(document.querySelector('#steps-view [data-view-beats]').value));
+    return viewStepWindow(project, project.active, editBar, rhythmFor(project), $('steps-view'));
   }
   function stepBars() {
-    const beats = Number(document.querySelector('#steps-view [data-view-beats]').value);
-    return barsInView(project, project.active, editBar, beats ? Math.ceil(beats / rhythmFor(project).pulses.length) :
-      Number(document.querySelector('#steps-view [data-view-bars]').value));
+    const rhythm = rhythmFor(project);
+    const { bars, beats } = viewStepRange(editBar, rhythm, $('steps-view'));
+    return barsInView(project, project.active, editBar, beats ? Math.ceil(beats / rhythm.pulses.length) : bars);
   }
   for (const fill of document.querySelectorAll('[data-step-fill]')) fill.addEventListener('click', () => {
     let count = 0;
@@ -1553,7 +1554,7 @@ async function initializeStudio() {
     const rhythm = rhythmFor(project);
     const { bars, columns } = visibleStepWindow();
     grid.style.setProperty('--step-count', columns.length);
-    if (!gridNeedsRebuild && String(tracks) === String(renderedTracks) && String(bars) === String(renderedBars)) {
+    if (!gridNeedsRebuild && renderedColumns === columns.length && String(tracks) === String(renderedTracks) && String(bars) === String(renderedBars)) {
       grid.querySelectorAll('.step').forEach((cell) => {
         paintStep(cell, Number(cell.dataset.pad), rhythm.steps[Number(cell.dataset.step)].tick);
       });
@@ -1564,11 +1565,12 @@ async function initializeStudio() {
     const focusedTrack = document.activeElement?.dataset.track;
     renderedTracks = tracks;
     renderedBars = bars;
+    renderedColumns = columns.length;
     gridNeedsRebuild = false;
     const content = document.createDocumentFragment();
     appendBeatRuler(content, rhythm, 'Pad / beat', 'step', bars, columns.length);
     for (const pad of tracks) {
-      const label = button('track-label', 'Select ' + getName(pad), () => selectPad(pad));
+      const label = button('track-label seq-track', 'Select ' + getName(pad), () => selectPad(pad));
       label.dataset.track = pad;
       label.setAttribute('aria-pressed', pad === selected);
       label.style.setProperty('--pad-color', 'var(' + padInk(pad) + ')');
@@ -1603,6 +1605,7 @@ async function initializeStudio() {
 
   function selectPattern(index) {
     if (recording && index !== project.active) finishRecording();
+    if (project.active !== index) for (const id of takeViews) delete $(id).dataset.takeThrough;
     project.active = index;
     editBar = Math.min(editBar, patternLength(project, index) - 1);
     renderPatterns();
@@ -1762,6 +1765,8 @@ async function initializeStudio() {
   });
   function finishRecording() {
     noteRecorder.finish();
+    clearInterval(takeTimer);
+    takeTimer = undefined;
     recording = false;
     freeTake = undefined;
     takeToggles.clear();
@@ -2311,6 +2316,30 @@ async function initializeStudio() {
     } else noteRecorder.press({ target, pad, key, velocity, pattern, bar, tick, token, ticks, delay, loop, oneShot });
   }
 
+  function showTakeThrough(bar, tick) {
+    const rhythm = rhythmFor(project);
+    let beat = 0, boundary = 0;
+    for (const pulse of rhythm.pulses) {
+      boundary += pulse;
+      beat++;
+      if (tick < boundary) break;
+    }
+    const through = bar * rhythm.pulses.length + beat;
+    let changed = false;
+    for (const id of takeViews) {
+      const view = $(id);
+      if (through <= Number(view.dataset.takeThrough || 0)) continue;
+      view.dataset.takeThrough = through;
+      changed = true;
+    }
+    if (!changed) return;
+    if (bar >= patternLength(project, project.active)) {
+      ensurePatternBars(project, project.active, bar + 1);
+      updateTake();
+    }
+    if (page === 'sequence') { renderGrid(); arranger.render(); }
+  }
+
   function capturePerformance(source, note, time = performance.now()) {
     if (!freeTake) return;
     const point = freeTake.position(time, quantize.getAttribute('aria-pressed') === 'true');
@@ -2320,6 +2349,15 @@ async function initializeStudio() {
       return;
     }
     writePerformance(source, { ...note, pattern: freeTake.pattern, ...point });
+    showTakeThrough(point.bar, point.tick);
+    takeTimer ??= setInterval(() => {
+      const cursor = freeTake?.cursor(performance.now());
+      if (cursor) showTakeThrough(cursor.bar, cursor.tick);
+      else {
+        finishRecording();
+        announce('Recording reached the ' + PATTERN_BARS + '-bar limit. Your take is saved.');
+      }
+    }, 80);
   }
 
   function releasePerformance(token) {
