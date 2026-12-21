@@ -1,11 +1,11 @@
-import { bindHitCard } from './creative-ui.js?v=creative.4';
-import { hitOptions } from './creative.js?v=creative.4';
-import { appendNoteWave } from './clip-preview.js?v=creative.4';
+import { bindHitCard } from './creative-ui.js?v=studio.1';
+import { hitOptions } from './creative.js?v=studio.1';
+import { appendNoteWave } from './clip-preview.js?v=studio.1';
 import { bindRollPresses } from './performance-recording.js';
 import { BANKS, padLabel, padSlots } from './banks.js';
-import { notesAt, patternLength, visibleNotesByBar } from './song.js?v=creative.4';
+import { notesAt, patternLength, visibleNotesByBar } from './song.js?v=studio.1';
 import { noteTicks, rhythmFor } from './rhythm.js';
-import { appendBeatRuler, viewStepWindow, bindGridArrows, revealCell } from './sequence-grid.js?v=creative.4';
+import { appendBeatRuler, viewStepWindow, bindGridArrows, revealCell } from './sequence-grid.js?v=studio.1';
 
 // Muted/cleared pads may still be used by an existing pattern. Keep those slots reserved.
 export function freeSlicePads(project, preferredBank, sourcePad, hasSound, count) {
@@ -322,7 +322,7 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
   function openSliceCard(pad, note) {
     if (!note) return false;
     editHit(pad, note, (options) => {
-      for (const field of ['chance', 'tune', 'pan', 'cutoff', 'sliceIndex']) delete note[field];
+      for (const field of ['chance', 'tune', 'pan', 'cutoff', 'sliceIndex', 'every', 'cycle']) delete note[field];
       Object.assign(note, options);
       render();
     }, (getSample(pad)?.loopSlices?.bounds.length ?? 1) - 1);

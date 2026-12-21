@@ -1,5 +1,5 @@
-import { PATTERN_COUNT, beatEnd, trimEvent, usedBeats, hitOptions } from './creative.js?v=creative.4';
-import { replacePatternGroove, setStepGroove, stepGroove } from './step-groove.js?v=creative.4';
+import { PATTERN_COUNT, beatEnd, trimEvent, usedBeats, hitOptions } from './creative.js?v=studio.1';
+import { replacePatternGroove, setStepGroove, stepGroove } from './step-groove.js?v=studio.1';
 import { MAX_STRAIGHT_STEPS, MAX_TRIPLET_STEPS, MAX_SEQUENCE_BARS, STRAIGHT, rhythmFor, noteTicks, storageSlot, TICKS_PER_QUARTER } from './rhythm.js';
 import { BANKS, PAD_COUNT, defaultPadSettings } from './banks.js';
 
@@ -71,7 +71,7 @@ export function visibleNotesByBar(project, pattern, bars, rhythm, accepts = () =
 }
 
 export function songBars(project) {
-  return Math.max(1, ...project.song.map((lane) => {
+  return Math.max(1, ...Object.keys(project.tools?.sceneSong ?? {}).map((bar) => Number(bar) + 1), ...project.song.map((lane) => {
     for (let bar = lane.length - 1; bar >= 0; bar--) {
       if (lane[bar] >= 0) return bar + 1;
     }
@@ -177,7 +177,7 @@ export function patternBeatsForLane(project, pattern, lane) {
 
 export function songEndTick(project) {
   const rhythm = rhythmFor(project);
-  let end = 0;
+  let end = Math.max(0, ...Object.keys(project.tools?.sceneSong ?? {}).map((bar) => (Number(bar) + 1) * rhythm.ticks));
   for (let lane = 0; lane < LANES.length; lane++) {
     for (const clip of songBlocksForLane(project, lane)) {
       end = Math.max(end, clip.start * rhythm.ticks + Math.min(clip.length * rhythm.ticks,
@@ -209,21 +209,26 @@ export function songPatternBar(project, lane, bar) {
     return block ? bar - block.start : 0;
   }
   const pattern = project.song[lane][bar];
-  let start = bar;
-  while (start > 0 && project.song[lane][start - 1] === pattern) start--;
-  return (bar - start) % patternLength(project, pattern);
+  return songPatternOffset(project, lane, bar, pattern) % patternLength(project, pattern);
 }
 
-export function eachEvent(project, bar, step, callback, ticks = step * STRAIGHT, patternBar = 0, clips, onlyLane) {
-  const emit = (pattern, part, first, last, remaining = Infinity) => {
+function songPatternOffset(project, lane, bar, pattern) {
+  let start = bar;
+  while (start > 0 && project.song[lane][start - 1] === pattern) start--;
+  return bar - start;
+}
+
+export function eachEvent(project, bar, step, callback, ticks = step * STRAIGHT, patternBar = 0, clips, onlyLane, liveScene) {
+  const emit = (pattern, part, first, last, remaining = Infinity, cycle, scenePads) => {
     if (remaining <= 0) return;
     const limits = project.rowBars;
     const { bank, bit } = hitsAt(project, pattern, ticks, part);
     const visit = (pad, note, groove) => {
-      if (remaining === Infinity) callback(pad, note, groove);
+      if (scenePads && !scenePads.includes(pad)) return;
+      if (remaining === Infinity) callback(pad, note, groove, cycle);
       else {
         const edited = trimEvent(note, groove, remaining);
-        callback(pad, edited.note, edited.groove);
+        callback(pad, edited.note, edited.groove, cycle);
       }
     };
     for (let pad = first; pad < last; pad++) {
@@ -238,6 +243,14 @@ export function eachEvent(project, bar, step, callback, ticks = step * STRAIGHT,
       if (note.pad >= first && note.pad < last && (!limits || rowPatternBar(project, pattern, note.pad, part) === part)) visit(note.pad, note);
     }
   };
+  const scene = liveScene ?? project.tools?.sceneSong?.[bar];
+  if (scene) {
+    const length = patternLength(project, scene.pattern);
+    const first = onlyLane === undefined ? 0 : onlyLane * 4;
+    emit(scene.pattern, scene.part % length, first, onlyLane === undefined ? PAD_COUNT : first + 4, Infinity,
+      Math.floor(scene.part / length), scene.pads);
+    return;
+  }
   if (bar < 0) { emit(project.active, patternBar, 0, PAD_COUNT); return; }
   for (let lane = 0; lane < LANES.length; lane++) {
     if (onlyLane !== undefined && onlyLane !== lane) continue;
@@ -245,10 +258,13 @@ export function eachEvent(project, bar, step, callback, ticks = step * STRAIGHT,
     if (pattern < 0 || pattern === undefined) continue;
     const clip = project.songCuts && (clips?.[lane] ?? songBlocksForLane(project, lane))
       .find(({ start, length }) => bar >= start && bar < start + length);
+    const run = songPatternOffset(project, lane, bar, pattern);
+    const offset = clip ? bar - clip.start : run;
+    const cycle = Math.floor(run / patternLength(project, pattern));
     if (clip?.beats) {
       const rhythm = rhythmFor(project);
-      emit(pattern, bar - clip.start, lane * 4, lane * 4 + 4, Math.min(clip.length * rhythm.ticks, beatEnd(rhythm, clip.beats)) - (bar - clip.start) * rhythm.ticks - ticks);
-    } else emit(pattern, clip ? bar - clip.start : songPatternBar(project, lane, bar), lane * 4, lane * 4 + 4);
+      emit(pattern, bar - clip.start, lane * 4, lane * 4 + 4, Math.min(clip.length * rhythm.ticks, beatEnd(rhythm, clip.beats)) - (bar - clip.start) * rhythm.ticks - ticks, cycle);
+    } else emit(pattern, offset % patternLength(project, pattern), lane * 4, lane * 4 + 4, Infinity, cycle);
   }
 }
 

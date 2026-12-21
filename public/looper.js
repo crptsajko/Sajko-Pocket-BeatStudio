@@ -1,5 +1,5 @@
 import { rhythmFor } from './rhythm.js';
-import { secondsForTicks } from './creative.js?v=creative.4';
+import { secondsForTicks } from './creative.js?v=studio.1';
 
 export function connectLooper({ $, ready, input, project, sendToPad }) {
   const tracks = Array.from({ length: 3 }, () => ({ layers: [], undo: [], reverse: false, half: false }));
@@ -72,7 +72,7 @@ export function connectLooper({ $, ready, input, project, sendToPad }) {
       if (id !== run) return;
       if (!next.audioWorklet) throw new Error('Live Looper needs AudioWorklet support.');
       if (context !== next) { context = next; worklet = undefined; }
-      worklet ??= context.audioWorklet.addModule(globalThis.SajoPortable?.workletUrl ?? './take-worklet.js?v=creative.4');
+      worklet ??= context.audioWorklet.addModule(globalThis.SajoPortable?.workletUrl ?? './take-worklet.js?v=studio.1');
       try { await worklet; } catch (error) { worklet = undefined; throw error; }
       if (id !== run) return;
       const rhythm = rhythmFor(project);

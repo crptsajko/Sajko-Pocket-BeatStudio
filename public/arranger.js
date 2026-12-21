@@ -1,12 +1,12 @@
-import { bindHitCard } from './creative-ui.js?v=creative.4';
-import { appendNoteWave, appendSongPreview } from './clip-preview.js?v=creative.4';
+import { bindHitCard } from './creative-ui.js?v=studio.1';
+import { appendNoteWave, appendSongPreview } from './clip-preview.js?v=studio.1';
 import { bindRollPresses } from './performance-recording.js';
 import { rhythmFor, noteTicks, TRIPLET } from './rhythm.js';
-import { connectSliceRoll } from './slice-roll.js?v=creative.4';
+import { connectSliceRoll } from './slice-roll.js?v=studio.1';
 import { padSlots, padLabel } from './banks.js';
-import { BARS, LANES, blankNotes, notesAt, patternLength, visibleNotesByBar, patternBeatsForLane, songBlocksForLane } from './song.js?v=creative.4';
-import { clamp, PATTERNS } from './audio.js?v=creative.4';
-import { appendBeatRuler, viewStepWindow, bindGridArrows, moveSongBlock, revealCell } from './sequence-grid.js?v=creative.4';
+import { BARS, LANES, blankNotes, notesAt, patternLength, visibleNotesByBar, patternBeatsForLane, songBlocksForLane } from './song.js?v=studio.1';
+import { clamp, PATTERNS } from './audio.js?v=studio.1';
+import { appendBeatRuler, viewStepWindow, bindGridArrows, moveSongBlock, revealCell } from './sequence-grid.js?v=studio.1';
 
 const KEYS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const color = (index) => 'var(--pad-' + (index + 1) + ')';
@@ -200,6 +200,10 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
   });
 
   function renderSong() {
+    const scenes = project.tools?.sceneSong ?? {};
+    const sceneCount = Object.keys(scenes).length;
+    $('scene-clear').hidden = !sceneCount;
+    $('song-scenes-summary').textContent = sceneCount ? 'Scene take · ' + sceneCount + ' bars marked SC.' : '';
     resizeForm.hidden = !resizeSource;
     if (resizeSource) {
       const pulses = rhythmFor(project).pulses.length;
@@ -219,6 +223,11 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
       mark.textContent = String(bar + 1).padStart(2, '0');
       mark.style.gridArea = '1 / ' + (bar + 2);
       mark.dataset.bar = bar;
+      if (scenes[bar]) {
+        mark.classList.add('song-scene-bar');
+        mark.title = 'Scene: ' + scenes[bar].name;
+        mark.setAttribute('aria-label', 'Bar ' + (bar + 1) + ', scene ' + scenes[bar].name);
+      }
       fragment.append(mark);
     }
     const bank = activeBank();
@@ -606,7 +615,7 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
     const { entry } = noteAt(context, key, tick);
     if (!entry) return false;
     editHit(context.pad, entry, (options) => {
-      for (const field of ['chance', 'tune', 'pan', 'cutoff', 'sliceIndex']) delete entry[field];
+      for (const field of ['chance', 'tune', 'pan', 'cutoff', 'sliceIndex', 'every', 'cycle']) delete entry[field];
       Object.assign(entry, options);
       renderPiano();
     }, (getSample(context.pad)?.loopSlices?.bounds.length ?? 1) - 1);

@@ -1,8 +1,8 @@
-import { beatEnd } from './creative.js?v=creative.4';
-import { duration, playbackBounds } from './audio.js?v=creative.4';
+import { beatEnd } from './creative.js?v=studio.1';
+import { duration, playbackBounds } from './audio.js?v=studio.1';
 import { noteTicks, rhythmFor, tickTime, TICKS_PER_QUARTER } from './rhythm.js';
-import { eachEvent, noteSettings, songBlocksForLane } from './song.js?v=creative.4';
-import { hitOffsets } from './step-groove.js?v=creative.4';
+import { eachEvent, noteSettings, songBlocksForLane } from './song.js?v=studio.1';
+import { hitOffsets } from './step-groove.js?v=studio.1';
 
 function previewSvg(className, viewBox, pathData) {
   if (!pathData) return null;

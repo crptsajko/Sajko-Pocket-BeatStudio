@@ -1,13 +1,19 @@
-import { HIT_FIELDS, hitOptions } from './creative.js?v=creative.4';
+import { HIT_FIELDS, hitOptions } from './creative.js?v=studio.1';
 
 export function editHitDialog(getName, onChange) {
   const dialog = document.getElementById('hit-card');
   const form = dialog.querySelector('form.creative-fields');
   let commit;
+  form.addEventListener('input', () => form.elements.cycle.setCustomValidity(''));
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (!commit || !form.reportValidity()) return;
     const numbers = Object.fromEntries([...form.querySelectorAll('input')].map((field) => [field.name, field.valueAsNumber]));
+    if (numbers.cycle > numbers.every) {
+      form.elements.cycle.setCustomValidity('Choose a pass within the repeat interval.');
+      form.reportValidity();
+      return;
+    }
     const write = commit;
     dialog.close();
     commit = undefined;
@@ -18,6 +24,7 @@ export function editHitDialog(getName, onChange) {
   return (pad, options, apply, sliceCount = 0) => {
     if (dialog.open) return;
     commit = apply;
+    form.elements.cycle.setCustomValidity('');
     dialog.querySelector('output').textContent = getName(pad);
     for (const [name, [, , fallback]] of Object.entries(HIT_FIELDS)) form.elements[name].value = options?.[name] ?? fallback;
     form.elements.velocity.value = options?.velocity ?? 100;

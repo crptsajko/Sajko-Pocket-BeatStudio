@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.55-creative.4">
-  <script type="module" src="studio.js?v=0.14.55-creative.4"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.56-studio.1">
+  <script type="module" src="studio.js?v=0.14.56-studio.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -22,6 +22,7 @@
             <button type="button" id="open-project-file">Open project file…</button>
             <button type="button" data-project-file-action id="save-project-file" hidden>Save project file…</button>
             <button type="button" data-project-file-action id="file-save-now" hidden>Save on this device</button>
+            <button type="button" data-project-file-action id="versions-open" hidden>Project versions…</button>
             <button type="button" data-project-file-action id="file-project-settings" hidden>Project settings…</button>
             <button type="button" data-project-file-action id="file-export" hidden>Export audio…</button>
             <button type="button" data-project-file-action id="back-projects" hidden>Projects…</button>
@@ -289,8 +290,10 @@
             <select id="levels-mode" aria-label="16 Levels">
               <option value="off">Off</option>
               <option value="velocity">Velocity</option>
-              <option value="pitch">Pitch</option>
+              <option value="pitch">Pitch</option><option value="scale">Scale</option><option value="chords">Chords</option>
             </select></label>
+            <button type="button" class="secondary" id="scale-open">Pad scale</button>
+            <button type="button" class="secondary" id="personal-open">My sounds</button>
         </div>
         <p id="repeat-hint" class="repeat-hint" hidden>Hold a pad or its key to repeat. Arm Record to capture the hits.</p>
         <div class="pad-performance">
@@ -390,6 +393,7 @@
               <button type="button" class="secondary" data-step-fill="alternate-bar">Every other bar</button>
             </div>
           </details>
+          <button class="secondary" type="button" id="human-open">Humanize</button><button class="secondary" type="button" id="velocity-open" aria-pressed="false">Velocity bars</button>
           <span class="seq-hint" id="step-hint">Tap a cell to toggle a hit. Slice notes also appear here; clearing a cell removes its slice notes.</span>
         </div>
         <form id="step-groove-controls" class="seq-note-tools" hidden>
@@ -402,6 +406,7 @@
         </form>
         <div class="step-scroll seq-scroll" id="step-scroll" tabindex="0" role="region" aria-label="Sequencer grid"><div class="step-grid seq-grid" id="step-grid"></div></div>
         <input class="grid-scrollbar" type="range" min="0" max="0" step="any" value="0" data-grid-scroll aria-label="Scroll grid horizontally">
+        <section id="velocity-panel" hidden aria-label="Step velocity editor"><p id="velocity-caption"></p><div class="velocity-scroll"><div id="velocity-bars"></div></div></section>
       </div>
       <div id="piano-view" class="seq-view" hidden>
         <details class="view-size" data-view-size>
@@ -494,6 +499,15 @@
           <label class="seq-label seq-jump">Go to bar <select id="song-jump" aria-label="Go to song bar"><option>1</option><option>9</option><option>17</option><option>25</option></select></label>
           <span class="seq-hint" id="song-hint">Tap an empty bar to place the pattern. Play and export use the song arrangement.</span>
         </div>
+        <div class="seq-tools"><button type="button" class="secondary" id="scene-open">Live scenes</button><button type="button" class="secondary" id="automation-open">Automation</button><button type="button" class="secondary" id="scene-clear" hidden>Remove scene take</button><output id="song-scenes-summary"></output></div>
+        <section id="scene-panel" class="tool-form" hidden aria-label="Live scenes">
+          <div id="scene-launches" class="seq-tools"><button class="secondary" type="button" data-scene="0"></button><button class="secondary" type="button" data-scene="1"></button><button class="secondary" type="button" data-scene="2"></button><button class="secondary" type="button" data-scene="3"></button></div>
+          <div class="seq-tools"><button type="button" class="secondary" id="scene-edit">Edit scene</button><button type="button" class="secondary" id="scene-stop">Stop scenes</button>
+          <label>Start at Song bar <input type="number" min="1" max="64" value="1" id="scene-start" required></label>
+          <button type="button" class="secondary" id="scene-record" aria-pressed="false">Record to Song</button></div>
+          <p>Recorded scenes play in place of the arranged clips for those bars. Remove the take to hear the clips again.</p>
+          <output id="scene-status" role="status"></output>
+        </section>
         <div class="step-scroll seq-scroll" id="song-scroll" tabindex="0" role="region" aria-label="Song timeline"><div id="song-grid" class="seq-grid"></div></div>
         <input class="grid-scrollbar" type="range" min="0" max="0" step="any" value="0" data-grid-scroll aria-label="Scroll grid horizontally">
       </div>
@@ -511,7 +525,7 @@
         </svg>
         <span>Rotate your phone for more room</span>
       </div>
-      <header class="panel-heading"><div class="panel-title"><span class="section-icon" data-icon="volume"></span><div><h2 id="faders-title">Mixer</h2><p id="fader-bank"></p></div></div><div class="mixer-heading-actions"><button class="secondary" id="fader-master-effects" type="button">Master FX</button><button class="secondary" id="fader-resample" type="button">Resample to pad</button></div></header>
+      <header class="panel-heading"><div class="panel-title"><span class="section-icon" data-icon="volume"></span><div><h2 id="faders-title">Mixer</h2><p id="fader-bank"></p></div></div><div class="mixer-heading-actions"><button class="secondary" id="duck-open" type="button">Sidechain</button><button class="secondary" id="fader-master-effects" type="button">Master FX</button><button class="secondary" id="fader-resample" type="button">Resample to pad</button></div></header>
       <p class="panel-foot">Double-click or double-tap a slider to reset it.</p>
       <div class="fader-navigation">
         <button type="button" class="secondary" id="fader-left" aria-label="Scroll channels left">←</button>
@@ -728,6 +742,7 @@
       <div class="clip-destinations">
         <button type="button" class="secondary" id="clip-pad" disabled>Send to pad</button>
         <button type="button" class="export" id="clip-edit" disabled>Open in editor</button>
+        <button type="button" class="secondary" id="clip-favorite" disabled>☆ Favorite</button>
       </div>
     </section>
   </dialog>
@@ -1073,6 +1088,8 @@
     <output>
     </output>
     <form class="creative-fields">
+    <label>Every N repeats <input name="every" type="number" min="1" max="16" value="1" required></label>
+    <label>Play on repeat <input name="cycle" type="number" min="1" max="16" value="1" required></label>
     <label>Velocity % <input name="velocity" type="number" min="1" max="100" value="100" required>
     </label>
     <label>Chance % <input name="chance" type="number" min="0" max="100" value="100" required>
@@ -1148,5 +1165,64 @@
     <button class="export">Apply layers</button>
     </form>
     </dialog>
+  <dialog id="scale-dialog" aria-labelledby="scale-title">
+    <div class="dialog-heading"><h2 id="scale-title">Pad scale</h2><form method="dialog"><button class="secondary">Close</button></form></div>
+    <form id="scale-form" class="seq-tools">
+      <label>Root <select id="scale-root"></select></label><label>Scale <select id="scale-name"></select></label>
+      <button class="secondary">Apply</button>
+    </form>
+    <p>Pick Scale or Chords in 16 Levels to play the selected sound. Chords use three notes from the chosen scale.</p>
+  </dialog>
+  <dialog id="human-dialog" aria-labelledby="human-title">
+    <div class="dialog-heading"><h2 id="human-title">Humanize</h2><form method="dialog"><button class="secondary">Close</button></form></div>
+    <p id="human-pad"></p>
+    <form id="human-form" class="seq-tools"><label>Amount <input id="human-strength" type="range" min="0" max="100" value="0"> <output id="human-value"></output></label><button class="secondary">Apply</button></form>
+    <p>Varies velocity and timing for this pad. Set the amount to 0 to turn it off.</p>
+  </dialog>
+  <dialog id="scene-dialog" aria-labelledby="scene-title">
+    <div class="dialog-heading"><h2 id="scene-title">Edit scene</h2><form method="dialog"><button class="secondary">Close</button></form></div>
+    <form id="scene-form" class="tool-form">
+      <div class="seq-tools"><label>Slot <select id="scene-slot"><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option></select></label>
+      <label>Name <input id="scene-name" maxlength="28" required></label><label>Pattern <select id="scene-pattern"></select></label></div>
+      <fieldset><legend>Pads to play</legend><div id="scene-pads" class="scene-pads-list"></div></fieldset>
+      <button class="secondary">Save scene</button>
+    </form>
+  </dialog>
+  <dialog id="automation-dialog" aria-labelledby="automation-title">
+    <div class="dialog-heading"><h2 id="automation-title">Song automation</h2><form method="dialog"><button class="secondary">Close</button></form></div>
+    <label>Lane <select id="automation-lane"><option value="volume">Master volume</option><option value="filter">Filter</option><option value="reverb">Reverb</option></select></label>
+    <p>Tap the graph to add a point, or enter its position below. Values change smoothly between points.</p>
+    <svg id="automation-graph" viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true"><polyline></polyline></svg>
+    <form id="automation-form" class="seq-tools">
+      <label>Bar <input id="automation-bar" type="number" min="1" max="64" value="1" required></label>
+      <label>Beat <input id="automation-beat" type="number" min="1" max="7" value="1" required></label>
+      <label>Value % <input id="automation-value" type="number" min="0" max="100" value="100" required></label>
+      <button class="secondary">Add point</button>
+    </form>
+    <div class="seq-tools"><label>Points <select id="automation-points"></select></label><button type="button" class="secondary" id="automation-delete">Delete point</button></div>
+  </dialog>
+  <dialog id="duck-dialog" aria-labelledby="duck-title">
+    <div class="dialog-heading"><h2 id="duck-title">Sidechain ducking</h2><form method="dialog"><button class="secondary">Close</button></form></div>
+    <form id="duck-form" class="tool-form">
+      <label>Trigger pad <select id="duck-source"></select></label><label>Duck this pad <select id="duck-target"></select></label>
+      <label>Amount % <input id="duck-amount" type="number" min="0" max="100" value="0" required></label>
+      <label>Release (ms) <input id="duck-release" type="number" min="40" max="800" value="140" required></label>
+      <button class="secondary">Apply</button>
+    </form>
+    <p>The target gets quieter whenever the trigger pad plays. Set the amount to 0 to turn it off.</p>
+  </dialog>
+  <dialog id="personal-dialog" aria-labelledby="personal-title">
+    <div class="dialog-heading"><h2 id="personal-title">My sounds</h2><form method="dialog"><button class="secondary">Close</button></form></div>
+    <p id="personal-status" role="status"></p>
+    <button id="favorite-current" type="button" class="secondary">Favorite selected sample</button>
+    <form id="kit-name-form" class="seq-tools"><label>Kit name <input id="kit-name" maxlength="48" required></label><button class="secondary">Save current bank as kit</button></form>
+    <ul id="personal-list" class="tool-item-list"></ul>
+  </dialog>
+  <dialog id="versions-dialog" aria-labelledby="versions-title">
+    <div class="dialog-heading"><h2 id="versions-title">Project versions</h2><form method="dialog"><button class="secondary">Close</button></form></div>
+    <form id="version-form" class="seq-tools"><label>Version name <input id="version-name" maxlength="48" required></label><button class="secondary">Save version</button></form>
+    <p id="version-status" role="status"></p>
+    <ul id="version-list" class="tool-item-list"></ul>
+  </dialog>
 </body>
 </html>

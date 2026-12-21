@@ -1,6 +1,6 @@
 import { icon } from './icons.js?v=sample-transport.1';
 import { BANKS, BANK_SIZE, bankOf, padLabel, padSlots } from './banks.js';
-import { duration } from './audio.js?v=creative.4';
+import { duration } from './audio.js?v=studio.1';
 import { analyzeSample, automaticCuts, barCuts, equalCuts, extractSlice, gridCuts, MAX_GRID_CUTS, MIN_SLICE_SECONDS, sliceRegions } from './sample-analysis.js?v=groove.1';
 
 export function sliceDestinations(source, bank, first, count) {

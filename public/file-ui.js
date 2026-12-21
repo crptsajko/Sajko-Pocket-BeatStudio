@@ -1,13 +1,13 @@
-import { encodeAiff, encodeMidi, audioEvents } from './export-formats.js?v=creative.4';
-import { channelAudible } from './mix.js?v=creative.4';
+import { encodeAiff, encodeMidi, audioEvents } from './export-formats.js?v=studio.1';
+import { channelAudible } from './mix.js?v=studio.1';
 import { padLabel } from './banks.js';
 import { TICKS_PER_QUARTER } from './rhythm.js';
 import { zipTracks } from './track-zip.js';
-import { encodeWav, renderAudio } from './audio.js?v=creative.4';
+import { encodeWav, renderAudio } from './audio.js?v=studio.1';
 import { encodeMp3 } from './encode-mp-three.js';
-import { MAX_PROJECT_FILE, readProjectFile, writeProjectFile } from './project-file.js?v=creative.4';
+import { MAX_PROJECT_FILE, readProjectFile, writeProjectFile } from './project-file.js?v=studio.1';
 import { newProjectId, projectAddress } from './project-menu.js?v=0.11.0';
-import { writeProject } from './storage.js?v=sample-workflow.1';
+import { writeProject } from './storage.js?v=studio.1';
 import { icon } from './icons.js?v=menu.1';
 
 const $ = (id) => document.getElementById(id);
@@ -219,7 +219,7 @@ export function connectProjectFiles({ project, getSample, getName, isSong, mixHa
         : 'Add a hit in Sequence → Steps, or open a template to export a beat.';
       return;
     }
-    const scope = song ? 'song' : 'pattern-' + 'ABCD'[project.active];
+    const scope = song ? 'song' : 'pattern-' + 'ABCDEFGH'[project.active];
     const filename = baseName(project.name) + '-' + scope;
     const ext = options.format === 'midi' ? 'mid' : options.format;
     const encodePcm = options.format === 'aiff' ? encodeAiff : encodeWav;

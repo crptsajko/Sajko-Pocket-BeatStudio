@@ -3,7 +3,7 @@ import { rhythmFor, noteTicks, TICKS_PER_QUARTER } from './rhythm.js';
 
 export const PATTERN_COUNT = 8;
 export const HIT_FIELDS = { chance: [0, 100, 100], tune: [-24, 24, 0], pan: [-100, 100, 0],
-  cutoff: [80, 20000, 20000], sliceIndex: [0, 32, 0] };
+  cutoff: [80, 20000, 20000], sliceIndex: [0, 32, 0], every: [1, 16, 1], cycle: [1, 16, 1] };
 
 export function hitOptions(source) {
   const result = {};
@@ -20,7 +20,9 @@ export function validHitOptions(source) {
 }
 
 // Give playback, stems and MIDI the same decisions for a given pass.
-export function playsHit(options, bar, tick, pad, pass = 0, key = 60) {
+export function playsHit(options, bar, tick, pad, pass = 0, key = 60, cyclePass = pass) {
+  const every = options?.every ?? 1;
+  if (every > 1 && cyclePass % every !== Math.min(every, options?.cycle ?? 1) - 1) return false;
   const chance = options?.chance ?? 100;
   if (chance <= 0) return false;
   if (chance >= 100) return true;

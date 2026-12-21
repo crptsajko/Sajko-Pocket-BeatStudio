@@ -1,12 +1,13 @@
-import { PATTERN_COUNT, validHitOptions, validLayerPads, loopSliceDetails } from './creative.js?v=creative.4';
-import { validStepGroove, validRecordDelay } from './step-groove.js?v=creative.4';
+import { validStudioTools } from './studio-tools.js';
+import { PATTERN_COUNT, validHitOptions, validLayerPads, loopSliceDetails } from './creative.js?v=studio.1';
+import { validStepGroove, validRecordDelay } from './step-groove.js?v=studio.1';
 import { readCutSource } from './linked-cuts.js';
 import { PAD_COUNT } from './banks.js';
 import { kits } from './kits.js?v=sajko.1';
-import { BARS, LANES, PATTERN_BARS } from './song.js?v=creative.4';
+import { BARS, LANES, PATTERN_BARS } from './song.js?v=studio.1';
 import { PAD_PLAY_MODES } from './live-pads.js';
 import { MAX_NOTE_TICKS, MAX_STRAIGHT_STEPS, MAX_TRIPLET_STEPS } from './rhythm.js';
-import { SATURATION_SHAPES } from './mix.js?v=creative.4';
+import { SATURATION_SHAPES } from './mix.js?v=studio.1';
 import { EQ_BANDS, EQ_TYPES } from './eq.js';
 import { ADVANCED_FX, FILTER_TYPES, FX_CONTROLS, FX_SELECTS } from './fx-options.js';
 
@@ -86,7 +87,7 @@ function validProject(data, version) {
   const bar = (value) => object(value) &&
     ['patterns', 'tripletPatterns'].every((field) => sized(value[field], PAD_COUNT, (mask) => integer(mask, 0, 1048575))) &&
     noteRow(value.notes, MAX_STRAIGHT_STEPS) && noteRow(value.tripletNotes, MAX_TRIPLET_STEPS);
-  return object(data) && !Object.hasOwn(data, 'samples') && !Object.hasOwn(data, 'draft') && text(data.name, 120) && between(data.bpm, 40, 240) &&
+  return object(data) && optional(data.tools, (tools) => version >= 8 && validStudioTools(tools, BARS)) && !Object.hasOwn(data, 'samples') && !Object.hasOwn(data, 'draft') && text(data.name, 120) && between(data.bpm, 40, 240) &&
     between(data.swing, 0, 75) && between(data.master, 0, 100) && bool(data.metronome) &&
     integer(data.active, 0, count - 1) && integer(data.bank, 0, 3) && sized(data.kits, 4, (kit) => bankKits.has(kit)) &&
     sized(data.settings, PAD_COUNT, pad) && hits(data.patterns) && hits(data.tripletPatterns) &&
@@ -173,7 +174,10 @@ export function writeProjectFile(project) {
     entries.push({ pad: Number(key), name, rate, frames, channels: channels.length, source: sourceDetails(source), slice: sliceDetails(sample.slice), cutSource: readCutSource(sample.cutSource, frames / rate), loopSlices: loopSliceDetails(sample.loopSlices), ...(between(sample.bpm, 20, 480) && { bpm: sample.bpm }), ...(empty === true && { empty: true }),
       ...(Number(key) === DRAFT_ASSET && { settings: draft.settings }) });
   }
-  const creative = data.patterns.length > 4 || data.rowBars || data.songCuts || data.xyAutomation ||
+  const studioTools = Boolean(data.tools) || Object.values(data.stepGroove ?? {}).some((g) => g.every || g.cycle) ||
+    [...(data.notes ?? []), ...(data.tripletNotes ?? []), ...(data.extraBars ?? []).flatMap((bars) =>
+      bars.flatMap((bar) => [bar.notes, bar.tripletNotes]))].some((rows) => rows.some((row) => row.some((n) => n.every || n.cycle)));
+  const creative = studioTools || data.patterns.length > 4 || data.rowBars || data.songCuts || data.xyAutomation ||
     data.settings.some((pad) => pad.layers?.length) || entries.some((entry) => entry.loopSlices) ||
     Object.values(data.stepGroove ?? {}).some((groove) => ['chance', 'tune', 'pan', 'cutoff', 'sliceIndex'].some((key) => groove[key] !== undefined)) ||
     [...(data.notes ?? []), ...(data.tripletNotes ?? []),
@@ -193,7 +197,7 @@ export function writeProjectFile(project) {
     throw new Error('This project is too large for a portable file (64 MB limit).');
   }
   const prefix = new Uint8Array(12 + padded);
-  prefix.set([...MAGIC, creative ? 7 : extended ? 6 : draft ? 5 : needsProFxVersion(project) ? 4 : needsFxVersion(project) ? 3 : project.patternLengths || project.extraBars || project.song?.some((lane) => lane.length > 8) ? 2 : 1, 0, 0, 0]);
+  prefix.set([...MAGIC, studioTools ? 8 : creative ? 7 : extended ? 6 : draft ? 5 : needsProFxVersion(project) ? 4 : needsFxVersion(project) ? 3 : project.patternLengths || project.extraBars || project.song?.some((lane) => lane.length > 8) ? 2 : 1, 0, 0, 0]);
   new DataView(prefix.buffer).setUint32(8, header.length, true);
   prefix.set(header, 12);
   return new Blob([prefix, ...parts], { type: 'application/octet-stream' });
@@ -203,7 +207,7 @@ export function readProjectFile(buffer) {
   if (buffer.byteLength < 12 || buffer.byteLength > MAX_PROJECT_FILE) throw bad();
   const view = new DataView(buffer);
   if (!MAGIC.every((value, index) => view.getUint8(index) === value) ||
-      ![1, 2, 3, 4, 5, 6, 7].includes(view.getUint8(4)) || [5, 6, 7].some((index) => view.getUint8(index) !== 0)) throw bad();
+      ![1, 2, 3, 4, 5, 6, 7, 8].includes(view.getUint8(4)) || [5, 6, 7].some((index) => view.getUint8(index) !== 0)) throw bad();
   const length = view.getUint32(8, true);
   let offset = 12 + Math.ceil(length / 4) * 4;
   if (length > MAX_HEADER || offset > buffer.byteLength) throw bad();

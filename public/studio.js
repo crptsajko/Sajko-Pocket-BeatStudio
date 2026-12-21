@@ -1,11 +1,14 @@
-import { bindHitCard, editHitDialog } from './creative-ui.js?v=creative.4';
-import { beatEnd, distributedHits, loopSliceDetails, usedBeats, variantRow } from './creative.js?v=creative.4';
-import { connectLooper } from './looper.js?v=creative.4';
+import { noteName, padKeys } from './studio-tools.js';
+import { connectStudioTools, connectVelocity } from './tools-ui.js';
+import { connectPersonalLibrary } from './personal-library.js';
+import { bindHitCard, editHitDialog } from './creative-ui.js?v=studio.1';
+import { beatEnd, distributedHits, loopSliceDetails, usedBeats, variantRow } from './creative.js?v=studio.1';
+import { connectLooper } from './looper.js?v=studio.1';
 import { connectSequenceZoom } from './sequence-zoom.js?v=scroll.1';
 import { clearStepEvents, sliceNotesInStep, stepHasEvent } from './step-slices.js';
 import { captureDuration, createFreeRecording, createNoteRecorder, recordingTarget } from './performance-recording.js?v=grow.1';
 import { renderStretchedSample } from './time-stretch.js';
-import { replacePatternGroove, setStepGroove, stepGroove } from './step-groove.js?v=creative.4';
+import { replacePatternGroove, setStepGroove, stepGroove } from './step-groove.js?v=studio.1';
 import { cutSource, linkedUpdates } from './linked-cuts.js';
 import { curatedFolders, curatedSoundPacks } from './curated-library.js?v=3';
 import { makeDemoProject } from './demo-project.js?v=credits.1';
@@ -19,35 +22,35 @@ import { BANKS, BANK_SIZE, bankOf, padSlots, padLabel } from './banks.js';
 import {
   PATTERNS, KEYS, DEFAULT_TRACKS, BUILTIN_SOURCE, clamp, duration, emptyPattern,
   defaultSettings, renderPattern, click, playbackBounds,
-} from './audio.js?v=creative.4';
+} from './audio.js?v=studio.1';
 import { icon } from './icons.js?v=transport.1';
 import { bindScrub } from './scrub.js';
 import { makeProject, newProjectId, projectAddress, showProjectMenu } from './project-menu.js?v=setup.1';
 import { connectProjectSetup } from './project-setup.js?v=sajko.1';
 import { createProjectHistory } from './project-history.js?v=pad-tools.1';
 import { serializeSaves } from './save-queue.js';
-import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=sample-workflow.1';
-import { createTransport } from './transport.js?v=creative.4';
+import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=studio.1';
+import { createTransport } from './transport.js?v=studio.1';
 import { createTapTempo } from './tap-tempo.js';
-import { connectImporter } from './import-dialog.js?v=preview.2';
-import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=creative.4';
+import { connectImporter } from './import-dialog.js?v=studio.1';
+import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=studio.1';
 import { analyzeSample, extractSlice } from './sample-analysis.js?v=groove.1';
-import { freeSlicePads } from './slice-roll.js?v=creative.4';
-import { connectArranger } from './arranger.js?v=creative.4';
-import { appendBeatRuler, barsInView, bindGridArrows, fillSteps, revealCell, viewStepRange, viewStepWindow } from './sequence-grid.js?v=creative.4';
+import { freeSlicePads } from './slice-roll.js?v=studio.1';
+import { connectArranger } from './arranger.js?v=studio.1';
+import { appendBeatRuler, barsInView, bindGridArrows, fillSteps, revealCell, viewStepRange, viewStepWindow } from './sequence-grid.js?v=studio.1';
 import { createKitLibrary, kits, sampleFolders } from './kits.js?v=credits.1';
 import { bindDialogScroll } from './dialog-scroll.js?v=rail.1';
 import { bindDialogDismiss } from './dialog-dismiss.js';
-import { blankNotes, copyPattern, emptyBar, ensurePatternBars, enableExtraPatterns, hasEvents, hasHit, notesAt, patternHasData, patternLength, PATTERN_BARS, songEndTick, upgradeProject, writeHit } from './song.js?v=creative.4';
+import { blankNotes, copyPattern, emptyBar, ensurePatternBars, enableExtraPatterns, hasEvents, hasHit, notesAt, patternHasData, patternLength, PATTERN_BARS, songEndTick, upgradeProject, writeHit } from './song.js?v=studio.1';
 import { MAX_TRIPLET_STEPS, TICKS_PER_QUARTER, rhythmFor } from './rhythm.js';
 import { createWaveView, editWave } from './wave-edit.js';
-import { channelAudible } from './mix.js?v=creative.4';
+import { channelAudible } from './mix.js?v=studio.1';
 import { PAD_PLAY_MODES, padPlayMode } from './live-pads.js';
 import { REPEAT_RATES } from './note-repeat.js';
 import { connectPadKnobs } from './pad-knobs.js?v=numeric.1';
 import { connectMixer } from './mixer-ui.js?v=performance.1';
 import { connectRangeReset } from './range-reset.js?v=mixer.2';
-import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=creative.4';
+import { bindFileMenu, connectProjectFiles } from './file-ui.js?v=studio.1';
 import { decodeSample } from './sample-import.js?v=credits.1';
 
 async function initializeStudio() {
@@ -215,6 +218,10 @@ async function initializeStudio() {
   });
   let repeating = false;
   let levels = 'off';
+  const harmonicMode = () => levels === 'scale' || levels === 'chords';
+  let studioTools;
+  let refreshVelocity = () => {};
+  const levelKeys = (slot) => padKeys(project.tools?.keys?.root ?? 0, project.tools?.keys?.scale ?? 'minor', slot, levels === 'chords');
   let monoPads = false;
   try { monoPads = localStorage.getItem('sajko-mono-pads') === 'true'; } catch { /* Use the session setting. */ }
   let editBar = 0;
@@ -265,6 +272,8 @@ async function initializeStudio() {
   }, (pad, active) => {
     if (bankOf(pad) === bank) padButtons[pad % BANK_SIZE].classList.toggle('sustaining', active);
   }, {
+    nextScene: () => studioTools.nextScene(),
+    onSceneBar: (scene) => studioTools.heard(scene),
     loop: () => $('transport-loop').getAttribute('aria-pressed') === 'true',
     loopRange: activeLoopRange,
     onEnd: () => { running = false; updatePlay(); if (recording) finishRecording(); flushXY(); },
@@ -647,7 +656,7 @@ async function initializeStudio() {
       const pad = bank * BANK_SIZE + slot;
       const name = getName(pad);
       node.dataset.destination = pad;
-      const levelLabel = levels === 'velocity' ? Math.round(10 + slot * 6) + '%' :
+      const levelLabel = harmonicMode() ? levelKeys(slot).map(noteName).join(' · ') : levels === 'velocity' ? Math.round(10 + slot * 6) + '%' :
         ((slot - 8 > 0 ? '+' : '') + (slot - 8) + ' st');
       node.firstElementChild.firstElementChild.textContent = levels === 'off' ? padLabel(pad) : String(slot + 1).padStart(2, '0');
       node.lastElementChild.textContent = levels === 'off' ? (hasSound(pad) ? name : 'Empty') : levelLabel;
@@ -764,6 +773,17 @@ async function initializeStudio() {
     if (levels !== 'off') {
       const slot = pad % BANK_SIZE;
       if (!hasSound(selected)) { announce('Select a pad with a sound first.'); return; }
+      if (harmonicMode()) {
+        const sound = selected;
+        const liveSettings = settings();
+        for (const key of levelKeys(slot)) {
+          const note = { pad: sound, key, velocity: midiVelocity || 85, ticks: 3, oneShot: true };
+          capturePerformance('piano', note);
+          void transport.audition(sound, liveSettings, note, pad).catch(audioError);
+        }
+        flashPad(pad);
+        return 'shot';
+      }
       const note = { pad: selected, key: levels === 'pitch' ? 52 + slot : 60,
         velocity: levels === 'velocity' ? Math.round(10 + slot * 6) : 100, ticks: 3, oneShot: true };
       capturePerformance('levels', { ...note, token });
@@ -1567,6 +1587,7 @@ async function initializeStudio() {
     const tracks = visibleTracks();
     if (grooveMode) showGrooveHit();
     const rhythm = rhythmFor(project);
+    refreshVelocity();
     const { bars, columns } = visibleStepWindow();
     grid.style.setProperty('--step-count', columns.length);
     if (!gridNeedsRebuild && renderedColumns === columns.length && String(tracks) === String(renderedTracks) && String(bars) === String(renderedBars)) {
@@ -1754,7 +1775,7 @@ async function initializeStudio() {
     try {
       await transport.ready();
       if (request !== transportRequest) return;
-      transport.start(arranger.isSong());
+      transport.start(arranger.isSong() && !studioTools?.live(), studioTools?.live());
       running = true;
       updatePlay();
     } catch {
@@ -1769,7 +1790,8 @@ async function initializeStudio() {
     starting = false;
     chopper.stopPlayback();
     stopSamplePreview();
-    transport.halt(reset);
+    transport.halt(reset || studioTools?.live());
+    studioTools?.stop();
     running = false;
     updatePlay();
     if (reset && recording) finishRecording();
@@ -2485,7 +2507,30 @@ async function initializeStudio() {
     },
   });
 
+  const favorite = connectPersonalLibrary({
+    $, db, project, projectId, selected: () => selected, bank: () => bank, sampleFor: getSample,
+    preview: previewSample, beforeOpen: () => { files.closeMenu(); stopForPreview(); }, announce, save,
+    install(entries, replaceBank) {
+      if (replaceBank !== undefined) {
+        project.kits[replaceBank] = 'empty';
+        for (const pad of padSlots(replaceBank)) {
+          transport.stopPad(pad);
+          delete project.samples[pad];
+          if (project.mix?.pads) delete project.mix.pads[pad];
+          project.settings[pad] = defaultSettings();
+          transport.updateMix(pad);
+        }
+        for (const { pad, fx } of entries) if (fx) ((project.mix ??= {}).pads ??= {})[pad] = fx;
+        transport.updateMix('routing');
+      } else if (project.mix?.pads) {
+        for (const { pad } of entries) delete project.mix.pads[pad];
+      }
+      installSamples(entries);
+    },
+  });
+
   connectImporter({
+    onFavorite: favorite,
     onOpen: stopForPreview,
     currentTarget: () => page === 'sample' ? null : selected,
     selectedPad: () => selected,
@@ -2517,7 +2562,7 @@ async function initializeStudio() {
       const [{ note } = {}] = sliceNotesInStep(project, pattern, bar, pad, tick);
       if (!note) return false;
       editHit(pad, note, (options) => {
-        for (const field of ['chance', 'tune', 'pan', 'cutoff', 'sliceIndex']) delete note[field];
+        for (const field of ['chance', 'tune', 'pan', 'cutoff', 'sliceIndex', 'every', 'cycle']) delete note[field];
         Object.assign(note, options);
       }, (getSample(pad)?.loopSlices?.bounds.length ?? 1) - 1);
       return true;
@@ -2755,6 +2800,44 @@ async function initializeStudio() {
 
   connectProjectFiles({
     project, getSample, getName, files, mixHasAudio, isSong: arranger.isSong, onchange: { queue: queueSave, flush: save },
+  });
+
+  refreshVelocity = connectVelocity({
+    $,
+    read() {
+      $('velocity-caption').textContent = padLabel(selected) + ' · ' + getName(selected) + ' · Bar ' + (editBar + 1);
+      return rhythmFor(project).steps.map(({ tick }, step) => {
+        const hit = hasHit(project, project.active, selected, tick, editBar);
+        const notes = sliceNotesInStep(project, project.active, editBar, selected, tick);
+        const velocity = hit ? stepGroove(project, project.active, editBar, tick, selected)?.velocity ?? 100 : notes[0]?.note.velocity;
+        return { tick, velocity, label: 'Step ' + (step + 1) + ' velocity' };
+      });
+    },
+    write({ tick }, velocity) {
+      const { active } = project;
+      if (hasHit(project, active, selected, tick, editBar)) {
+        const groove = stepGroove(project, active, editBar, tick, selected);
+        setStepGroove(project, active, editBar, tick, selected, groove?.offset ?? 0, groove?.repeats ?? 1,
+          velocity, groove?.delay, groove?.gate, groove?.loop, groove);
+      }
+      for (const { note } of sliceNotesInStep(project, active, editBar, selected, tick)) note.velocity = velocity;
+    },
+    commit() { queueSave(); renderGrid(); arranger.render(); },
+  });
+  studioTools = connectStudioTools({
+    $, project, selectedPad: () => selected, bank: () => bank, name: getName, announce,
+    change() { queueSave(); updatePads(); arranger.render(); },
+    launch() {
+      if (running || starting) {
+        transportRequest++;
+        starting = running = false;
+        transport.halt(true);
+        updatePlay();
+      } else transport.halt(true);
+      finishRecording();
+      void start();
+    },
+    stop: () => halt(true),
   });
 
   function refreshProjectView() {

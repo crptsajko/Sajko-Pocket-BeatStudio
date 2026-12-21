@@ -1,10 +1,11 @@
-import { layerSample, playsHit, sliceSchedule } from './creative.js?v=creative.4';
-import { hitOffsets, stepHitSettings } from './step-groove.js?v=creative.4';
+import { humanizedHit, songAutomation } from './studio-tools.js';
+import { layerSample, playsHit, sliceSchedule } from './creative.js?v=studio.1';
+import { hitOffsets, stepHitSettings } from './step-groove.js?v=studio.1';
 import { prepareEffects } from './fx-worklet.js';
 import { rhythmFor, tickTime } from './rhythm.js';
-import { createMixGraph, activeEffects, fxReader } from './mix.js?v=creative.4';
+import { createMixGraph, activeEffects, fxReader } from './mix.js?v=studio.1';
 import { PAD_COUNT, defaultPadSettings } from './banks.js';
-import { eachEvent, noteSettings, songBars, patternLength, songEndTick, songBlocksForLane, automationAt, LANES } from './song.js?v=creative.4';
+import { eachEvent, noteSettings, songBars, patternLength, songEndTick, songBlocksForLane, automationAt, LANES } from './song.js?v=studio.1';
 
 export const BUILTIN_SOURCE = Object.freeze({
   url: 'https://github.com/crptsajko/Sajko-Pocket-BeatStudio',
@@ -240,6 +241,7 @@ export function createPadPlayer(context, graph, sampleFor = () => undefined) {
         ? playChoppedLoop(context, destination, chosen, voiceSettings, at)
         : startVoice(context, destination, chosen, voiceSettings, at);
       if (!voice) return;
+      graph.duck?.(pad, at);
       const group = settings.choke;
       if (group) {
         const previous = groups.get(group);
@@ -297,9 +299,12 @@ export async function renderAudio(project, samples, { song = false, preMaster = 
         const automation = automationAt(project, song, bar % bars, tick, clips);
         if (automation || tick === 0 && bar % bars === 0 && project.xyAutomation) graph.performanceFx(automation, time);
       }
-      eachEvent(project, song ? bar : -1, 0, (pad, note, groove) => {
-        if (!playsHit(note ?? groove, song ? bar : bar % bars, tick, pad, 0, note?.key)) return;
-        for (const offset of hitOffsets(project, tick, groove, note)) events.push({ pad, note, groove, at: time + offset });
+      if (song && !preMaster) graph.songAutomation(songAutomation(project, bar * rhythm.ticks + tick), time);
+      eachEvent(project, song ? bar : -1, 0, (pad, note, groove, cycle) => {
+        const position = song ? bar : bar % bars;
+        if (!playsHit(note ?? groove, position, tick, pad, 0, note?.key, cycle ?? 0)) return;
+        const hit = humanizedHit(project, pad, note, groove, position, tick, 0);
+        for (const offset of hitOffsets(project, tick, hit.groove, hit.note, hit.shift)) events.push({ ...hit, pad, at: time + offset });
       }, tick, bar % bars, clips);
     }
     events.sort((a, b) => a.at - b.at);

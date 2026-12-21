@@ -3,13 +3,14 @@ import { padLabel } from './banks.js';
 import { connectFinder } from './finder.js?v=sample-transport.1';
 import { MAX_BYTES, decodeRemote, downloadSample, searchCommonsPage, searchOpenversePage } from './sample-import.js?v=search-pages.1';
 
-export function connectImporter({ onOpen, currentTarget, selectedPad, folders, onLoad, announce }) {
+export function connectImporter({ onOpen, currentTarget, selectedPad, folders, onLoad, onFavorite, announce }) {
   const $ = (id) => document.getElementById(id);
   const dialog = $('import-dialog');
   const results = $('import-results');
   const dialogTitle = $('import-title');
   const padButton = $('clip-pad');
   const editButton = $('clip-edit');
+  const favoriteButton = $('clip-favorite');
   let target;
   let localTarget;
   let padTarget;
@@ -27,7 +28,7 @@ export function connectImporter({ onOpen, currentTarget, selectedPad, folders, o
     preview?.controller.abort();
     preview?.button.setAttribute('aria-expanded', 'false');
     preview = undefined;
-    padButton.disabled = editButton.disabled = true;
+    padButton.disabled = editButton.disabled = favoriteButton.disabled = true;
     player.pause();
     if (objectUrl) {
       player.removeAttribute('src');
@@ -68,6 +69,7 @@ export function connectImporter({ onOpen, currentTarget, selectedPad, folders, o
       player.src = objectUrl;
       player.hidden = false;
       padButton.disabled = editButton.disabled = false;
+      favoriteButton.disabled = !onFavorite;
       status.textContent = '';
       if (autoplay) void player.play().catch(() => {
         if (preview === current && !player.error) status.textContent = 'Tap Play in the player to listen.';
@@ -99,6 +101,20 @@ export function connectImporter({ onOpen, currentTarget, selectedPad, folders, o
   }
   padButton.addEventListener('click', () => sendPreview(padTarget));
   editButton.addEventListener('click', () => sendPreview(null));
+  favoriteButton.addEventListener('click', async () => {
+    const current = preview;
+    if (!current?.sample || !onFavorite) return;
+    favoriteButton.disabled = true;
+    try {
+      await onFavorite(current.sample);
+      if (current === preview) status.textContent = 'Added to favorites.';
+    } catch {
+      if (current === preview) {
+        favoriteButton.disabled = false;
+        status.textContent = 'Could not save favorite on this device.';
+      }
+    }
+  });
 
   function addResult(list, { filename, detail, source, local, getSample }) {
     const row = document.createElement('li');

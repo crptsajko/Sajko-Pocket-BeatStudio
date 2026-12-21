@@ -27,6 +27,6 @@ final class ProjectFileSupport {
     static boolean matches(byte[] bytes) {
         return bytes != null && bytes.length >= 12 &&
                 bytes[0] == 'S' && bytes[1] == 'A' && bytes[2] == 'J' && bytes[3] == 'O' &&
-                bytes[4] >= 1 && bytes[4] <= 6 && bytes[5] == 0 && bytes[6] == 0 && bytes[7] == 0;
+                bytes[4] >= 1 && bytes[4] <= 8 && bytes[5] == 0 && bytes[6] == 0 && bytes[7] == 0;
     }
 }

@@ -4,12 +4,16 @@ const DRAFT_ASSET = -1;
 
 export function openStorage() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('sajo-pocket-studio', 3);
+    const request = indexedDB.open('sajo-pocket-studio', 4);
     request.onupgradeneeded = ({ oldVersion }) => {
       if (oldVersion < 1) request.result.createObjectStore('projects');
       if (oldVersion < 2) request.result.createObjectStore('samples', { keyPath: 'pad' });
-      request.result.createObjectStore('sessions', { keyPath: 'id' });
-      request.result.createObjectStore('sessionSamples', { keyPath: ['id', 'pad'] }).createIndex('session', 'id');
+      if (oldVersion < 3) {
+        request.result.createObjectStore('sessions', { keyPath: 'id' });
+        request.result.createObjectStore('sessionSamples', { keyPath: ['id', 'pad'] }).createIndex('session', 'id');
+      }
+      request.result.createObjectStore('studioLibrary', { keyPath: 'id' });
+      request.result.createObjectStore('studioAssets');
     };
     request.onsuccess = () => {
       const db = request.result;
@@ -91,4 +95,30 @@ export function writeProject(db, id, project) {
   for (const pad of Object.keys(before)) if (!current[pad]) assets.delete([id, Number(pad)]);
   tx.objectStore('sessions').put({ id, updated: Date.now(), data: { ...data, ...(draft && { draftSettings: draft.settings }) } });
   return complete(tx, () => { dbSnapshots(db).set(id, current); });
+}
+
+export function listStudioItems(db) {
+  const tx = db.transaction('studioLibrary');
+  const request = tx.objectStore('studioLibrary').getAll();
+  return complete(tx, () => request.result.sort((a, b) => b.updated - a.updated));
+}
+
+export function readStudioItem(db, id) {
+  const tx = db.transaction('studioAssets');
+  const request = tx.objectStore('studioAssets').get(id);
+  return complete(tx, () => request.result);
+}
+
+export function writeStudioItem(db, item, payload) {
+  const tx = db.transaction(['studioLibrary', 'studioAssets'], 'readwrite');
+  tx.objectStore('studioLibrary').put(item);
+  if (payload !== undefined) tx.objectStore('studioAssets').put(payload, item.id);
+  return complete(tx, () => undefined);
+}
+
+export function deleteStudioItem(db, id) {
+  const tx = db.transaction(['studioLibrary', 'studioAssets'], 'readwrite');
+  tx.objectStore('studioLibrary').delete(id);
+  tx.objectStore('studioAssets').delete(id);
+  return complete(tx, () => undefined);
 }

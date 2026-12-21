@@ -1,4 +1,4 @@
-import { hitOptions, validHitOptions, secondsForTicks } from './creative.js?v=creative.4';
+import { hitOptions, validHitOptions, secondsForTicks } from './creative.js?v=studio.1';
 import { PAD_COUNT } from './banks.js';
 import { MAX_NOTE_TICKS, MAX_SEQUENCE_BARS, rhythmFor, tickTime, TICKS_PER_QUARTER } from './rhythm.js';
 
@@ -47,9 +47,9 @@ export function validStepGroove(values, extended = false, patterns = 4) {
 
 // Times are relative to the swung grid event. Keep the first hit inside the bar,
 // and distribute retriggers through the resulting step, without crossing its end.
-export function hitOffsets(project, tick, groove, note) {
+export function hitOffsets(project, tick, groove, note, shift = 0) {
   const delay = note?.delay ?? groove?.delay ?? 0;
-  if (!groove && !delay && !(note?.repeats > 1)) return ON_GRID;
+  if (!shift && !groove && !delay && !(note?.repeats > 1)) return ON_GRID;
   const rhythm = rhythmFor(project);
   const at = tickTime(tick, project.bpm, project.swing);
   // Off-grid hits keep playing after a grid change. Use their original subdivision.
@@ -57,8 +57,8 @@ export function hitOffsets(project, tick, groove, note) {
   const span = tickTime(nextTick, project.bpm, project.swing) - at;
   const barEnd = tickTime(rhythm.ticks, project.bpm);
   const raw = delay * 60 / (project.bpm * TICKS_PER_QUARTER);
-  const start = delay ? Math.min(Math.max(0, barEnd - at - 0.0001), raw) :
-    Math.max(-at, Math.min(span / 2, (groove?.offset ?? 0) / 1000));
+  const start = delay ? Math.max(-at, Math.min(barEnd - at - .0001, raw + shift)) :
+    Math.max(-at, Math.min(span / 2, (groove?.offset ?? 0) / 1000 + shift));
   const repeats = note?.repeats ?? groove?.repeats ?? 1;
   const end = Math.min(barEnd - at, Math.max(start + 0.0001, span));
   return Array.from({ length: repeats }, (_, i) => start + (end - start) * i / repeats);

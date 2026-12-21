@@ -438,21 +438,28 @@ function makeRack(context) {
 export function createMixGraph(context, destination, project, preMaster = false, isolatedPad) {
   const rack = makeRack(context);
   const master = context.createGain();
-  rack.output.connect(master).connect(destination);
+  const songGain = context.createGain();
+  rack.output.connect(master).connect(songGain).connect(destination);
+  let xy, songFx;
   let performer;
   function performanceFx(point, at = context.currentTime) {
-    if (!point && !performer) return;
+    xy = point;
+    applyPerformance(at);
+  }
+  function applyPerformance(at) {
+    if (!xy && songFx?.filter === undefined && songFx?.reverb === undefined && !performer) return;
     if (!performer) {
       const filter = context.createBiquadFilter();
       const wet = context.createGain();
       const room = context.createConvolver();
       room.buffer = impulse(context, 'room', 700);
-      master.disconnect(destination);
-      master.connect(filter).connect(destination);
+      songGain.disconnect(destination);
+      songGain.connect(filter).connect(destination);
       filter.connect(room).connect(wet).connect(destination);
       performer = { filter, wet };
     }
-    const [x = 100, y = 0] = point ?? [];
+    const x = songFx?.filter ?? xy?.[0] ?? 100;
+    const y = songFx?.reverb ?? xy?.[1] ?? 0;
     performer.filter.frequency.setTargetAtTime(Math.min(context.sampleRate * .49, 80 * 250 ** (x / 100)), at, .012);
     performer.wet.gain.setTargetAtTime(y / 200, at, .012);
   }
@@ -507,10 +514,33 @@ export function createMixGraph(context, destination, project, preMaster = false,
   updateMaster();
   return {
     output: master, performanceFx,
+    songAutomation(point, at) {
+      if (!point && !songFx) return;
+      songFx = point;
+      songGain.gain.setTargetAtTime((point?.volume ?? 100) / 100, at, .012);
+      applyPerformance(at);
+    },
     resetPerformance() {
+      const now = context.currentTime;
+      songGain.gain.cancelScheduledValues(now);
+      songGain.gain.setTargetAtTime(1, now, .012);
+      for (const channel of channels.values()) {
+        channel.duck.gain.cancelScheduledValues(now);
+        channel.duck.gain.setTargetAtTime(1, now, .012);
+      }
+      songFx = undefined;
       if (!performer) return;
-      for (const param of [performer.filter.frequency, performer.wet.gain]) param.cancelScheduledValues(context.currentTime);
+      for (const param of [performer.filter.frequency, performer.wet.gain]) param.cancelScheduledValues(now);
       performanceFx(null);
+    },
+    duck(source, at) {
+      const duck = project.tools?.duck;
+      if (!duck?.amount || source !== duck.source || source === duck.target) return;
+      this.pad(duck.target);
+      const param = channels.get(duck.target).duck.gain;
+      param.cancelScheduledValues(at);
+      param.setTargetAtTime(1 - duck.amount / 100, at, .003);
+      param.setTargetAtTime(1, at + .018, duck.release / 3000);
     },
     monitor: master,
     pad(pad) {
@@ -520,9 +550,10 @@ export function createMixGraph(context, destination, project, preMaster = false,
         const cut = context.createGain();
         const effects = makeRack(context);
         trim.connect(pan).connect(effects.input);
-        effects.output.connect(cut);
+        const duck = context.createGain();
+        effects.output.connect(duck).connect(cut);
         if (isolatedPad === undefined || pad === isolatedPad) cut.connect(rack.input);
-        const channel = { trim, pan, rack: effects, cut };
+        const channel = { trim, pan, rack: effects, cut, duck };
         channels.set(pad, channel);
         updateChannel(pad, channel, true);
         syncChannelMeter(pad, channel);
