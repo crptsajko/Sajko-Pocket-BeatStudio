@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.50-search.1">
-  <script type="module" src="studio.js?v=0.14.50-search.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.51-layout.1">
+  <script type="module" src="studio.js?v=0.14.51-layout.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -84,41 +84,6 @@
         <button type="button" data-page="mixer" aria-pressed="false" aria-controls="faders-page effects-page"><span data-icon="faders"></span> Mixer</button>
       </nav>
     </div>
-
-    <section class="transport panel" aria-label="Transport">
-      <div class="transport-performance">
-        <div class="transport-buttons" role="group" aria-label="Playback and recording">
-          <button type="button" id="play" class="icon-button play transport-key" aria-label="Play" title="Play / Pause (Space)"><span data-icon="play" aria-hidden="true"></span><span id="play-label" aria-hidden="true">Play</span></button>
-          <button type="button" id="stop" class="icon-button transport-key" aria-label="Stop" title="Stop and return to the beginning"><span data-icon="stop" aria-hidden="true"></span><span aria-hidden="true">Stop</span></button>
-          <button type="button" id="record" class="icon-button record transport-key" aria-label="Record pads" aria-pressed="false" title="Record into the selected destination"><span data-icon="record" aria-hidden="true"></span><span aria-hidden="true">Record</span></button>
-        </div>
-        <div class="transport-capture" role="group" aria-label="Recording settings">
-          <label class="record-destination">Record to <select id="record-destination" title="Auto follows the selected Sequence view; Pads records regular hits to Steps">
-            <option value="auto">Auto</option><option value="steps">Steps</option><option value="piano">Piano Roll</option><option value="slices">Slice Roll</option>
-          </select></label>
-          <button class="secondary" type="button" id="record-quantize" aria-pressed="true" title="Snap new recordings to the grid">Quantize</button>
-        </div>
-      </div>
-      <div class="transport-mix">
-        <div class="tempo transport-group" role="group" aria-label="Tempo and swing">
-          <label class="transport-value"><span>TEMPO</span><span><input id="bpm" type="number" min="40" max="240" value="92" aria-label="Tempo in BPM"> <small>BPM</small></span></label>
-          <button type="button" class="secondary tap-tempo" id="tap-tempo" aria-label="Tap tempo" title="Tap at least three times in rhythm to set the BPM">Tap</button>
-          <label class="transport-value swing"><span>SWING</span><span><input id="swing" type="number" min="0" max="75" value="0" aria-label="Swing percent"> <small>%</small></span></label>
-        </div>
-        <div class="rhythm-transport" role="group" aria-label="Rhythm">
-          <button type="button" id="rhythm-settings" class="secondary" aria-label="Rhythm and metronome settings" aria-haspopup="dialog">4/4</button>
-          <button type="button" class="icon-button metronome" id="metronome" aria-label="Metronome" aria-pressed="false" title="Metronome" data-icon="metronome"></button>
-        </div>
-        <div class="transport-group master">
-          <label for="master">MASTER</label>
-          <div class="master-controls">
-            <input id="master" class="control-number" type="number" inputmode="numeric" min="0" max="100" value="80">
-            <output id="master-value" for="master">80%</output>
-          </div>
-        </div>
-      </div>
-      <output id="count-status" aria-live="polite"></output>
-    </section>
 
     <div id="studio-controls">
     <div class="bank-panel panel">
@@ -263,7 +228,7 @@
                   <p id="chop-status" class="sample-tool-note" role="status"></p>
                   <div id="chop-pieces" class="chop-pieces" aria-label="Slices"></div>
                   <details id="editor-pad-picker">
-                    <summary id="editor-pads-title">Bank A pads</summary>
+                    <summary id="editor-pads-title"><span id="editor-pads-label">Bank A pads</span> <small class="disclosure-hint">Choose destination pads</small></summary>
                     <div id="editor-pads" role="group" aria-labelledby="editor-pads-title"></div>
                   </details>
                 </section>
@@ -271,6 +236,40 @@
             </div>
           </div>
         </div>
+    <section class="transport panel" id="project-transport" aria-label="Transport">
+      <div class="transport-performance">
+        <div class="transport-buttons" role="group" aria-label="Playback and recording">
+          <button type="button" id="play" class="icon-button play transport-key" aria-label="Play" title="Play / Pause (Space)"><span data-icon="play" aria-hidden="true"></span><span id="play-label" aria-hidden="true">Play</span></button>
+          <button type="button" id="stop" class="icon-button transport-key" aria-label="Stop" title="Stop and return to the beginning"><span data-icon="stop" aria-hidden="true"></span><span aria-hidden="true">Stop</span></button>
+          <button type="button" id="record" class="icon-button record transport-key" aria-label="Record pads" aria-pressed="false" title="Record into the selected destination"><span data-icon="record" aria-hidden="true"></span><span aria-hidden="true">Record</span></button>
+        </div>
+        <div class="transport-capture" role="group" aria-label="Recording settings">
+          <label class="record-destination">Record to <select id="record-destination" title="Auto follows the selected Sequence view; Pads records regular hits to Steps">
+            <option value="auto">Auto</option><option value="steps">Steps</option><option value="piano">Piano Roll</option><option value="slices">Slice Roll</option>
+          </select></label>
+          <button class="secondary" type="button" id="record-quantize" aria-pressed="true" title="Snap new recordings to the grid">Quantize</button>
+        </div>
+      </div>
+      <div class="transport-mix">
+        <div class="tempo transport-group" role="group" aria-label="Tempo and swing">
+          <label class="transport-value"><span>TEMPO</span><span><input id="bpm" type="number" min="40" max="240" value="92" aria-label="Tempo in BPM"> <small>BPM</small></span></label>
+          <button type="button" class="secondary tap-tempo" id="tap-tempo" aria-label="Tap tempo" title="Tap at least three times in rhythm to set the BPM">Tap</button>
+          <label class="transport-value swing"><span>SWING</span><span><input id="swing" type="number" min="0" max="75" value="0" aria-label="Swing percent"> <small>%</small></span></label>
+        </div>
+        <div class="rhythm-transport" role="group" aria-label="Rhythm">
+          <button type="button" id="rhythm-settings" class="secondary" aria-label="Rhythm and metronome settings" aria-haspopup="dialog">4/4</button>
+          <button type="button" class="icon-button metronome" id="metronome" aria-label="Metronome" aria-pressed="false" title="Metronome" data-icon="metronome"></button>
+        </div>
+        <div class="transport-group master">
+          <label for="master">MASTER</label>
+          <div class="master-controls">
+            <input id="master" class="control-number" type="number" inputmode="numeric" min="0" max="100" value="80">
+            <output id="master-value" for="master">80%</output>
+          </div>
+        </div>
+      </div>
+      <output id="count-status" aria-live="polite"></output>
+    </section>
         <div id="pads-home"><div id="pad-performance-surface">
         <div class="repeat-controls" role="group" aria-label="Note Repeat controls">
             <button type="button" class="secondary" id="note-repeat" aria-pressed="false" aria-describedby="repeat-hint">Note Repeat</button>
@@ -309,7 +308,7 @@
         </div></div>
         <div class="panel-foot pad-footer"><span><span data-icon="keyboard"></span> Tap a pad or use your keyboard.</span></div>
         <details class="pad-fx-panel">
-          <summary><span data-icon="volume"></span> Pad FX <span id="pad-fx-target"></span></summary>
+          <summary><span data-icon="volume"></span> Pad FX <span id="pad-fx-target"></span> <small class="disclosure-hint">Pitch · level · pan · effects</small></summary>
           <p>Drag a knob or enter a value below it. Pan: negative is left, positive is right.</p>
           <div id="pad-fx-knobs" role="group" aria-label="Quick controls for the selected pad"></div>
         </details>
@@ -354,14 +353,10 @@
         </div>
       </div>
       <div class="sequence-workspace">
-      <details id="sequence-pads" class="sequence-pads" open>
-        <summary>Performance pads</summary>
-        <div id="sequence-pads-slot"></div>
-      </details>
       <div class="sequence-editor">
       <div id="steps-view" class="seq-view">
-        <details class="view-size" data-view-size>
-          <summary>View size</summary>
+        <details class="view-size" data-view-size open>
+          <summary>View size <small class="disclosure-hint">Bars · beats · zoom · height</small></summary>
           <div class="view-size-controls" aria-label="Steps view size">
             <label>Bars shown <select data-view-bars aria-label="Steps bars shown"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option></select></label>
             <label>Beats shown <select data-view-beats aria-label="Steps beats shown"><option value="0">Use Bars shown</option><option>4</option><option>8</option><option>16</option><option>18</option><option>32</option></select></label>
@@ -380,7 +375,7 @@
           <button type="button" id="step-groove" class="secondary" aria-pressed="false">Groove</button>
           <button type="button" id="show-tracks" class="secondary" aria-pressed="false">Show all 16 pads</button>
           <details class="step-fill">
-            <summary class="secondary">Fill selected pad</summary>
+            <summary class="secondary">Fill selected pad <small class="disclosure-hint">Repeat hits by steps or beats</small></summary>
             <div class="step-fill-options" role="group" aria-label="Fill selected pad in visible range">
               <button type="button" class="secondary" data-step-fill="2">Every 2 steps</button>
               <button type="button" class="secondary" data-step-fill="4">Every 4 steps</button>
@@ -404,7 +399,7 @@
       </div>
       <div id="piano-view" class="seq-view" hidden>
         <details class="view-size" data-view-size>
-          <summary>View size</summary>
+          <summary>View size <small class="disclosure-hint">Bars · zoom · height</small></summary>
           <div class="view-size-controls" aria-label="Piano Roll view size">
             <label>Bars shown <select data-view-bars aria-label="Piano Roll bars shown"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option></select></label>
             <label>Column width <input type="range" min="24" max="128" step="1" data-size="width"><output></output></label>
@@ -435,7 +430,7 @@
       </div>
       <section id="slices-view" class="seq-view" aria-label="Slice Roll" hidden>
         <details class="view-size" data-view-size>
-          <summary>View size</summary>
+          <summary>View size <small class="disclosure-hint">Bars · zoom · height</small></summary>
           <div class="view-size-controls" aria-label="Slice Roll view size">
             <label>Bars shown <select data-view-bars aria-label="Slice Roll bars shown"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option></select></label>
             <label>Column width <input type="range" min="24" max="128" step="1" data-size="width"><output></output></label>
@@ -475,7 +470,7 @@
       </section>
       <div id="song-view" class="seq-view" hidden>
         <details class="view-size" data-view-size>
-          <summary>View size</summary>
+          <summary>View size <small class="disclosure-hint">Zoom · height</small></summary>
           <div class="view-size-controls" aria-label="Song view size">
             <label>Column width <input type="range" min="24" max="128" step="1" data-size="width"><output></output></label>
             <label>Row height <input type="range" min="24" max="96" step="1" data-size="row"><output></output></label>
@@ -491,7 +486,12 @@
         </div>
         <div class="step-scroll seq-scroll" id="song-scroll" tabindex="0" role="region" aria-label="Song timeline"><div id="song-grid" class="seq-grid"></div></div>
       </div>
-      </div></div>
+      </div>
+      <details id="sequence-pads" class="sequence-pads">
+        <summary>Performance pads <small class="disclosure-hint">Play pads · repeat · 16 levels</small></summary>
+        <div id="sequence-pads-slot"></div>
+      </details>
+      </div>
     </section>
     <section class="panel mixer-page" id="faders-page" aria-labelledby="faders-title" hidden>
       <div class="rotate-hint">
@@ -653,7 +653,7 @@
           <label for="video-query">Search YouTube</label>
           <div class="import-field"><input id="video-query" type="search" required maxlength="120" placeholder="Search or paste a video link" autocomplete="off"><button class="secondary" type="submit">Search</button></div>
           <details class="find-folder" id="video-search-settings">
-            <summary>Search settings</summary>
+            <summary>Search settings <small class="disclosure-hint">YouTube API key</small></summary>
             <label for="video-key">YouTube Data API key</label>
             <div class="import-field"><input id="video-key" type="password" autocomplete="off" placeholder="Optional · search inside the studio"></div>
           </details>
@@ -674,7 +674,7 @@
         <button class="secondary" type="button" id="live-start"><span data-icon="microphone" aria-hidden="true"></span><span id="live-label">Live Record</span></button>
         <p id="live-status" class="import-message" role="status">Saves a recording to this pad. Up to 60 seconds.</p>
         <details class="find-folder" id="input-settings">
-          <summary>Input settings</summary>
+          <summary>Input settings <small class="disclosure-hint">Source · microphone · level</small></summary>
           <div class="live-row">
             <label>Input <select id="record-source"><option value="mic">Microphone</option></select></label>
             <label id="mic-input-field">Microphone device <select id="mic-input"><option value="">System default</option></select></label>
@@ -689,7 +689,7 @@
     <p id="import-error" class="import-message" role="alert"></p>
     <div class="import-web" id="sample-library">
       <details id="import-factory" class="find-folder" hidden>
-        <summary>Built-in samples</summary>
+        <summary>Built-in samples <small class="disclosure-hint">Browse sounds by category</small></summary>
         <div id="import-folders"></div>
       </details>
       <form id="import-search-form">
@@ -700,7 +700,7 @@
       <ul id="import-results" class="sample-results" aria-label="Matching sounds"></ul>
       <button type="button" class="secondary import-more" id="import-more" hidden>Load more</button>
       <details class="find-folder import-link-options" id="import-link-options">
-        <summary>Use an audio link</summary>
+        <summary>Use an audio link <small class="disclosure-hint">Import from a direct URL</small></summary>
         <form id="import-link-form" novalidate>
           <label for="import-url">Audio file URL</label>
           <div class="import-field"><input type="url" id="import-url" placeholder="https://example.com/beat.wav" autocomplete="off" spellcheck="false" aria-describedby="import-link-hint"><button type="submit" class="export" id="import-download">Load audio</button></div>
@@ -786,7 +786,7 @@
       <button type="button" data-pack-mode="types" aria-pressed="false">By type</button>
     </div>
     <div class="pack-preview-status"><button id="pack-stop-preview" type="button" class="secondary">■ Stop preview</button><p id="packs-status" role="status"></p></div>
-    <details class="pack-import-wrap"><summary>＋ Import your sounds</summary><label class="pack-import">Select audio files <input id="pack-files" type="file" multiple accept="audio/*,.wav,.mp3,.aif,.aiff,.ogg,.flac,.m4a"></label></details>
+    <details class="pack-import-wrap"><summary>＋ Import your sounds <small class="disclosure-hint">Add audio files</small></summary><label class="pack-import">Select audio files <input id="pack-files" type="file" multiple accept="audio/*,.wav,.mp3,.aif,.aiff,.ogg,.flac,.m4a"></label></details>
     <div id="sound-packs-list"></div>
   </dialog>
   <dialog id="pack-replace-confirm" aria-labelledby="pack-replace-title">

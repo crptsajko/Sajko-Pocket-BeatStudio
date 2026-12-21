@@ -335,6 +335,8 @@ async function initializeStudio() {
     }
     page = next;
     (page === 'sequence' ? $('sequence-pads-slot') : $('pads-home')).append($('pad-performance-surface'));
+    const transportAnchor = page === 'pads' ? $('pads-home') : page === 'sequence' ? $('sequence-pads') : $('studio-controls');
+    transportAnchor.before($('project-transport'));
     $('pads-page').hidden = page !== 'pads';
     $('sample-editor-page').hidden = page !== 'sample';
     $('sequence-page').hidden = page !== 'sequence';
@@ -636,7 +638,7 @@ async function initializeStudio() {
       node.setAttribute('aria-label', levels === 'off' ? padLabel(pad) + ' · ' + name : getName(selected) + ' · ' + levelLabel);
       node.setAttribute('aria-pressed', levels === 'off' && pad === selected);
     });
-    $('editor-pads-title').textContent = 'Bank ' + BANKS[editorBank] + ' pads';
+    $('editor-pads-label').textContent = 'Bank ' + BANKS[editorBank] + ' pads';
     editorBankButtons.forEach((node, index) => node.setAttribute('aria-pressed', String(index === editorBank)));
     editorPadButtons.forEach((node, slot) => {
       const pad = editorBank * BANK_SIZE + slot;

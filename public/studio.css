@@ -1736,15 +1736,15 @@ dialog { max-width: min(calc(430px * var(--window-size-scale)), calc((100vw - 28
 #sequence-pads-slot .pad-tools { display: flex; flex-wrap: wrap; gap: 5px; }
 #step-grid .step-slice::after { content: '•'; font-weight: 900; }
 #step-grid .step-slice.step-grooved::after { content: attr(data-groove); }
-#studio-workspace > .transport { flex-wrap: wrap; gap: 8px 14px; margin-bottom: 8px; }
-#studio-workspace > .transport .master { margin-left: auto; }
+#project-transport { flex-wrap: wrap; gap: 8px 14px; margin-bottom: 8px; }
+#project-transport .master { margin-left: auto; }
 @media (max-width: 700px) {
-  #studio-workspace > .transport { position: sticky; top: 0; z-index: 20; gap: 4px 8px; padding: 5px; }
-  #studio-workspace > .transport .tempo { padding-left: 4px; gap: 7px; }
-  #studio-workspace > .transport .master { margin-left: 0; }
+  #project-transport { position: sticky; top: 0; z-index: 20; gap: 4px 8px; padding: 5px; }
+  #project-transport .tempo { padding-left: 4px; gap: 7px; }
+  #project-transport .master { margin-left: 0; }
   #sequence-pads-slot .pad { min-height: 48px; }
 }
-.sequence-workspace { display: grid; grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.sequence-workspace { display: block; }
 .sequence-editor { min-width: 0; }
 #sequence-pads-slot .pads { height: 300px; min-height: 0; grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 6px; }
 #sequence-pads-slot .pad-wave { min-height: 0; }
@@ -1898,7 +1898,7 @@ label:has(> input[type="checkbox"]:checked) {
 }
 .studio-nav .page-tabs button[aria-pressed="true"] svg { color: var(--accent); }
 
-#studio-workspace > .transport {
+#project-transport {
   position: relative;
   display: flex;
   justify-content: center;
@@ -1951,11 +1951,11 @@ label:has(> input[type="checkbox"]:checked) {
   border-radius: 4px;
 }
 #studio-workspace #record-quantize { min-height: 35px; padding-inline: 6px; }
-#studio-workspace > .transport .tempo { padding: 5px; gap: 5px; }
+#project-transport .tempo { padding: 5px; gap: 5px; }
 .transport-mix .tap-tempo { padding-inline: 6px; }
 .transport-mix .transport-value input { font-size: 19px; }
 .transport-mix .rhythm-transport,
-#studio-workspace > .transport .master { margin-left: 0; }
+#project-transport .master { margin-left: 0; }
 #studio-workspace .transport-mix .master {
   display: grid;
   width: auto;
@@ -1982,12 +1982,12 @@ label:has(> input[type="checkbox"]:checked) {
     gap: 4px;
     font-size: clamp(13px, 3.9vw, 18px);
   }
-  #studio-workspace > .transport { position: sticky; top: 0; z-index: 20; padding: 4px; gap: 4px; }
+  #project-transport { position: sticky; top: 0; z-index: 20; padding: 4px; gap: 4px; }
   .transport-performance, .transport-mix { gap: 4px; }
   .transport-performance > div, .transport-mix > div { padding: 3px; gap: 4px; }
   #studio-workspace .transport-key { width: 48px; min-height: 50px; font-size: 9px; }
   .transport-key svg { width: 25px; height: 25px; }
-  #studio-workspace > .transport .tempo { padding: 3px; gap: 4px; }
+  #project-transport .tempo { padding: 3px; gap: 4px; }
   .transport-mix .transport-value input { font-size: 16px; }
   .master-controls .control-number { width: 34px; }
   .master-controls output { min-width: 0; }
@@ -2003,7 +2003,7 @@ label:has(> input[type="checkbox"]:checked) {
   #studio-workspace #record-quantize { min-height: 31px; }
 }
 @media (orientation: landscape) and (max-height: 480px) {
-  #studio-workspace > .transport { position: relative; }
+  #project-transport { position: relative; }
 }
 
 .step-fill > summary { display: flex; cursor: pointer; list-style: none; }
@@ -2027,3 +2027,8 @@ label:has(> input[type="checkbox"]:checked) {
 .clip-spinner { width: 14px; height: 14px; flex: none; border: 2px solid var(--muted); border-top-color: var(--accent); border-radius: 50%; animation: clip-spin .8s linear infinite; }
 @keyframes clip-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .clip-spinner { animation: none; } }
+
+/* Short descriptions remain visible when a panel is folded. */
+.disclosure-hint { color: var(--accent-edge); font-size: 10px; font-weight: 500; margin-inline-start: 6px; white-space: normal; }
+.step-fill > summary { flex-wrap: wrap; align-items: center; }
+#sequence-pads { margin-top: 8px; }
