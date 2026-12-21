@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.45-take.1">
-  <script type="module" src="studio.js?v=0.14.45-take.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.46-view.1">
+  <script type="module" src="studio.js?v=0.14.46-view.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -355,12 +355,13 @@
         <details class="view-size" data-view-size>
           <summary>View size</summary>
           <div class="view-size-controls" aria-label="Steps view size">
+            <label>Bars shown <select data-view-bars aria-label="Steps bars shown"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option></select></label>
             <label>Column width <input type="range" min="24" max="128" step="1" data-size="width"><output></output></label>
             <label>Row height <input type="range" min="24" max="96" step="1" data-size="row"><output></output></label>
             <label>Max view height <input type="range" min="160" max="1000" step="10" data-size="height"><output></output></label>
             <button type="button" class="secondary" data-size-reset>Reset view</button>
           </div>
-          <p>Pinch the grid with two fingers to zoom columns and rows.</p>
+          <p>Shows existing bars from Edit bar. Pinch the grid with two fingers to zoom columns and rows.</p>
         </details>
         <div class="seq-tools">
           <div class="seq-tool-group" role="group" aria-label="Step editing tool">
@@ -385,12 +386,13 @@
         <details class="view-size" data-view-size>
           <summary>View size</summary>
           <div class="view-size-controls" aria-label="Piano Roll view size">
+            <label>Bars shown <select data-view-bars aria-label="Piano Roll bars shown"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option></select></label>
             <label>Column width <input type="range" min="24" max="128" step="1" data-size="width"><output></output></label>
             <label>Row height <input type="range" min="24" max="96" step="1" data-size="row"><output></output></label>
             <label>Max view height <input type="range" min="160" max="1000" step="10" data-size="height"><output></output></label>
             <button type="button" class="secondary" data-size-reset>Reset view</button>
           </div>
-          <p>Pinch the grid with two fingers to zoom columns and rows.</p>
+          <p>Shows existing bars from Edit bar. Pinch the grid with two fingers to zoom columns and rows.</p>
         </details>
         <div class="seq-tools piano-controls">
           <label>Sound <select id="piano-pad"></select></label>
@@ -415,12 +417,13 @@
         <details class="view-size" data-view-size>
           <summary>View size</summary>
           <div class="view-size-controls" aria-label="Slice Roll view size">
+            <label>Bars shown <select data-view-bars aria-label="Slice Roll bars shown"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option></select></label>
             <label>Column width <input type="range" min="24" max="128" step="1" data-size="width"><output></output></label>
             <label>Row height <input type="range" min="24" max="96" step="1" data-size="row"><output></output></label>
             <label>Max view height <input type="range" min="160" max="1000" step="10" data-size="height"><output></output></label>
             <button type="button" class="secondary" data-size-reset>Reset view</button>
           </div>
-          <p>Pinch the grid with two fingers to zoom columns and rows.</p>
+          <p>Shows existing bars from Edit bar. Pinch the grid with two fingers to zoom columns and rows.</p>
         </details>
         <div class="seq-tools piano-controls">
           <label>Sounds <select id="slice-roll-source"></select></label>
@@ -850,7 +853,7 @@
           </ol>
         </details>
         <details><summary>06 · Steps, Piano Roll, Slice Roll and Song</summary>
-          <p>Patterns A–D can be up to 64 bars long; <strong>Edit bar</strong> selects the bar to edit. <strong>Copy pattern</strong> copies steps and notes across all banks; <strong>Clear pattern</strong> removes the pattern data. Overwriting a pattern also changes the Song clips that use it.</p>
+          <p>Each View size menu selects how many bars to show from Edit bar; scroll sideways for the rest. Patterns A–D can be up to 64 bars long; <strong>Edit bar</strong> selects the bar to edit. <strong>Copy pattern</strong> copies steps and notes across all banks; <strong>Clear pattern</strong> removes the pattern data. Overwriting a pattern also changes the Song clips that use it.</p>
           <p>In <strong>Steps</strong>, Tap toggles individual hits, while Paint adds or removes them by dragging. <strong>Piano Roll</strong> uses the selected pad sample. In Piano Roll and Slice Roll, tap with the pencil to add a block or tap any part of an existing block to remove it. The pointer selects blocks for editing, and the eraser only removes them. Blocks show the waveform; Song clips show the pattern notes and hits.</p>
           <p>In <strong>Steps → Groove</strong>, tap a filled step, enter <strong>Shift (ms)</strong> (negative is earlier, positive is later), choose up to four <strong>Hits</strong> and tap <strong>Apply groove</strong>. The first step cannot shift outside its bar. Set 0 ms and one hit to restore it.</p>
           <p>In <strong>Song</strong>, arrange patterns as blocks across up to 64 bars. Move shifts a block by dragging or two taps; Erase bar removes one bar. Follow playback scrolls the view with playback.</p>
@@ -950,7 +953,7 @@
         </ol>
       </details>
       <details><summary>06 · Steps, Piano Roll, Slice Roll i Song</summary>
-        <p>Patterny A–D mogą mieć do 64 taktów; <strong>Edit bar</strong> wybiera edytowany takt. <strong>Copy pattern</strong> kopiuje kroki i nuty wszystkich banków; <strong>Clear pattern</strong> usuwa dane patternu. Jeśli kopia nadpisze pattern używany w Song, jego klipy też się zmienią.</p>
+        <p>W każdym menu View size wybierz liczbę taktów widocznych od Edit bar; pozostałe przewiniesz w bok. Patterny A–D mogą mieć do 64 taktów; <strong>Edit bar</strong> wybiera edytowany takt. <strong>Copy pattern</strong> kopiuje kroki i nuty wszystkich banków; <strong>Clear pattern</strong> usuwa dane patternu. Jeśli kopia nadpisze pattern używany w Song, jego klipy też się zmienią.</p>
         <p>W <strong>Steps</strong> tryb Tap przełącza pojedyncze uderzenia, a Paint dodaje lub usuwa je przeciągnięciem. <strong>Piano Roll</strong> używa sampla wybranego pada. W Piano Roll i Slice Roll ołówek dodaje klocek, a dotknięcie dowolnej części istniejącego klocka go usuwa. Strzałka zaznacza klocki do edycji, a gumka tylko je usuwa. Klocki pokazują falę dźwięku, a klipy w Song pokazują nuty i uderzenia patternu.</p>
         <p>W <strong>Steps → Groove</strong> dotknij wypełnionego kroku. <strong>Shift (ms)</strong> przyspiesza (wartość ujemna) lub opóźnia (dodatnia) uderzenie. <strong>Hits</strong> ustawia od 1 do 4 uderzeń w tym kroku. Zatwierdź przez <strong>Apply groove</strong>. Pierwszy krok nie może wyjść przed takt. Ustaw 0 ms i jedno uderzenie, żeby wrócić do siatki.</p>
         <p>W <strong>Song</strong> układaj patterny jako bloki na osi do 64 taktów. Move przesuwa blok przeciągnięciem lub dwoma stuknięciami; Erase bar usuwa jeden takt. Follow playback przewija widok wraz z odtwarzaniem.</p>

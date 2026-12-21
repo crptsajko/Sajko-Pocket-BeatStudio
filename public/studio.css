@@ -1758,6 +1758,10 @@ dialog { max-width: min(calc(430px * var(--window-size-scale)), calc((100vw - 28
 .view-size summary { cursor: pointer; font-weight: 700; }
 .view-size-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; padding-top: 8px; }
 .view-size-controls label { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; font-size: 11px; }
+.view-size-controls select {
+  min-height: 38px; padding: 4px 8px; color: var(--text); background: var(--inset);
+  border: 1px solid var(--line); border-radius: 4px;
+}
 .view-size-controls input { grid-column: 1; width: 110px; accent-color: var(--accent-edge); }
 .view-size-controls output { grid-column: 2; align-self: center; font: 10px var(--mono); }
 .view-size p { margin: 6px 0 0; font-size: 11px; color: var(--muted); }
@@ -1857,3 +1861,5 @@ label:has(> input[type="checkbox"]:checked) {
   height: calc(100% - 20px); opacity: .75; stroke-linecap: round;
 }
 .seq-pattern-preview path { stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+
+.seq-grid .seq-bar-start { border-inline-start: 2px solid var(--accent-edge); }

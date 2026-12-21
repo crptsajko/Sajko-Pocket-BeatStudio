@@ -35,26 +35,32 @@ export function moveSongBlock(song, source, lane, at) {
   return true;
 }
 
-export function appendBeatRuler(fragment, rhythm, caption, stepData) {
+export function barsInView(project, pattern, start, requested) {
+  return Array.from({ length: Math.max(1, Math.min(requested, (project.patternLengths?.[pattern] ?? 1) - start)) },
+    (_, index) => start + index);
+}
+
+export function appendBeatRuler(fragment, rhythm, caption, stepData, bars = [0]) {
   const corner = document.createElement('span');
   corner.className = 'seq-corner seq-header-cell';
   corner.textContent = caption;
   fragment.append(corner);
-  for (const { group, start, length } of beatBands(rhythm)) {
+  for (const [offset, bar] of bars.entries()) for (const { group, start, length } of beatBands(rhythm)) {
     const band = document.createElement('span');
     band.className = 'seq-beat seq-header-cell';
-    band.style.gridColumn = (start + 2) + ' / span ' + length;
-    band.textContent = 'Beat ' + (group + 1);
+    band.style.gridColumn = (offset * rhythm.steps.length + start + 2) + ' / span ' + length;
+    band.textContent = group === 0 ? 'Bar ' + (bar + 1) + ' · Beat 1' : 'Beat ' + (group + 1);
     fragment.append(band);
   }
   const spacer = document.createElement('span');
   spacer.className = 'seq-corner seq-step-corner seq-step-ruler';
   spacer.textContent = 'STEP';
   fragment.append(spacer);
-  for (let step = 0; step < rhythm.steps.length; step++) {
+  for (const bar of bars) for (let step = 0; step < rhythm.steps.length; step++) {
     const number = document.createElement('span');
     number.className = 'step-index seq-step-ruler' + (rhythm.steps[step].group % 2 ? ' alt' : '');
     number.dataset[stepData] = step;
+    number.dataset.bar = bar;
     number.textContent = String(step + 1).padStart(2, '0');
     fragment.append(number);
   }
@@ -81,7 +87,7 @@ export function bindGridArrows(grid, rowKey, colKey) {
     const col = cell.getAttribute('data-' + colKey);
     const horizontal = ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key);
     const line = cells.filter((button) => horizontal ? button.getAttribute('data-' + rowKey) === row :
-      button.getAttribute('data-' + colKey) === col);
+      button.getAttribute('data-' + colKey) === col && button.dataset.bar === cell.dataset.bar);
     const offset = ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 1;
     const index = event.key === 'Home' ? 0 : event.key === 'End' ? line.length - 1 : line.indexOf(cell) + offset;
     event.preventDefault();

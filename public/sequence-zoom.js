@@ -20,21 +20,23 @@ export function connectSequenceZoom(root = document, storage) {
     const panel = view.querySelector('[data-view-size]');
     const grid = view.querySelector('.seq-grid');
     const scroll = view.querySelector('.seq-scroll');
+    const bars = panel.querySelector('[data-view-bars]');
     const width = panel.querySelector('[data-size="width"]');
     const row = panel.querySelector('[data-size="row"]');
     const height = panel.querySelector('[data-size="height"]');
     const key = 'sajo-sequence-size-' + mode;
-    let current = { ...defaults, height: null };
+    let current = { ...defaults, height: null, bars: 1 };
     try {
       const saved = JSON.parse(storage.getItem(key) || 'null');
       if (saved && Number.isFinite(saved.width) && Number.isFinite(saved.row) &&
           (saved.height === null || Number.isFinite(saved.height))) {
         current = { width: bound(saved.width, LIMITS.width), row: bound(saved.row, LIMITS.row),
-          height: saved.height === null ? null : bound(saved.height, LIMITS.height) };
+          height: saved.height === null ? null : bound(saved.height, LIMITS.height), bars: [1, 2, 4, 8].includes(saved.bars) ? saved.bars : 1 };
       }
     } catch { /* Keep the default view if storage is unavailable. */ }
 
     function apply(save = true) {
+      if (bars) bars.value = current.bars;
       grid.classList.toggle('is-sized', current.width !== defaults.width || current.row !== defaults.row);
       grid.style.setProperty('--seq-cell', current.width + 'px');
       grid.style.setProperty('--seq-row', current.row + 'px');
@@ -53,9 +55,15 @@ export function connectSequenceZoom(root = document, storage) {
       current[input.dataset.size] = bound(Number(input.value), LIMITS[input.dataset.size]);
       apply();
     });
-    panel.querySelector('[data-size-reset]').addEventListener('click', () => {
-      current = { ...defaults, height: null };
+    bars?.addEventListener('change', () => {
+      current.bars = [1, 2, 4, 8].includes(Number(bars.value)) ? Number(bars.value) : 1;
       apply();
+      grid.dispatchEvent(new CustomEvent('sequence-bars-change', { bubbles: true }));
+    });
+    panel.querySelector('[data-size-reset]').addEventListener('click', () => {
+      current = { ...defaults, height: null, bars: 1 };
+      apply();
+      if (bars) grid.dispatchEvent(new CustomEvent('sequence-bars-change', { bubbles: true }));
     });
     apply(false);
 

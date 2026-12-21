@@ -1,11 +1,11 @@
 import { appendNoteWave, appendSongPreview } from './clip-preview.js';
 import { bindRollPresses } from './performance-recording.js';
 import { rhythmFor, noteTicks, TRIPLET } from './rhythm.js';
-import { connectSliceRoll } from './slice-roll.js?v=clips.1';
+import { connectSliceRoll } from './slice-roll.js?v=bars.1';
 import { padSlots, padLabel } from './banks.js';
 import { BARS, LANES, blankNotes, notesAt, patternLength, visibleNotes } from './song.js?v=groove.1';
 import { clamp, PATTERNS } from './audio.js?v=groove.1';
-import { appendBeatRuler, bindGridArrows, moveSongBlock, revealCell, songBlocks } from './sequence-grid.js';
+import { appendBeatRuler, barsInView, bindGridArrows, moveSongBlock, revealCell, songBlocks } from './sequence-grid.js';
 
 const KEYS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const color = (index) => 'var(--pad-' + (index + 1) + ')';
@@ -321,7 +321,7 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
       length + Math.round((event.clientX - x + left - piano.getBoundingClientRect().left) / stepWidth * rhythm.division),
       1, rhythm.ticks - source.tick) };
     const cell = pianoCellAt(event);
-    if (!cell) return;
+    if (!cell || Number(cell.dataset.bar) !== source.bar) return;
     const key = Number(cell.dataset.noteKey);
     const destination = rhythm.steps[Number(cell.dataset.pianoStep)].tick;
     const tick = destination === cellTick ? source.tick : rhythm.steps[clamp(
@@ -339,7 +339,7 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
     for (const cell of piano.querySelectorAll('[data-note-cell]')) {
       const tick = drag.rhythm.steps[Number(cell.dataset.pianoStep)].tick;
       cell.classList.toggle('piano-drag-ghost', Boolean(target && Number(cell.dataset.noteKey) === target.key &&
-        tick < target.tick + target.length && tick + drag.rhythm.division > target.tick));
+        Number(cell.dataset.bar) === drag.source.bar && tick < target.tick + target.length && tick + drag.rhythm.division > target.tick));
     }
     if (target) $('piano-selection').value = noteLabel(target.key) + ' · Step ' +
       (Math.floor(target.tick / drag.rhythm.division) + 1) + ' · ' + target.length + ' ticks';
@@ -368,6 +368,7 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
   });
   piano.addEventListener('sequence-zoom-end', renderPiano);
 
+  piano.addEventListener('sequence-bars-change', renderPiano);
   function renderPiano() {
     if (pianoDrag) return;
     const context = pianoContext();
@@ -378,9 +379,10 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
     showNoteSelection(context);
     const focused = piano.contains(document.activeElement) ? document.activeElement.dataset : {};
     const content = document.createDocumentFragment();
-    appendBeatRuler(content, rhythm, 'Pitch', 'pianoStep');
-    const recorded = visibleNotes(project, context.pattern, context.bar, rhythm)
-      .filter(({ note }) => note.pad === context.pad && !note.sliceRoll);
+    const bars = barsInView(project, context.pattern, context.bar, Number($('piano-view').querySelector('[data-view-bars]').value));
+    appendBeatRuler(content, rhythm, 'Pitch', 'pianoStep', bars);
+    const recorded = new Map(bars.map((bar) => [bar, visibleNotes(project, context.pattern, bar, rhythm)
+      .filter(({ note }) => note.pad === context.pad && !note.sliceRoll)]));
     for (let key = context.octave + 11; key >= context.octave; key--) {
       const keyButton = document.createElement('button');
       keyButton.type = 'button';
@@ -388,7 +390,8 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
       keyButton.textContent = noteLabel(key);
       keyButton.dataset.playKey = key;
       content.append(keyButton);
-      const entries = recorded.filter(({ note }) => note.key === key).map(({ note, ...position }) => ({ ...position, entry: note }));
+      for (const bar of bars) {
+      const entries = recorded.get(bar).filter(({ note }) => note.key === key).map(({ note, ...position }) => ({ ...position, entry: note }));
       const map = rhythm.steps.map(({ tick }) => noteUnder(entries, tick, tick + rhythm.division));
       for (const [step, { tick, group }] of rhythm.steps.entries()) {
         const cell = document.createElement('button');
@@ -397,13 +400,15 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
         cell.dataset.noteCell = key + '-' + step;
         cell.dataset.noteKey = key;
         cell.dataset.pianoStep = step;
+        cell.dataset.bar = bar;
+        if (step === 0) cell.classList.add('seq-bar-start');
         const note = map[step];
         if (note) {
           const starts = map[step - 1] !== note;
           cell.classList.add('seq-note');
           if (starts && note.tick >= 0) cell.classList.add('seq-note-start');
           if (map[step + 1] !== note) cell.classList.add('seq-note-end');
-          if (selectedNote?.key === key && selectedNote.tick === note.tick) cell.classList.add('seq-note-selected');
+          if (selectedNote?.key === key && selectedNote.bar === note.originBar && selectedNote.tick === note.originTick) cell.classList.add('seq-note-selected');
           appendNoteWave(cell, project, context.pad, note.entry, note.tick, tick, Math.min(tick + rhythm.division, rhythm.ticks), getSample, peaksFor);
           if (starts) {
             const label = document.createElement('span');
@@ -412,7 +417,7 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
             cell.append(label);
           }
           cell.style.setProperty('--note-velocity', note.entry.velocity + '%');
-          if (pianoTool === 'select' && note.originBar === context.bar) {
+          if (pianoTool === 'select' && bar === context.bar && note.originBar === context.bar) {
             const tail = note.tick + noteTicks(note.entry);
             cell.classList.add('piano-draggable');
             if (tail <= tick + rhythm.division) {
@@ -433,7 +438,7 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
             });
           }
         }
-        cell.setAttribute('aria-label', noteLabel(key) + ', step ' + (step + 1) +
+        cell.setAttribute('aria-label', noteLabel(key) + ', bar ' + (bar + 1) + ', step ' + (step + 1) +
           (note ? ', velocity ' + note.entry.velocity : ''));
         cell.setAttribute('aria-pressed', Boolean(note));
         cell.addEventListener('pointerdown', () => { suppressPianoClick = false; });
@@ -447,26 +452,27 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
           else if (note && (pianoTool === 'draw' || pianoTool === 'erase')) {
             const { notes, index } = noteAt({ ...context, bar: note.originBar }, key, note.originTick);
             if (index >= 0) notes.splice(index, 1);
-            if (selectedNote?.key === key && selectedNote.tick === note.tick) selectedNote = undefined;
+            if (selectedNote?.key === key && selectedNote.bar === note.originBar && selectedNote.tick === note.originTick) selectedNote = undefined;
             onChange();
-          } else if (pianoTool === 'draw') setNote(context, key, tick);
+          } else if (pianoTool === 'draw') setNote({ ...context, bar }, key, tick);
           else return;
           renderPiano();
         });
         content.append(cell);
       }
+      }
     }
-    piano.style.setProperty('--step-count', rhythm.steps.length);
+    piano.style.setProperty('--step-count', rhythm.steps.length * bars.length);
     piano.replaceChildren(content);
-    if (focused.noteCell) piano.querySelector('[data-note-cell="' + focused.noteCell + '"]')?.focus({ preventScroll: true });
+    if (focused.noteCell) piano.querySelector('[data-note-cell="' + focused.noteCell + '"][data-bar="' + focused.bar + '"]')?.focus({ preventScroll: true });
     if (focused.playKey) piano.querySelector('[data-play-key="' + focused.playKey + '"]')?.focus({ preventScroll: true });
     paintPianoCursor();
   }
 
   function paintPianoCursor() {
     pianoCursors.forEach((node) => node.classList.remove('current'));
-    pianoCursors = playingPatternBar === editBar() && pianoStep >= 0 ?
-      [...piano.querySelectorAll('[data-piano-step="' + pianoStep + '"]')] : [];
+    pianoCursors = pianoStep >= 0 ?
+      [...piano.querySelectorAll('[data-bar="' + playingPatternBar + '"][data-piano-step="' + pianoStep + '"]')] : [];
     pianoCursors.forEach((node) => node.classList.add('current'));
     if ($('seq-follow').checked && !$('sequence-page').hidden) revealCell($('piano-scroll'), pianoCursors[0]);
   }

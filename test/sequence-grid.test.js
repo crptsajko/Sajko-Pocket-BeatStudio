@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rhythmFor } from '../public/rhythm.js';
-import { beatBands, moveSongBlock, songBlocks } from '../public/sequence-grid.js';
+import { barsInView, beatBands, moveSongBlock, songBlocks } from '../public/sequence-grid.js';
 
 test('ruler groups irregular meter and triplets using the playable grid', () => {
   assert.deepEqual(beatBands(rhythmFor({ meter: '7/8', grid: 'triplet' })), [
@@ -25,4 +25,13 @@ test('moving an arrangement block rejects overlap with another block without cha
   assert.deepEqual(song, [[0,0,-1,2,-1], [-1,1,-1,-1,-1]]);
   assert.equal(moveSongBlock(song, source, 0, 1), true);
   assert.deepEqual(song, [[-1,0,0,2,-1], [-1,1,-1,-1,-1]]);
+});
+
+test('the view starts at the edit bar and ends at the pattern boundary', () => {
+  const project = { patternLengths: [4, 1, 16, 2] };
+  assert.deepEqual(barsInView(project, 0, 0, 4), [0, 1, 2, 3]);
+  assert.deepEqual(barsInView(project, 0, 2, 4), [2, 3]);
+  assert.deepEqual(barsInView(project, 1, 0, 8), [0]);
+  assert.deepEqual(barsInView(project, 2, 8, 8), [8, 9, 10, 11, 12, 13, 14, 15]);
+  assert.deepEqual(barsInView({}, 0, 0, 4), [0]);
 });

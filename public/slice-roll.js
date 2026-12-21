@@ -3,7 +3,7 @@ import { bindRollPresses } from './performance-recording.js';
 import { BANKS, padLabel, padSlots } from './banks.js';
 import { notesAt, patternLength, visibleNotes } from './song.js?v=groove.1';
 import { noteTicks, rhythmFor } from './rhythm.js';
-import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
+import { appendBeatRuler, barsInView, bindGridArrows, revealCell } from './sequence-grid.js';
 
 // Muted/cleared pads may still be used by an existing pattern. Keep those slots reserved.
 export function freeSlicePads(project, preferredBank, sourcePad, hasSound, count) {
@@ -73,11 +73,12 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
     playingStep = step;
     playingBar = bar;
     cursors.forEach((node) => node.classList.remove('current'));
-    cursors = step >= 0 && bar === editBar() ? [...grid.querySelectorAll('[data-slice-step="' + step + '"]')] : [];
+    cursors = step >= 0 ? [...grid.querySelectorAll('[data-bar="' + bar + '"][data-slice-step="' + step + '"]')] : [];
     cursors.forEach((node) => node.classList.add('current'));
     if ($('seq-follow').checked && !$('sequence-page').hidden && !$('slices-view').hidden) revealCell($('slice-roll-scroll'), cursors[0]);
   }
 
+  grid.addEventListener('sequence-bars-change', render);
   function render() {
     if (gesture || $('sequence-page').hidden || $('slices-view').hidden) return;
     const rhythm = rhythmFor(project);
@@ -98,6 +99,7 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
     const pads = source === 'bank' ? padSlots(activeBank()).filter(hasSound).map((pad) => ({ pad })) :
       groups.get(source).pads.sort((a, b) => a.index - b.index);
 
+    const bars = barsInView(project, pattern, bar, Number($('slices-view').querySelector('[data-view-bars]').value));
     const events = new Map(pads.map(({ pad }) => [pad, []]));
     for (const event of visibleNotes(project, pattern, bar, rhythm)) {
       if (event.note.sliceRoll) events.get(event.note.pad)?.push(event);
@@ -124,7 +126,15 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
 
     const focus = grid.contains(document.activeElement) ? document.activeElement.dataset : {};
     const content = document.createDocumentFragment();
-    appendBeatRuler(content, rhythm, 'Slice', 'sliceStep');
+    appendBeatRuler(content, rhythm, 'Slice', 'sliceStep', bars);
+    const barEvents = new Map(bars.map((visibleBar) => [visibleBar, visibleBar === bar ? events :
+      (() => {
+        const result = new Map(pads.map(({ pad }) => [pad, []]));
+        for (const event of visibleNotes(project, pattern, visibleBar, rhythm)) {
+          if (event.note.sliceRoll) result.get(event.note.pad)?.push(event);
+        }
+        return result;
+      })()]));
     for (const { pad, index } of pads) {
       const label = index === undefined ? padLabel(pad) : 'Cut ' + String(index + 1).padStart(2, '0');
       const preview = document.createElement('button');
@@ -135,7 +145,8 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
       preview.setAttribute('aria-label', 'Preview ' + label + ' · ' + getName(pad));
       preview.dataset.previewSlice = pad;
       content.append(preview);
-      const lane = events.get(pad).slice().reverse();
+      for (const visibleBar of bars) {
+      const lane = barEvents.get(visibleBar).get(pad).slice().reverse();
       for (const [step, { tick, group }] of rhythm.steps.entries()) {
         const end = Math.min(tick + rhythm.division, rhythm.ticks);
         const event = lane.find((entry) => entry.tick < end && entry.tick + noteTicks(entry.note) > tick);
@@ -146,8 +157,10 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
         cell.dataset.slicePad = pad;
         cell.dataset.sliceStep = step;
         cell.dataset.sliceCell = pad + ':' + step;
+        cell.dataset.bar = visibleBar;
+        if (step === 0) cell.classList.add('seq-bar-start');
         cell.setAttribute('aria-pressed', Boolean(event));
-        cell.setAttribute('aria-label', label + ', step ' + (step + 1) + (event ? ', note ' + noteTicks(event.note) + ' ticks' : ''));
+        cell.setAttribute('aria-label', label + ', bar ' + (visibleBar + 1) + ', step ' + (step + 1) + (event ? ', note ' + noteTicks(event.note) + ' ticks' : ''));
         if (event) appendNoteWave(cell, project, pad, event.note, event.tick, tick, end, getSample, peaksFor);
         if (head) {
           cell.classList.add('slice-start');
@@ -162,8 +175,8 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
           fill.style.width = Math.min(100, (event.tick + noteTicks(event.note) - tick) / (end - tick) * 100) + '%';
           cell.append(fill);
         }
-        if (event && selected?.pad === pad && selected.tick === event.tick) cell.classList.add('slice-selected');
-        if (event && event.originBar === bar && tool === 'select' && !pasting) {
+        if (event && selected?.pad === pad && selected.bar === event.originBar && selected.tick === event.originTick) cell.classList.add('slice-selected');
+        if (event && visibleBar === bar && event.originBar === bar && tool === 'select' && !pasting) {
           cell.classList.add('slice-draggable');
           const tailTick = event.tick + noteTicks(event.note);
           if (tailTick <= end) {
@@ -188,15 +201,16 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
         cell.addEventListener('click', () => {
           status.textContent = '';
           if (pasting) {
-            if (events.get(pad).some((entry) => entry.tick === tick)) {
+            if (barEvents.get(visibleBar).get(pad).some((entry) => entry.tick === tick)) {
               status.textContent = 'Choose an empty step.';
               return;
             }
-            const note = editSliceNote(project, { pattern, bar, pad, tick, ...clipboard });
+            const note = editSliceNote(project, { pattern, bar: visibleBar, pad, tick, ...clipboard });
             pasting = false;
             selectTool('select');
-            selected = { pattern, bar, pad, tick };
+            selected = { pattern, bar: visibleBar, pad, tick };
             status.textContent = 'Note pasted.';
+            if (visibleBar !== bar) { onChange(); listen(note); goToBar(visibleBar); return; }
             onChange();
             listen(note);
           } else if (event && tool === 'select') {
@@ -206,10 +220,10 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
             const row = notesAt(project, pattern, event.originTick, event.originBar);
             const index = row.indexOf(event.note);
             if (index >= 0) row.splice(index, 1);
-            if (selected?.pad === pad && selected.tick === event.tick) selected = undefined;
+            if (selected?.pad === pad && selected.bar === event.originBar && selected.tick === event.originTick) selected = undefined;
             onChange();
           } else if (tool === 'draw') {
-            const note = write({ pattern, bar, pad, tick });
+            const note = write({ pattern, bar: visibleBar, pad, tick });
             selected = undefined;
             listen(note);
           } else return;
@@ -217,15 +231,16 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
         });
         content.append(cell);
       }
+      }
     }
     $('slice-roll-scroll').hidden = !pads.length;
     $('slice-roll-hint').textContent = pads.length ?
       (tool === 'draw' ? 'Tap to add or remove a cut. Use Select to move it or resize its right edge.' :
         'Use Select to drag a note or its right edge. A quarter note is 12 ticks. Longer notes loop the cut.') :
       'No sounds in this bank. In Sample Editor, add markers and choose Send cuts to Slice Roll.';
-    grid.style.setProperty('--step-count', rhythm.steps.length);
+    grid.style.setProperty('--step-count', rhythm.steps.length * bars.length);
     grid.replaceChildren(content);
-    if (focus.sliceCell) grid.querySelector('[data-slice-cell="' + focus.sliceCell + '"]')?.focus({ preventScroll: true });
+    if (focus.sliceCell) grid.querySelector('[data-slice-cell="' + focus.sliceCell + '"][data-bar="' + focus.bar + '"]')?.focus({ preventScroll: true });
     if (focus.previewSlice) grid.querySelector('[data-preview-slice="' + focus.previewSlice + '"]')?.focus({ preventScroll: true });
     mark(playingStep, playingBar);
   }
@@ -251,7 +266,7 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
     const cells = grid.querySelectorAll('[data-slice-pad="' + gesture.pad + '"]');
     cells.forEach((cell) => {
       const tick = gesture.rhythm.steps[Number(cell.dataset.sliceStep)].tick;
-      cell.classList.toggle('slice-drag-ghost', tick < end && tick + gesture.rhythm.division > next.tick);
+      cell.classList.toggle('slice-drag-ghost', Number(cell.dataset.bar) === gesture.bar && tick < end && tick + gesture.rhythm.division > next.tick);
     });
     status.textContent = 'Step ' + (Math.floor(next.tick / gesture.rhythm.division) + 1) + ' · ' + next.length + ' ticks';
   });

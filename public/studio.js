@@ -1,4 +1,4 @@
-import { connectSequenceZoom } from './sequence-zoom.js?v=clips.1';
+import { connectSequenceZoom } from './sequence-zoom.js?v=bars.1';
 import { clearStepEvents, sliceNotesInStep, stepHasEvent } from './step-slices.js';
 import { captureDuration, createFreeRecording, createNoteRecorder, recordingTarget } from './performance-recording.js?v=take.1';
 import { renderStretchedSample } from './time-stretch.js';
@@ -30,8 +30,8 @@ import { connectImporter } from './import-dialog.js?v=inline.1';
 import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=groove.1';
 import { analyzeSample, extractSlice } from './sample-analysis.js?v=groove.1';
 import { freeSlicePads } from './slice-roll.js?v=record.1';
-import { connectArranger } from './arranger.js?v=take.1';
-import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
+import { connectArranger } from './arranger.js?v=bars.1';
+import { appendBeatRuler, barsInView, bindGridArrows, revealCell } from './sequence-grid.js';
 import { createKitLibrary, kits, sampleFolders } from './kits.js?v=credits.1';
 import { bindDialogScroll } from './dialog-scroll.js?v=rail.1';
 import { bindDialogDismiss } from './dialog-dismiss.js';
@@ -238,7 +238,9 @@ async function initializeStudio() {
     playingBar = patternBar;
     $('count-status').textContent = count ? 'Count-in · ' + count : '';
     if (page === 'sequence' && bar < 0 && step >= 0 && $('seq-follow').checked && !arranger.isSong() &&
-        editBar !== patternBar && patternBar < patternLength(project, project.active)) {
+        !barsInView(project, project.active, editBar,
+          Number(document.querySelector('.seq-view:not([hidden]) [data-view-bars]')?.value) || 1).includes(patternBar) &&
+        patternBar < patternLength(project, project.active)) {
       editBar = patternBar;
       renderBarControls();
       renderGrid();
@@ -1356,6 +1358,7 @@ async function initializeStudio() {
   const grid = $('step-grid');
   bindGridArrows(grid, 'pad', 'step');
   let renderedTracks = [];
+  let renderedBars = [];
   let gridNeedsRebuild = true;
   let paintSteps = false;
   let grooveMode = false;
@@ -1398,11 +1401,11 @@ async function initializeStudio() {
   let stroke;
   let ignoreStepClick = false;
 
-  function editCell(pad, step, on) {
+  function editCell(pad, step, on, bar = editBar) {
     const tick = rhythmFor(project).steps[step]?.tick;
-    if (tick === undefined || stepHasEvent(project, project.active, editBar, pad, tick) === on) return;
-    if (on) setHitAt(project.active, pad, tick, true, editBar);
-    else if (clearStepEvents(project, project.active, editBar, pad, tick)) {
+    if (tick === undefined || stepHasEvent(project, project.active, bar, pad, tick) === on) return;
+    if (on) setHitAt(project.active, pad, tick, true, bar);
+    else if (clearStepEvents(project, project.active, bar, pad, tick)) {
       queueSave();
       renderGrid();
     }
@@ -1432,49 +1435,58 @@ async function initializeStudio() {
     if (!paintSteps || stroke || event.button !== 0 || !cell) return;
     const pad = Number(cell.dataset.pad);
     const step = Number(cell.dataset.step);
-    stroke = { id: event.pointerId, pad, step, pattern: project.active, bar: editBar,
+    stroke = { id: event.pointerId, pad, step, pattern: project.active, bar: Number(cell.dataset.bar),
       on: cell.getAttribute('aria-pressed') !== 'true', deferred: event.pointerType === 'touch',
       x: event.clientX, y: event.clientY };
     ignoreStepClick = true;
     grid.setPointerCapture(event.pointerId);
     cell.focus({ preventScroll: true });
-    if (!stroke.deferred) editCell(pad, step, stroke.on);
+    if (!stroke.deferred) editCell(pad, step, stroke.on, stroke.bar);
   });
   grid.addEventListener('pointermove', (event) => {
-    if (stroke?.id !== event.pointerId || stroke.pattern !== project.active || stroke.bar !== editBar) return;
+    if (stroke?.id !== event.pointerId || stroke.pattern !== project.active) return;
     if (stroke.deferred) {
       if (Math.hypot(event.clientX - stroke.x, event.clientY - stroke.y) < 6) return;
       stroke.deferred = false;
-      editCell(stroke.pad, stroke.step, stroke.on);
+      editCell(stroke.pad, stroke.step, stroke.on, stroke.bar);
     }
     const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest('#step-grid button[data-pad][data-step]');
     if (!cell || Number(cell.dataset.pad) !== stroke.pad) return;
     const step = Number(cell.dataset.step);
-    if (step === stroke.step) return;
-    const from = Math.min(stroke.step, step);
-    const to = Math.max(stroke.step, step);
-    for (let i = from; i <= to; i++) editCell(stroke.pad, i, stroke.on);
+    const bar = Number(cell.dataset.bar);
+    const steps = rhythmFor(project).steps.length;
+    const old = stroke.bar * steps + stroke.step;
+    const target = bar * steps + step;
+    if (target === old) return;
+    for (let index = Math.min(old, target); index <= Math.max(old, target); index++) {
+      editCell(stroke.pad, index % steps, stroke.on, Math.floor(index / steps));
+    }
+    stroke.bar = bar;
     stroke.step = step;
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) grid.addEventListener(type, (event) => {
     if (stroke?.id !== event.pointerId) return;
-    if (event.type === 'pointerup' && stroke.deferred && stroke.pattern === project.active && stroke.bar === editBar) {
-      editCell(stroke.pad, stroke.step, stroke.on);
+    if (event.type === 'pointerup' && stroke.deferred && stroke.pattern === project.active) {
+      editCell(stroke.pad, stroke.step, stroke.on, stroke.bar);
     }
     stroke = undefined;
   });
   grid.addEventListener('sequence-zoom-cancel', () => { stroke = undefined; });
+  function stepBars() {
+    return barsInView(project, project.active, editBar, Number(document.querySelector('#steps-view [data-view-bars]').value));
+  }
+  grid.addEventListener('sequence-bars-change', () => renderGrid(true));
   function visibleTracks() {
     const pads = padSlots(bank);
     return showTracks ? pads : pads.filter((pad) =>
-      DEFAULT_TRACKS.includes(pad % BANK_SIZE) || rhythmFor(project).events.some(({ tick }) =>
-        hasHit(project, project.active, pad, tick, editBar) || notesAt(project, project.active, tick, editBar).some((note) => note.pad === pad)) || pad === selected);
+      DEFAULT_TRACKS.includes(pad % BANK_SIZE) || stepBars().some((bar) => rhythmFor(project).events.some(({ tick }) =>
+        hasHit(project, project.active, pad, tick, bar) || notesAt(project, project.active, tick, bar).some((note) => note.pad === pad))) || pad === selected);
   }
   function markPlayhead() {
     if ($('sequence-page').hidden || $('steps-view').hidden) return;
     grid.querySelectorAll('.current').forEach((cell) => cell.classList.remove('current'));
-    if (playhead >= 0 && playingBar === editBar) {
-      const cells = grid.querySelectorAll('[data-step="' + playhead + '"]');
+    if (playhead >= 0 && stepBars().includes(playingBar)) {
+      const cells = grid.querySelectorAll('[data-bar="' + playingBar + '"][data-step="' + playhead + '"]');
       cells.forEach((cell) => cell.classList.add('current'));
       if ($('seq-follow').checked) revealCell($('step-scroll'), cells[0]);
     }
@@ -1482,24 +1494,24 @@ async function initializeStudio() {
   function setHitAt(pattern, pad, tick, on, bar = editBar) {
     if (hasHit(project, pattern, pad, tick, bar) === on) return;
     writeHit(project, pattern, pad, tick, on, bar);
-    if (pattern === project.active && bar === editBar) {
+    if (pattern === project.active && stepBars().includes(bar)) {
       const step = rhythmFor(project).steps.findIndex((cell) => cell.tick === tick);
-      const cell = grid.querySelector('[data-pad="' + pad + '"][data-step="' + step + '"]');
+      const cell = grid.querySelector('[data-pad="' + pad + '"][data-bar="' + bar + '"][data-step="' + step + '"]');
       cell?.setAttribute('aria-pressed', on);
       if (!on && cell) { cell.classList.remove('step-grooved'); delete cell.dataset.groove; }
     }
     queueSave();
   }
-  function paintStep(cell, pad, tick) {
-    const slice = sliceNotesInStep(project, project.active, editBar, pad, tick).length > 0;
-    const hit = hasHit(project, project.active, pad, tick, editBar);
+  function paintStep(cell, pad, tick, bar = Number(cell.dataset.bar)) {
+    const slice = sliceNotesInStep(project, project.active, bar, pad, tick).length > 0;
+    const hit = hasHit(project, project.active, pad, tick, bar);
     const on = hit || slice;
-    const groove = hit && stepGroove(project, project.active, editBar, tick, pad);
+    const groove = hit && stepGroove(project, project.active, bar, tick, pad);
     cell.setAttribute('aria-pressed', on);
     cell.classList.toggle('step-slice', slice);
     cell.title = slice ? 'Slice Roll note. Turn off to remove this step and its slice notes.' : '';
     cell.classList.toggle('step-grooved', Boolean(groove));
-    cell.classList.toggle('step-groove-selected', grooveMode && grooveHit?.pad === pad && grooveHit?.tick === tick);
+    cell.classList.toggle('step-groove-selected', grooveMode && grooveHit?.pad === pad && grooveHit?.tick === tick && grooveHit?.bar === bar);
     if (groove) cell.dataset.groove = groove.repeats > 1 ? '×' + groove.repeats : groove.offset > 0 || groove.delay ? '+' : groove.offset < 0 ? '−' : String(groove.velocity);
     else delete cell.dataset.groove;
   }
@@ -1510,8 +1522,9 @@ async function initializeStudio() {
     const tracks = visibleTracks();
     if (grooveMode) showGrooveHit();
     const rhythm = rhythmFor(project);
-    grid.style.setProperty('--step-count', rhythm.steps.length);
-    if (!gridNeedsRebuild && String(tracks) === String(renderedTracks)) {
+    const bars = stepBars();
+    grid.style.setProperty('--step-count', rhythm.steps.length * bars.length);
+    if (!gridNeedsRebuild && String(tracks) === String(renderedTracks) && String(bars) === String(renderedBars)) {
       grid.querySelectorAll('.step').forEach((cell) => {
         paintStep(cell, Number(cell.dataset.pad), rhythm.steps[Number(cell.dataset.step)].tick);
       });
@@ -1521,9 +1534,10 @@ async function initializeStudio() {
     }
     const focusedTrack = document.activeElement?.dataset.track;
     renderedTracks = tracks;
+    renderedBars = bars;
     gridNeedsRebuild = false;
     const content = document.createDocumentFragment();
-    appendBeatRuler(content, rhythm, 'Pad / beat', 'step');
+    appendBeatRuler(content, rhythm, 'Pad / beat', 'step', bars);
     for (const pad of tracks) {
       const label = button('track-label', 'Select ' + getName(pad), () => selectPad(pad));
       label.dataset.track = pad;
@@ -1533,17 +1547,20 @@ async function initializeStudio() {
       label.firstElementChild.textContent = padLabel(pad);
       label.lastElementChild.textContent = getName(pad);
       content.append(label);
-      for (let step = 0; step < rhythm.steps.length; step++) {
-        const stepButton = button('step' + (rhythm.steps[step].group % 2 ? ' alt' : ''), getName(pad) + ' step ' + (step + 1), (event) => {
+      for (const bar of bars) for (let step = 0; step < rhythm.steps.length; step++) {
+        const stepButton = button('step' + (rhythm.steps[step].group % 2 ? ' alt' : ''), getName(pad) + ', bar ' + (bar + 1) + ', step ' + (step + 1), (event) => {
           if (ignoreStepClick && event.detail !== 0) return;
           if (grooveMode) {
             const { tick } = rhythm.steps[step];
-            if (!hasHit(project, project.active, pad, tick, editBar)) return;
-            grooveHit = { pad, tick, pattern: project.active, bar: editBar };
+            if (!hasHit(project, project.active, pad, tick, bar)) return;
+            if (bar !== editBar) { goToBar(bar); }
+            grooveHit = { pad, tick, pattern: project.active, bar };
             renderGrid();
-          } else editCell(pad, step, stepButton.getAttribute('aria-pressed') !== 'true');
+          } else editCell(pad, step, stepButton.getAttribute('aria-pressed') !== 'true', bar);
         });
         stepButton.dataset.step = step;
+        stepButton.dataset.bar = bar;
+        if (step === 0) stepButton.classList.add('seq-bar-start');
         stepButton.dataset.pad = pad;
         stepButton.style.setProperty('--pad-color', 'var(' + padInk(pad) + ')');
         paintStep(stepButton, pad, rhythm.steps[step].tick);
