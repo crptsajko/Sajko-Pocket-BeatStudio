@@ -1,3 +1,4 @@
+import { connectSequenceZoom } from './sequence-zoom.js';
 import { clearStepEvents, sliceNotesInStep, stepHasEvent } from './step-slices.js';
 import { createNoteRecorder, recordingTarget } from './performance-recording.js';
 import { renderStretchedSample } from './time-stretch.js';
@@ -29,7 +30,7 @@ import { connectImporter } from './import-dialog.js?v=kitlist.1';
 import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=groove.1';
 import { analyzeSample, extractSlice } from './sample-analysis.js?v=groove.1';
 import { freeSlicePads } from './slice-roll.js?v=record.1';
-import { connectArranger } from './arranger.js?v=record.1';
+import { connectArranger } from './arranger.js?v=zoom.1';
 import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
 import { createKitLibrary, kits, sampleFolders } from './kits.js?v=credits.1';
 import { bindDialogScroll } from './dialog-scroll.js?v=rail.1';
@@ -1403,14 +1404,21 @@ async function initializeStudio() {
     if (!paintSteps || stroke || event.button !== 0 || !cell) return;
     const pad = Number(cell.dataset.pad);
     const step = Number(cell.dataset.step);
-    stroke = { id: event.pointerId, pad, step, pattern: project.active, bar: editBar, on: cell.getAttribute('aria-pressed') !== 'true' };
+    stroke = { id: event.pointerId, pad, step, pattern: project.active, bar: editBar,
+      on: cell.getAttribute('aria-pressed') !== 'true', deferred: event.pointerType === 'touch',
+      x: event.clientX, y: event.clientY };
     ignoreStepClick = true;
     grid.setPointerCapture(event.pointerId);
     cell.focus({ preventScroll: true });
-    editCell(pad, step, stroke.on);
+    if (!stroke.deferred) editCell(pad, step, stroke.on);
   });
   grid.addEventListener('pointermove', (event) => {
     if (stroke?.id !== event.pointerId || stroke.pattern !== project.active || stroke.bar !== editBar) return;
+    if (stroke.deferred) {
+      if (Math.hypot(event.clientX - stroke.x, event.clientY - stroke.y) < 6) return;
+      stroke.deferred = false;
+      editCell(stroke.pad, stroke.step, stroke.on);
+    }
     const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest('#step-grid button[data-pad][data-step]');
     if (!cell || Number(cell.dataset.pad) !== stroke.pad) return;
     const step = Number(cell.dataset.step);
@@ -1421,8 +1429,13 @@ async function initializeStudio() {
     stroke.step = step;
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) grid.addEventListener(type, (event) => {
-    if (stroke?.id === event.pointerId) stroke = undefined;
+    if (stroke?.id !== event.pointerId) return;
+    if (event.type === 'pointerup' && stroke.deferred && stroke.pattern === project.active && stroke.bar === editBar) {
+      editCell(stroke.pad, stroke.step, stroke.on);
+    }
+    stroke = undefined;
   });
+  grid.addEventListener('sequence-zoom-cancel', () => { stroke = undefined; });
   function visibleTracks() {
     const pads = padSlots(bank);
     return showTracks ? pads : pads.filter((pad) =>
@@ -1937,6 +1950,8 @@ async function initializeStudio() {
       if (preferences.stopOnHide) halt(true);
     }
   });
+
+  connectSequenceZoom();
 
   const arranger = connectArranger({
     project,

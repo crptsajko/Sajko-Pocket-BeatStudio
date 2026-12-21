@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.38-sequence.1">
-  <script type="module" src="studio.js?v=0.14.38-sequence.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.39-zoom.1">
+  <script type="module" src="studio.js?v=0.14.39-zoom.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -345,6 +345,16 @@
       </details>
       <div class="sequence-editor">
       <div id="steps-view" class="seq-view">
+        <details class="view-size" data-view-size>
+          <summary>View size</summary>
+          <div class="view-size-controls" aria-label="Steps view size">
+            <label>Column width <input type="range" min="24" max="128" step="1" data-size="width"><output></output></label>
+            <label>Row height <input type="range" min="24" max="96" step="1" data-size="row"><output></output></label>
+            <label>Max view height <input type="range" min="160" max="1000" step="10" data-size="height"><output></output></label>
+            <button type="button" class="secondary" data-size-reset>Reset view</button>
+          </div>
+          <p>Pinch the grid with two fingers to zoom columns and rows.</p>
+        </details>
         <div class="seq-tools">
           <div class="seq-tool-group" role="group" aria-label="Step editing tool">
             <button type="button" class="secondary" id="step-tap" aria-pressed="true"><span data-icon="pointer"></span> Tap</button>
@@ -363,6 +373,16 @@
         <div class="step-scroll seq-scroll" id="step-scroll" tabindex="0" role="region" aria-label="Sequencer grid"><div class="step-grid seq-grid" id="step-grid"></div></div>
       </div>
       <div id="piano-view" class="seq-view" hidden>
+        <details class="view-size" data-view-size>
+          <summary>View size</summary>
+          <div class="view-size-controls" aria-label="Piano Roll view size">
+            <label>Column width <input type="range" min="24" max="128" step="1" data-size="width"><output></output></label>
+            <label>Row height <input type="range" min="24" max="96" step="1" data-size="row"><output></output></label>
+            <label>Max view height <input type="range" min="160" max="1000" step="10" data-size="height"><output></output></label>
+            <button type="button" class="secondary" data-size-reset>Reset view</button>
+          </div>
+          <p>Pinch the grid with two fingers to zoom columns and rows.</p>
+        </details>
         <div class="seq-tools piano-controls">
           <label>Sound <select id="piano-pad"></select></label>
           <label>Octave <select id="piano-octave"><option value="36">2</option><option value="48">3</option><option value="60" selected>4</option><option value="72">5</option><option value="84">6</option></select></label>
@@ -383,6 +403,16 @@
         <div class="step-scroll seq-scroll piano-scroll" id="piano-scroll" tabindex="0" role="region" aria-label="Piano roll"><div id="piano-grid" class="step-grid seq-grid"></div></div>
       </div>
       <section id="slices-view" class="seq-view" aria-label="Slice Roll" hidden>
+        <details class="view-size" data-view-size>
+          <summary>View size</summary>
+          <div class="view-size-controls" aria-label="Slice Roll view size">
+            <label>Column width <input type="range" min="24" max="128" step="1" data-size="width"><output></output></label>
+            <label>Row height <input type="range" min="24" max="96" step="1" data-size="row"><output></output></label>
+            <label>Max view height <input type="range" min="160" max="1000" step="10" data-size="height"><output></output></label>
+            <button type="button" class="secondary" data-size-reset>Reset view</button>
+          </div>
+          <p>Pinch the grid with two fingers to zoom columns and rows.</p>
+        </details>
         <div class="seq-tools piano-controls">
           <label>Sounds <select id="slice-roll-source"></select></label>
           <button type="button" id="slice-open-source" class="secondary" hidden>Open source waveform</button>
@@ -411,6 +441,16 @@
         <div class="step-scroll seq-scroll" id="slice-roll-scroll" tabindex="0" role="region" aria-label="Slice timeline"><div id="slice-roll-grid" class="step-grid seq-grid"></div></div>
       </section>
       <div id="song-view" class="seq-view" hidden>
+        <details class="view-size" data-view-size>
+          <summary>View size</summary>
+          <div class="view-size-controls" aria-label="Song view size">
+            <label>Column width <input type="range" min="24" max="128" step="1" data-size="width"><output></output></label>
+            <label>Row height <input type="range" min="24" max="96" step="1" data-size="row"><output></output></label>
+            <label>Max view height <input type="range" min="160" max="1000" step="10" data-size="height"><output></output></label>
+            <button type="button" class="secondary" data-size-reset>Reset view</button>
+          </div>
+          <p>Pinch the grid with two fingers to zoom columns and rows.</p>
+        </details>
         <div class="seq-tools">
           <div class="song-palette" id="song-palette" role="group" aria-label="Arrange patterns"></div>
           <label class="seq-label seq-jump">Go to bar <select id="song-jump" aria-label="Go to song bar"><option>1</option><option>9</option><option>17</option><option>25</option></select></label>
@@ -792,6 +832,7 @@
           <p>In <strong>Song</strong>, arrange patterns as blocks across up to 32 bars. Move shifts a block by dragging or two taps; Erase bar removes one bar. Follow playback scrolls the view with playback.</p>
         </details>
         <details><summary>07 · Tutorial: arrange sample cuts over drums in Slice Roll</summary>
+          <p>Each sequencer view has its own <strong>View size</strong> controls for column width, row height and maximum view height. Pinch the grid with two fingers to zoom columns and rows. <strong>Reset view</strong> restores that view’s defaults.</p>
           <p>Sequence includes a collapsible pad panel and Sample, Chop and Resample shortcuts. With Record to Auto, playing pads records to the selected Steps, Piano Roll or Slice Roll view. Slice notes appear in Steps too; clearing that cell removes its slice notes.</p>
           <p>To record your performance, choose a destination under <strong>Record to</strong> next to the transport. Use <strong>Piano Roll</strong> for pitches or <strong>Slice Roll</strong> for a row per sound. Arm Record and play the pads, the piano keys or the cut names. Starts snap to the current grid and the note length follows your hold up to the end of the bar. In Piano Roll use <strong>Select</strong> to move a note or drag its right edge to resize. <strong>Snap start</strong> aligns a selected note recorded on a different grid.</p>
           <ol>
@@ -891,6 +932,7 @@
         <p>W <strong>Song</strong> układaj patterny jako bloki na osi do 32 taktów. Move przesuwa blok przeciągnięciem lub dwoma stuknięciami; Erase bar usuwa jeden takt. Follow playback przewija widok wraz z odtwarzaniem.</p>
       </details>
       <details><summary>07 · Tutorial: ułóż cięcia sampla pod perkusję w Slice Roll</summary>
+        <p>Każdy widok Sequence ma własne ustawienia <strong>View size</strong>: szerokość kolumn, wysokość rzędów i maksymalną wysokość widoku. Szczypnij siatkę dwoma palcami, żeby zmienić skalę. <strong>Reset view</strong> przywraca domyślny rozmiar tego widoku.</p>
         <p>W Sequence znajdziesz zwijane pady oraz przyciski Sample, Chop i Resample. Gdy Record to jest ustawione na Auto, pady nagrywają do wybranego widoku Steps, Piano Roll lub Slice Roll. Nuty Slice Roll widać również w Steps; wyłączenie pola usuwa jego nuty Slice Roll.</p>
         <p>Żeby nagrać grę, wybierz cel w <strong>Record to</strong> obok transportu. <strong>Piano Roll</strong> zapisuje wysokości, a <strong>Slice Roll</strong> układa dźwięki w osobnych rzędach. Włącz Record i graj na padach, klawiszach pianina albo nazwach cięć. Początek nuty trafia na siatkę, a długość wynika z przytrzymania, do końca taktu. W Piano Roll wybierz <strong>Select</strong>, żeby przeciągnąć nutę lub zmienić długość jej prawą krawędzią. <strong>Snap start</strong> dopasowuje początek nuty zapisanej w innej siatce.</p>
         <ol>

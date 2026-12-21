@@ -265,6 +265,13 @@ export function connectSliceRoll({ project, getName, hasSound, activeBank, editB
     render();
   });
 
+  grid.addEventListener('sequence-zoom-cancel', () => {
+    if (!gesture) return;
+    gesture = undefined;
+    grid.querySelectorAll('.slice-drag-ghost').forEach((cell) => cell.classList.remove('slice-drag-ghost'));
+  });
+  grid.addEventListener('sequence-zoom-end', render);
+
   function linkedSource() {
     if (project.draft?.sample.cutSource?.group === source) return { pad: null };
     for (const [pad, sample] of Object.entries(project.samples)) {

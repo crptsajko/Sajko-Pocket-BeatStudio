@@ -1753,3 +1753,21 @@ dialog { max-width: min(calc(430px * var(--window-size-scale)), calc((100vw - 28
   .sequence-workspace { display: block; }
   #sequence-pads-slot .pads { height: 280px; }
 }
+
+/* Per-view zoom changes presentation only; the project grid stays intact. */
+.view-size { margin: 0 0 8px; border: 1px solid var(--line); padding: 6px 8px; }
+.view-size summary { cursor: pointer; font-weight: 700; }
+.view-size-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; padding-top: 8px; }
+.view-size-controls label { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; font-size: 11px; }
+.view-size-controls input { grid-column: 1; width: 110px; accent-color: var(--accent-edge); }
+.view-size-controls output { grid-column: 2; align-self: center; font: 10px var(--mono); }
+.view-size p { margin: 6px 0 0; font-size: 11px; color: var(--muted); }
+.sequence-panel .seq-scroll { touch-action: pan-x pan-y; }
+.sequence-panel :is(#step-grid, #piano-grid, #slice-roll-grid, #song-grid).is-sized {
+  width: max-content;
+  min-width: 0;
+  grid-template-columns: var(--seq-ruler) repeat(var(--step-count, 16), var(--seq-cell));
+  grid-auto-rows: var(--seq-row);
+}
+.sequence-panel #slice-roll-grid.is-sized { --seq-ruler: 108px; }
+.sequence-panel .seq-grid.is-sized :is(.step, .song-clip, .piano-key, .seq-track) { min-height: 0; overflow: hidden; }

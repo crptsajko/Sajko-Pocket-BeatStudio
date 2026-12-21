@@ -1,6 +1,6 @@
 import { bindRollPresses } from './performance-recording.js';
 import { rhythmFor, noteTicks, TRIPLET } from './rhythm.js';
-import { connectSliceRoll } from './slice-roll.js?v=record.1';
+import { connectSliceRoll } from './slice-roll.js?v=zoom.1';
 import { padSlots, padLabel } from './banks.js';
 import { BARS, LANES, blankNotes, notesAt, patternLength } from './song.js?v=groove.1';
 import { clamp, PATTERNS } from './audio.js?v=groove.1';
@@ -112,6 +112,12 @@ export function connectArranger({ project, getName, hasSound, selectedPad, activ
     suppressClick = true;
   }
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) timeline.addEventListener(type, finishDrag);
+  timeline.addEventListener('sequence-zoom-cancel', () => {
+    if (!drag) return;
+    drag = undefined;
+    timeline.querySelectorAll('.seq-drop-target').forEach((cell) => cell.classList.remove('seq-drop-target'));
+  });
+  timeline.addEventListener('sequence-zoom-end', renderSong);
 
   function placeMoved(source, lane, bar) {
     if (!moveSongBlock(project.song, source, lane, bar)) {
@@ -356,6 +362,12 @@ export function connectArranger({ project, getName, hasSound, selectedPad, activ
     renderPiano();
   }
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) piano.addEventListener(type, finishPianoDrag);
+  piano.addEventListener('sequence-zoom-cancel', () => {
+    if (!pianoDrag) return;
+    pianoDrag = undefined;
+    piano.querySelectorAll('.piano-drag-ghost').forEach((cell) => cell.classList.remove('piano-drag-ghost'));
+  });
+  piano.addEventListener('sequence-zoom-end', renderPiano);
 
   function renderPiano() {
     if (pianoDrag) return;
