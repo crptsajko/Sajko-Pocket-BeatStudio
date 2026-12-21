@@ -441,7 +441,9 @@ public final class MainActivity extends Activity {
 
     private static boolean catalogUrl(URL url) {
         return (url.getHost().equals("commons.wikimedia.org") && url.getPath().equals("/w/api.php")) ||
-                (url.getHost().equals("api.openverse.org") && url.getPath().equals("/v1/audio/"));
+                (url.getHost().equals("api.openverse.org") && url.getPath().equals("/v1/audio/")) ||
+                (url.getHost().equals("archive.org") && (url.getPath().equals("/advancedsearch.php") ||
+                        url.getPath().matches("/metadata/[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}")));
     }
 
     private static WebResourceResponse download(String address) {

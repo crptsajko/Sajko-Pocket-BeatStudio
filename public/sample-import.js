@@ -157,6 +157,27 @@ export function plainCredit(value) {
   }).replace(/\s+/g, ' ').trim().slice(0, 200);
 }
 
+export const UNKNOWN_RIGHTS = 'Rights not stated';
+
+export function licenseLabel(value) {
+  const text = plainCredit(Array.isArray(value) ? value.find((item) => typeof item === 'string' && item.trim()) : value);
+  if (!text || /^(unknown|unspecified|none)$/i.test(text)) return UNKNOWN_RIGHTS;
+  try {
+    const url = new URL(text);
+    if (url.hostname.replace(/^www\./, '') === 'creativecommons.org') {
+      const cc = /^\/licenses\/(by(?:-nc|-nd|-sa|-nc-sa|-nc-nd)?)\/([0-9.]+)(?:\/|$)/.exec(url.pathname);
+      if (cc) return 'CC ' + cc[1].toUpperCase() + ' ' + cc[2];
+      if (/^\/publicdomain\/zero\//.test(url.pathname)) return 'CC0';
+      if (/^\/publicdomain\/mark\//.test(url.pathname)) return 'Public domain';
+    }
+  } catch { /* Plain text is a provider's description. */ }
+  return text;
+}
+
+export function commercialRemixLabel(license) {
+  return /^(CC0(?: 1\.0)?|Public domain(?: mark(?: 1\.0)?)?|CC BY(?:-SA)?(?: [1-4]\.0)?)$/i.test(license);
+}
+
 export async function searchCommonsPage(query, signal, cursor) {
   const url = new URL('https://commons.wikimedia.org/w/api.php');
   url.search = new URLSearchParams({
@@ -183,8 +204,8 @@ export async function searchCommonsPage(query, signal, cursor) {
     .sort((a, b) => a.index - b.index)
     .flatMap((page) => {
       const info = page.imageinfo?.[0];
-      const license = info?.extmetadata?.LicenseShortName?.value;
-      if (!info || !license || info.size > MAX_BYTES || info.duration > MAX_DURATION ||
+      const license = licenseLabel(info?.extmetadata?.LicenseShortName?.value);
+      if (!info || typeof page.title !== 'string' || info.size > MAX_BYTES || info.duration > MAX_DURATION ||
         !/^(audio\/(?!midi|x-midi)|application\/ogg$)/i.test(info.mime)) return [];
       const media = fromOrigin(info.url, 'https://upload.wikimedia.org');
       const source = fromOrigin(info.descriptionurl, 'https://commons.wikimedia.org');
@@ -202,9 +223,10 @@ export async function searchCommons(query, signal) {
   return (await searchCommonsPage(query, signal)).matches;
 }
 
-export async function searchOpenversePage(query, signal, page = 1) {
+export async function searchOpenversePage(query, signal, page = 1, provider) {
   const url = new URL('https://api.openverse.org/v1/audio/');
   url.search = new URLSearchParams({ q: query, page_size: '12', page: String(page) });
+  if (provider === 'freesound') url.searchParams.set('source', provider);
   const response = await fetch(catalogEndpoint(url), {
     credentials: 'omit', referrerPolicy: 'no-referrer',
     signal: withTimeout(signal, 12_000),
@@ -212,13 +234,15 @@ export async function searchOpenversePage(query, signal, page = 1) {
   if (!response.ok) throw new Error('Library unavailable');
   const data = await response.json();
   const matches = (data.results ?? []).flatMap((item) => {
-    if (typeof item.title !== 'string' || !item.license || item.duration > MAX_DURATION * 1000) return [];
+    if (typeof item.title !== 'string' || item.duration > MAX_DURATION * 1000) return [];
     try {
       const media = sampleUrl(item.url);
       const source = sampleUrl(item.foreign_landing_url);
       if (media.protocol !== 'https:' || source.protocol !== 'https:') return [];
-      const license = item.license === 'pdm' ? 'Public domain' :
-        item.license === 'cc0' ? 'CC0' : 'CC ' + item.license.toUpperCase() + (item.license_version ? ' ' + item.license_version : '');
+      const license = item.license === 'pdm' ? 'Public domain' : item.license === 'cc0' ? 'CC0' :
+        /^by(?:-nc|-nd|-sa|-nc-sa|-nc-nd)?$/.test(item.license)
+          ? 'CC ' + item.license.toUpperCase() + (/^[1-4]\.0$/.test(item.license_version) ? ' ' + item.license_version : '')
+          : UNKNOWN_RIGHTS;
       const creator = plainCredit(item.creator);
       return [{ filename: item.title, media: media.href, source: { url: source.href, license, ...(creator && { creator }) } }];
     } catch {
@@ -233,4 +257,76 @@ export async function searchOpenversePage(query, signal, page = 1) {
 
 export async function searchOpenverse(query, signal) {
   return (await searchOpenversePage(query, signal)).matches;
+}
+
+const archiveOrigin = 'https://archive.org';
+const archiveIdentifier = (id) => typeof id === 'string' && /^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,127}$/.test(id);
+
+async function archiveJson(path, params, signal) {
+  const url = new URL(path, archiveOrigin);
+  if (params) url.search = new URLSearchParams(params);
+  const response = await fetch(catalogEndpoint(url), {
+    credentials: 'omit', referrerPolicy: 'no-referrer', signal: withTimeout(signal, 12_000),
+  });
+  if (!response.ok) throw new Error('Internet Archive unavailable');
+  const data = await response.json();
+  if (!data || typeof data !== 'object' || data.error) throw new Error('Internet Archive unavailable');
+  return data;
+}
+
+function archiveSource(id, metadata) {
+  const creator = plainCredit(Array.isArray(metadata.creator) ? metadata.creator[0] : metadata.creator);
+  return { url: archiveOrigin + '/details/' + id, license: licenseLabel(metadata.licenseurl || metadata.rights), ...(creator && { creator }) };
+}
+
+export async function searchArchivePage(query, signal, page = 1) {
+  const phrase = query.trim().replace(/["\\]/g, ' ').replace(/\s+/g, ' ');
+  if (!phrase) return { matches: [], next: null };
+  const limit = 10;
+  const data = await archiveJson('/advancedsearch.php', [
+    ['q', 'mediatype:audio AND "' + phrase + '"'], ['rows', String(limit)], ['page', String(page)], ['output', 'json'],
+    ...['identifier', 'title', 'creator', 'licenseurl', 'rights', 'access-restricted-item'].map((key) => ['fl[]', key]),
+  ], signal);
+  const docs = data.response?.docs;
+  if (!Array.isArray(docs)) throw new Error('Internet Archive unavailable');
+  const matches = docs.flatMap((item) => {
+    const id = item.identifier;
+    if (!archiveIdentifier(id)) return [];
+    const filename = plainCredit(item.title) || id;
+    const source = archiveSource(id, item);
+    const restricted = [true, 'true', '1', 1].includes(item['access-restricted-item']);
+    return [{ filename, source, detail: restricted ? 'Open at Internet Archive · access restricted' : 'Audio item · file checked on preview',
+      ...(restricted ? { external: true } : { resolve: (signal) => resolveArchiveAudio(id, source, signal) }) }];
+  });
+  return { matches, next: page * limit < Number(data.response.numFound) && docs.length > 0 ? page + 1 : null };
+}
+
+function archiveDuration(value) {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !/^\d+(?::\d+){0,2}(?:\.\d+)?$/.test(value))) return undefined;
+  const duration = String(value).split(':').reduce((total, part) => total * 60 + Number(part), 0);
+  return Number.isFinite(duration) && duration > 0 ? duration : undefined;
+}
+
+export async function resolveArchiveAudio(id, fallback, signal) {
+  if (!archiveIdentifier(id)) throw new Error('Invalid Internet Archive item.');
+  const data = await archiveJson('/metadata/' + id, undefined, signal);
+  const metadata = data.metadata ?? {};
+  if ([true, 'true', '1', 1].includes(metadata['access-restricted-item']) || data.is_dark) {
+    throw new Error('This item is restricted. Check the source page for access.');
+  }
+  const entries = (Array.isArray(data.files) ? data.files : []).filter((file) => {
+    if (!file || typeof file.name !== 'string' || file.name.length > 1000 ||
+      file.name.split('/').some((part) => !part || part === '.' || part === '..' || /[\\\u0000-\u001f?#]/.test(part)) ||
+      !/\.(wav|mp3|flac|ogg|oga|opus|m4a|aiff?)$/i.test(file.name) ||
+      (file.private !== undefined && ![false, 'false', 0, '0'].includes(file.private))) return false;
+    const seconds = archiveDuration(file.length);
+    return Number(file.size) > 0 && Number(file.size) <= MAX_BYTES && (seconds === undefined || seconds <= MAX_DURATION);
+  }).sort((a, b) => (Number(archiveDuration(b.length) !== undefined) - Number(archiveDuration(a.length) !== undefined)) ||
+    (Number(b.source === 'original') - Number(a.source === 'original')) || Number(a.size) - Number(b.size));
+  const chosen = entries[0];
+  if (!chosen) throw new Error('No public audio file within the sample limits. Open the source to see the item.');
+  const source = archiveSource(id, metadata);
+  if (source.license === UNKNOWN_RIGHTS && fallback?.license && !metadata.licenseurl && !metadata.rights) source.license = fallback.license;
+  if (!source.creator && fallback?.creator) source.creator = fallback.creator;
+  return { media: archiveOrigin + '/download/' + id + '/' + chosen.name.split('/').map(encodeURIComponent).join('/'), source };
 }

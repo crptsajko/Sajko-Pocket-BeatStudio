@@ -124,3 +124,64 @@ test('Openverse advances by page without following the returned URL', async (t) 
   assert.equal(requests[1].searchParams.get('page'), '2');
   assert.equal(second.next, null);
 });
+
+test('search exposes unknown rights without treating them as a commercial remix license', async (t) => {
+  const { commercialRemixLabel, licenseLabel } = await import('../public/sample-import.js');
+  const signal = new AbortController().signal;
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    assert.equal(url.searchParams.get('source'), 'freesound');
+    return Response.json({ results: [undefined, 'by-nc', 'by-sa'].map((license, i) => ({
+      title: 'Sound ' + i, license, license_version: '4.0',
+      url: 'https://audio.example/' + i + '.wav', foreign_landing_url: 'https://example.com/' + i,
+    })) });
+  });
+  const { matches } = await searchOpenversePage('drum', signal, 1, 'freesound');
+  assert.deepEqual(matches.map(({ source }) => source.license), ['Rights not stated', 'CC BY-NC 4.0', 'CC BY-SA 4.0']);
+  assert.deepEqual(matches.map(({ source }) => commercialRemixLabel(source.license)), [false, false, true]);
+  assert.equal(licenseLabel('https://creativecommons.org/publicdomain/zero/1.0/'), 'CC0');
+  assert.equal(licenseLabel('https://unrelated.example/licenses/by/4.0/'), 'https://unrelated.example/licenses/by/4.0/');
+  assert.equal(commercialRemixLabel('CC BY-ND 4.0'), false);
+  assert.equal(commercialRemixLabel('CC BY 4.0 or all rights reserved'), false);
+});
+
+test('Archive pages keep rights and restricted results, and resolve only public compatible audio', async (t) => {
+  const { searchArchivePage, resolveArchiveAudio } = await import('../public/sample-import.js');
+  const signal = new AbortController().signal;
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    calls.push(url);
+    if (url.pathname === '/advancedsearch.php') return Response.json({ response: {
+      numFound: 12, docs: [
+        { identifier: 'demo-loop', title: 'Test loop', rights: 'All rights reserved' },
+        { identifier: 'restricted-loop', title: 'Restricted', 'access-restricted-item': 'true' },
+        { identifier: '../wrong' },
+      ],
+    } });
+    if (url.pathname === '/metadata/restricted-loop') return Response.json({ metadata: { 'access-restricted-item': 'true' } });
+    assert.equal(url.pathname, '/metadata/demo-loop');
+    return Response.json({
+      metadata: { creator: ['Test artist'], licenseurl: 'https://creativecommons.org/licenses/by-nc/4.0/' },
+      files: [
+        { name: '*.png', size: '1' },
+        { name: '../unsafe.wav', size: '1' },
+        { name: 'private.wav', size: '1', private: 'true' },
+        { name: 'long.wav', size: '1', length: '1:01' },
+        { name: 'raw.wav', size: String(MAX_BYTES + 1) },
+        { name: 'Audio/clip one.mp3', length: '0:15', size: '1000' },
+      ],
+    });
+  });
+  const first = await searchArchivePage('drum', signal);
+  assert.equal(first.next, 2);
+  assert.equal(first.matches[1].external, true);
+  assert.equal(first.matches[1].resolve, undefined);
+  assert.equal(first.matches[0].source.license, 'All rights reserved');
+  assert.deepEqual(await first.matches[0].resolve(signal), {
+    media: 'https://archive.org/download/demo-loop/Audio/clip%20one.mp3',
+    source: { url: 'https://archive.org/details/demo-loop', license: 'CC BY-NC 4.0', creator: 'Test artist' },
+  });
+  assert.equal((await searchArchivePage('drum', signal, first.next)).next, null);
+  assert.equal(calls[2].searchParams.get('page'), '2');
+  await assert.rejects(resolveArchiveAudio('restricted-loop', undefined, signal), /restricted/);
+  await assert.rejects(resolveArchiveAudio('../unsafe', undefined, signal), /Invalid/);
+});

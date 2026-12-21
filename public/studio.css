@@ -2076,3 +2076,7 @@ label:has(> input[type="checkbox"]:checked) {
 #velocity-bars input::-moz-range-thumb { width: 22px; height: 4px; background: #fff4c4; border: 0; }
 .song-scene-bar::after { content: 'SC'; color: #f8cc7e; font-size: .68rem; }
 .tool-form[hidden] { display: none; }
+
+.import-search-options { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .6rem; }
+.import-search-options label { flex: 1 1 9rem; min-width: 0; }
+.import-search-options select { display: block; width: 100%; }

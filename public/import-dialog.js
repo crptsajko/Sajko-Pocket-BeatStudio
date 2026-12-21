@@ -1,7 +1,7 @@
 import { encodeWav } from './audio.js?v=0.11.0';
 import { padLabel } from './banks.js';
 import { connectFinder } from './finder.js?v=sample-transport.1';
-import { MAX_BYTES, decodeRemote, downloadSample, searchCommonsPage, searchOpenversePage } from './sample-import.js?v=search-pages.1';
+import { MAX_BYTES, commercialRemixLabel, decodeRemote, downloadSample, searchArchivePage, searchCommonsPage, searchOpenversePage } from './sample-import.js?v=library.1';
 
 export function connectImporter({ onOpen, currentTarget, selectedPad, folders, onLoad, onFavorite, announce }) {
   const $ = (id) => document.getElementById(id);
@@ -116,7 +116,7 @@ export function connectImporter({ onOpen, currentTarget, selectedPad, folders, o
     }
   });
 
-  function addResult(list, { filename, detail, source, local, getSample }) {
+  function addResult(list, { filename, detail, source, provider, external, local, getSample }) {
     const row = document.createElement('li');
     row.className = 'sample-result';
     const metadata = document.createElement('div');
@@ -124,13 +124,14 @@ export function connectImporter({ onOpen, currentTarget, selectedPad, folders, o
     const name = document.createElement('strong');
     name.textContent = name.title = filename;
     metadata.append(name);
+    let reference;
     if (source) {
-      const reference = document.createElement('a');
+      reference = document.createElement('a');
       reference.className = 'sample-source';
       reference.href = source.url;
       reference.target = '_blank';
       reference.rel = 'noopener noreferrer';
-      reference.textContent = [source.creator || 'Creator not provided', source.license, 'Source ↗'].join(' · ');
+      reference.textContent = [provider, source.creator, source.license, 'Source ↗'].filter(Boolean).join(' · ');
       reference.setAttribute('aria-label', 'Source and license for ' + filename + ': ' + reference.textContent);
       metadata.append(reference);
     }
@@ -139,6 +140,7 @@ export function connectImporter({ onOpen, currentTarget, selectedPad, folders, o
       info.textContent = detail;
       metadata.append(info);
     }
+    if (external) { row.append(metadata); list.append(row); return; }
     const actions = document.createElement('span');
     actions.className = 'result-actions';
     const makeButton = (text, label, handler) => {
@@ -152,7 +154,14 @@ export function connectImporter({ onOpen, currentTarget, selectedPad, folders, o
       actions.append(action);
       return action;
     };
-    const entry = { filename, getSample };
+    const entry = { filename, async getSample(signal) {
+      const sample = await getSample(signal);
+      if (reference && sample.source) {
+        reference.textContent = [provider, sample.source.creator, sample.source.license, 'Source ↗'].filter(Boolean).join(' · ');
+        reference.setAttribute('aria-label', 'Source and license for ' + filename + ': ' + reference.textContent);
+      }
+      return sample;
+    } };
     const listen = makeButton('▶ Preview', 'Preview', () => {
       if (preview?.button === listen && !preview.failed) stopPreview();
       else void previewSound(entry, listen, true);
@@ -298,30 +307,43 @@ export function connectImporter({ onOpen, currentTarget, selectedPad, folders, o
     void load(target, async (signal) => ({ ...await downloadSample(media, signal), media }), true);
   });
 
+  const catalogs = {
+    Commons: [searchCommonsPage, undefined],
+    Openverse: [searchOpenversePage, 1],
+    'Internet Archive': [searchArchivePage, 1],
+    'Freesound (Openverse)': [(query, signal, cursor) => searchOpenversePage(query, signal, cursor, 'freesound'), 1],
+  };
+  const libraries = { all: ['Commons', 'Openverse', 'Internet Archive'], commons: ['Commons'],
+    openverse: ['Openverse'], archive: ['Internet Archive'], freesound: ['Freesound (Openverse)'] };
+
   async function loadMore(session) {
     if (session.loading || search !== session) return;
     session.loading = true;
     more.disabled = true;
     more.hidden = false;
     $('import-search-status').textContent = session.seen.size ? 'Loading more sounds…' : 'Searching…';
-    const providers = [
-      ['Commons', searchCommonsPage],
-      ['Openverse', searchOpenversePage],
-    ].filter(([name]) => session.cursors[name] !== null);
-    await Promise.all(providers.map(async ([name, searchCatalog]) => {
+    const providers = Object.keys(session.cursors).filter((name) => session.cursors[name] !== null);
+    await Promise.all(providers.map(async (name) => {
+      const [searchCatalog] = catalogs[name];
       try {
         const { matches, next } = await searchCatalog(session.query, session.controller.signal, session.cursors[name]);
         if (search !== session || session.controller.signal.aborted) return;
         session.cursors[name] = next;
         session.unavailable.delete(name);
-        for (const { filename, media, source } of matches) {
-          if (session.seen.has(media)) continue;
-          session.seen.add(media);
-          addResult(results, { filename, source, async getSample(signal) {
-            const { bytes } = await downloadSample(media, signal);
+        for (const result of matches) {
+          const { filename, media, source, detail, external, resolve } = result;
+          const id = media ?? source.url;
+          if (session.seen.has(id) || session.commercial && (external || !commercialRemixLabel(source.license))) continue;
+          session.seen.add(id);
+          addResult(results, { filename, source, detail, external, provider: name, async getSample(signal) {
+            const asset = resolve ? await resolve(signal) : { media, source };
+            if (session.commercial && !commercialRemixLabel(asset.source.license)) {
+              throw new Error('The item details do not confirm a license matching this filter. Check the source page.');
+            }
+            const { bytes } = await downloadSample(asset.media, signal);
             if (signal.aborted) throw signal.reason;
-            const sample = await decodeRemote(bytes, filename, media, signal);
-            return { ...sample, source };
+            const sample = await decodeRemote(bytes, filename, asset.media, signal);
+            return { ...sample, source: asset.source };
           } });
         }
       } catch {
@@ -337,8 +359,8 @@ export function connectImporter({ onOpen, currentTarget, selectedPad, folders, o
     const message = unavailable.length ? unavailable.join(' and ') +
       (unavailable.length === 1 ? ' is' : ' are') + ' unavailable. Try again.' : '';
     $('import-search-status').textContent = (session.seen.size
-      ? session.seen.size + ' sounds · Preview or send to the editor.'
-      : unavailable.length ? '' : 'No compatible sounds found.') + (message ? ' ' + message : '');
+      ? session.seen.size + ' results · Check the rights shown by each source.'
+      : unavailable.length ? '' : 'No results on this page. Try other libraries, filters, or search terms.') + (message ? ' ' + message : '');
   }
 
   more.addEventListener('click', () => { if (search) void loadMore(search); });
@@ -348,11 +370,18 @@ export function connectImporter({ onOpen, currentTarget, selectedPad, folders, o
     if (!query) return;
     search?.controller.abort();
     stopPreview();
-    search = { query, controller: new AbortController(), seen: new Set(),
-      cursors: { Commons: undefined, Openverse: 1 }, unavailable: new Set(), loading: false };
+    const providers = libraries[$('import-provider').value];
+    const commercial = $('import-rights').value === 'commercial';
+    $('import-freesound-site').href = 'https://freesound.org/search/?q=' + encodeURIComponent(query);
+    search = { query, commercial, controller: new AbortController(), seen: new Set(),
+      cursors: Object.fromEntries(providers.map((name) => [name, catalogs[name][1]])), unavailable: new Set(), loading: false };
     $('import-error').textContent = '';
     results.replaceChildren();
     void loadMore(search);
+  });
+
+  for (const id of ['import-provider', 'import-rights']) $(id).addEventListener('change', () => {
+    if ($('import-query').value.trim()) $('import-search-form').requestSubmit();
   });
 
   $('waveform').addEventListener('dragover', (event) => {

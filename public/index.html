@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.56-studio.1">
-  <script type="module" src="studio.js?v=0.14.56-studio.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.57-library.1">
+  <script type="module" src="studio.js?v=0.14.57-library.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -718,8 +718,14 @@
         <div id="import-folders"></div>
       </details>
       <form id="import-search-form">
-        <label for="import-query">Search Commons &amp; Openverse</label>
+        <label for="import-query">Search sample libraries</label>
         <div class="import-field"><input type="search" id="import-query" placeholder="Try ‘drum’, ‘bass’, or ‘rain’" required maxlength="80" autocomplete="off"><button type="submit" class="secondary">Search</button></div>
+        <div class="import-search-options">
+          <label>Library <select id="import-provider"><option value="all">All libraries</option><option value="commons">Wikimedia Commons</option><option value="openverse">Openverse</option><option value="freesound">Freesound via Openverse</option><option value="archive">Internet Archive</option></select></label>
+          <label>Rights <select id="import-rights"><option value="all">All, including unknown</option><option value="commercial">Marked for commercial remix</option></select></label>
+        </div>
+        <p class="import-message">A preview or download is not permission to reuse. Check the source and license before releasing a beat.</p>
+        <a id="import-freesound-site" class="sample-source" href="https://freesound.org/" target="_blank" rel="noopener noreferrer">Search directly on Freesound ↗</a>
       </form>
       <p id="import-search-status" class="import-message" role="status"></p>
       <ul id="import-results" class="sample-results" aria-label="Matching sounds"></ul>
