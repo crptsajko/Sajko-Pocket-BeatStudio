@@ -57,7 +57,7 @@ export function encodeMidi(project, song, getName) {
     const key = note?.key ?? (36 + pad % 16);
     const channel = note ? (pad % 15 >= 9 ? pad % 15 + 1 : pad % 15) : 9;
     const velocity = note ? Math.max(1, Math.min(127, Math.round(note.velocity * 1.27))) : (groove?.velocity ?? 100);
-    const length = Math.round((note && !note.oneShot ? noteTicks(note) : 3) * ppq / TICKS_PER_QUARTER);
+    const length = Math.round((note ? (note.oneShot ? 3 : noteTicks(note)) : (groove?.gate ?? 3)) * ppq / TICKS_PER_QUARTER);
     if (!tracks.has(pad)) tracks.set(pad, []);
     for (const offset of hitOffsets(project, tick, groove, note)) {
       const at = Math.round((bar * rhythm.ticks / TICKS_PER_QUARTER + (time + offset) * project.bpm / 60) * ppq);

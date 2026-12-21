@@ -14,11 +14,11 @@ public final class ProjectFileSupportTest {
         check(ProjectFileSupport.isFilename("OLD.SAJO"), "legacy filename");
         check(!ProjectFileSupport.isFilename("beat.spbm.wav"), "reject unrelated file");
         byte[] header = {'S', 'A', 'J', 'O', 1, 0, 0, 0, 0, 0, 0, 0};
-        for (int version = 1; version <= 5; version++) {
+        for (int version = 1; version <= 6; version++) {
             header[4] = (byte) version;
             check(ProjectFileSupport.matches(header), "supported version " + version);
         }
-        header[4] = 6;
+        header[4] = 7;
         check(!ProjectFileSupport.matches(header), "unsupported version");
         header[4] = 5; header[5] = 1;
         check(!ProjectFileSupport.matches(header), "reserved header bytes");

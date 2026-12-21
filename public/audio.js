@@ -260,7 +260,7 @@ export async function renderAudio(project, samples, { song = false, preMaster = 
     events.sort((a, b) => a.at - b.at);
     for (const { pad, note, groove, at } of events) {
       const sample = typeof samples === 'function' ? samples(pad) : samples[pad];
-      player.play(pad, sample, stepHitSettings(project.settings[pad], groove), note, project.bpm, at);
+      player.play(pad, sample, stepHitSettings(project.settings[pad], groove, project.bpm), note, project.bpm, at);
     }
   }
   const rendered = await context.startRendering();

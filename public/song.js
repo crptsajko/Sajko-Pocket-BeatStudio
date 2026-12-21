@@ -1,11 +1,11 @@
 import { replacePatternGroove, setStepGroove, stepGroove } from './step-groove.js';
-import { MAX_STRAIGHT_STEPS, MAX_TRIPLET_STEPS, STRAIGHT, rhythmFor, noteTicks, storageSlot, TICKS_PER_QUARTER } from './rhythm.js';
+import { MAX_STRAIGHT_STEPS, MAX_TRIPLET_STEPS, MAX_SEQUENCE_BARS, STRAIGHT, rhythmFor, noteTicks, storageSlot, TICKS_PER_QUARTER } from './rhythm.js';
 import { BANKS, PAD_COUNT, defaultPadSettings } from './banks.js';
 
 const groups = ['Drums · 01–04', 'Percussion · 05–08', 'Tones · 09–12', 'Bass & loops · 13–16'];
 export const LANES = BANKS.flatMap((bank) => groups.map((group) => bank + ' · ' + group));
-export const BARS = 32;
-export const PATTERN_BARS = 4;
+export const BARS = MAX_SEQUENCE_BARS;
+export const PATTERN_BARS = MAX_SEQUENCE_BARS;
 export const blankNotes = (length = MAX_STRAIGHT_STEPS) => Array.from({ length }, () => []);
 export const emptySong = () => Array.from({ length: LANES.length }, () => Array(BARS).fill(-1));
 export const emptyBar = () => ({
@@ -23,7 +23,8 @@ export function upgradeProject(project) {
   while (project.song.length < LANES.length) project.song.push(Array(BARS).fill(-1));
   for (const lane of project.song) while (lane.length < BARS) lane.push(-1);
   project.patternLengths ??= Array(4).fill(1);
-  project.extraBars ??= Array.from({ length: 4 }, () => Array.from({ length: PATTERN_BARS - 1 }, emptyBar));
+  project.extraBars ??= Array.from({ length: 4 }, () => Array.from({ length: 3 }, emptyBar));
+  for (let pattern = 0; pattern < project.patterns.length; pattern++) ensurePatternBars(project, pattern, patternLength(project, pattern));
   for (const pattern of project.patterns) {
     while (pattern.length < PAD_COUNT) pattern.push(0);
   }
@@ -31,6 +32,27 @@ export function upgradeProject(project) {
   project.kits ??= [project.kit || 'factory', 'empty', 'empty', 'empty'];
   project.bank ??= 0;
   return project;
+}
+
+export function ensurePatternBars(project, pattern, length) {
+  const bars = project.extraBars[pattern];
+  const end = Math.min(length, PATTERN_BARS);
+  while (bars.length < end - 1) bars.push(emptyBar());
+  project.patternLengths[pattern] = Math.max(patternLength(project, pattern), end);
+}
+
+export function visibleNotes(project, pattern, bar, rhythm) {
+  const result = [];
+  for (let originBar = 0; originBar <= bar; originBar++) {
+    const offset = (originBar - bar) * rhythm.ticks;
+    for (const { tick: originTick } of rhythm.events) {
+      const tick = offset + originTick;
+      for (const note of notesAt(project, pattern, originTick, originBar)) {
+        if (tick + noteTicks(note) > 0) result.push({ note, tick, originBar, originTick });
+      }
+    }
+  }
+  return result;
 }
 
 export function songBars(project) {
@@ -140,7 +162,7 @@ export function noteSettings(settings, note, bpm) {
   return note ? {
     ...settings, pitch: settings.pitch + note.key - 60,
     volume: settings.volume * note.velocity / 100,
-    ...(note.sliceRoll && { loop: true }),
+    ...((note.sliceRoll || note.loop) && { loop: true }),
     ...(note.oneShot ? {} : { gate: noteTicks(note) * 60 / (TICKS_PER_QUARTER * bpm) }),
   } : settings;
 }

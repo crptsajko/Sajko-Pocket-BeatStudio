@@ -1,10 +1,42 @@
-import { rhythmFor, TICKS_PER_QUARTER } from './rhythm.js';
-import { notesAt } from './song.js?v=groove.1';
+import { rhythmFor, tickTime, TICKS_PER_QUARTER } from './rhythm.js';
+import { ensurePatternBars, notesAt, PATTERN_BARS } from './song.js?v=groove.1';
+
+import { recordedPosition } from './step-groove.js';
 
 // Auto preserves the original routes for drum pads, 16 Levels and MIDI.
 export function recordingTarget(choice, source) {
   if (choice !== 'auto') return choice;
   return source === 'pads' ? 'steps' : source === 'slices' ? 'slices' : 'piano';
+}
+
+// Its clock is independent of the playback transport. Silence before the first
+// strike is not recorded; subsequent rests remain part of the performance.
+export function createFreeRecording(project, pattern, startBar) {
+  const { bpm, swing } = project;
+  const rhythm = rhythmFor(project);
+  const secondsPerBar = tickTime(rhythm.ticks, bpm);
+  let origin;
+  return {
+    pattern,
+    position(time, quantize) {
+      origin ??= time;
+      const elapsed = Math.max(0, (time - origin) / 1000);
+      const offset = Math.floor(elapsed / secondsPerBar);
+      const bar = startBar + offset;
+      if (bar >= PATTERN_BARS) return null;
+      const points = rhythm.steps.map(({ tick }) => ({ bar, tick, time: offset * secondsPerBar + tickTime(tick, bpm, swing) }));
+      if (bar + 1 < PATTERN_BARS) points.push({ bar: bar + 1, tick: 0, time: (offset + 1) * secondsPerBar });
+      return recordedPosition(points, elapsed, bpm, quantize);
+    },
+  };
+}
+
+export function captureDuration(project, pattern, bar, tick, ticks) {
+  const rhythm = rhythmFor(project);
+  const start = bar * rhythm.ticks + tick;
+  const duration = Math.min(PATTERN_BARS * rhythm.ticks - start, Math.max(1, ticks));
+  ensurePatternBars(project, pattern, Math.ceil((start + duration) / rhythm.ticks));
+  return duration;
 }
 
 export function createNoteRecorder(project, onChange, clock = () => performance.now()) {
@@ -14,37 +46,41 @@ export function createNoteRecorder(project, onChange, clock = () => performance.
     const press = held.get(token);
     if (!press) return;
     held.delete(token);
-    const { note, row, started, ticksPerMs, maximum } = press;
-    if (!row.includes(note) || !notesAt(project, press.pattern, press.tick, press.bar).includes(note)) return;
-    const ticks = Math.min(maximum, Math.max(1, Math.round((clock() - started) * ticksPerMs)));
-    if (note.ticks === ticks) return;
-    note.ticks = ticks;
-    onChange();
+    const ticks = Math.max(1, Math.round((clock() - press.started) * press.ticksPerMs));
+    press.change(ticks);
+  }
+
+  function track(token, change) {
+    if (token === undefined) return;
+    release(token);
+    held.set(token, { change, started: clock(), ticksPerMs: project.bpm * TICKS_PER_QUARTER / 60000 });
   }
 
   return {
-    press({ target, pad, key, velocity, pattern, bar, tick, token, oneShot = false, ticks, delay }) {
+    track, release,
+    press({ target, pad, key, velocity, pattern, bar, tick, token, oneShot = false, ticks, delay, loop }) {
       if (token !== undefined) release(token);
-      const rhythm = rhythmFor(project);
-      const maximum = rhythm.ticks - tick;
       const isSlice = target === 'slices';
+      const length = captureDuration(project, pattern, bar, tick, ticks ?? (oneShot ? 3 : 1));
       const row = notesAt(project, pattern, tick, bar);
       const existing = row.findIndex((note) => Boolean(note.sliceRoll) === isSlice &&
         note.pad === pad && (isSlice || note.key === key));
       const note = {
-        pad, key: isSlice ? 60 : key, velocity, ...(delay && { delay }),
-        ticks: Math.min(maximum, ticks ?? (oneShot ? 3 : 1)),
+        pad, key: isSlice ? 60 : key, velocity, ...(delay && { delay }), ticks: length,
         ...(isSlice ? { sliceRoll: true } : oneShot ? { oneShot: true } : {}),
+        ...(loop && { loop: true }),
       };
       if (existing === -1) row.push(note);
       else row[existing] = note;
-      if (token !== undefined && !oneShot) {
-        held.set(token, { note, row, pattern, bar, tick, started: clock(), maximum,
-          ticksPerMs: project.bpm * TICKS_PER_QUARTER / 60000 });
-      }
+      if (token !== undefined && !oneShot) track(token, (length) => {
+        if (!notesAt(project, pattern, tick, bar).includes(note)) return;
+        const ticks = captureDuration(project, pattern, bar, tick, length);
+        if (note.ticks === ticks) return;
+        note.ticks = ticks;
+        onChange();
+      });
       onChange();
     },
-    release,
     finish() {
       for (const token of held.keys()) release(token);
     },

@@ -4,7 +4,7 @@ import { PAD_COUNT } from './banks.js';
 import { kits } from './kits.js?v=sajko.1';
 import { BARS, LANES, PATTERN_BARS } from './song.js?v=groove.1';
 import { PAD_PLAY_MODES } from './live-pads.js';
-import { MAX_STRAIGHT_STEPS, MAX_TRIPLET_STEPS } from './rhythm.js';
+import { MAX_NOTE_TICKS, MAX_STRAIGHT_STEPS, MAX_TRIPLET_STEPS } from './rhythm.js';
 import { SATURATION_SHAPES } from './mix.js?v=fx.1';
 import { EQ_BANDS, EQ_TYPES } from './eq.js';
 import { ADVANCED_FX, FILTER_TYPES, FX_CONTROLS, FX_SELECTS } from './fx-options.js';
@@ -55,10 +55,10 @@ function validFx(fx) {
     Object.entries(fxNumbers).every(([key, [min, max]]) => optional(fx[key], (n) => between(n, min, max)));
 }
 
-function note(value) {
+function note(value, extended) {
   return object(value) && integer(value.pad, 0, PAD_COUNT - 1) && integer(value.key, 0, 127) &&
-    between(value.velocity, 1, 100) && optional(value.delay, validRecordDelay) && optional(value.oneShot, bool) && optional(value.sliceRoll, bool) &&
-    (value.ticks === undefined ? integer(value.length, 1, 64) : integer(value.ticks, 1, 64));
+    between(value.velocity, 1, 100) && optional(value.delay, validRecordDelay) && optional(value.oneShot, bool) && optional(value.sliceRoll, bool) && optional(value.loop, (loop) => extended && bool(loop)) &&
+    (value.ticks === undefined ? integer(value.length, 1, 64) : integer(value.ticks, 1, extended ? MAX_NOTE_TICKS : 64));
 }
 
 function pad(value) {
@@ -72,10 +72,11 @@ function pad(value) {
 
 const isSlot = (key) => /^(0|[1-9]\d?)$/.test(key) && Number(key) < PAD_COUNT;
 
-function validProject(data) {
-  const noteRow = (row, steps) => sized(row, steps, (step) => Array.isArray(step) && step.length <= PAD_COUNT * 128 && step.every(note));
+function validProject(data, extended) {
+  const validNote = (value) => note(value, extended);
+  const noteRow = (row, steps) => sized(row, steps, (step) => Array.isArray(step) && step.length <= PAD_COUNT * 128 && step.every(validNote));
   const validNotes = (rows, steps) => sized(rows, 4, (row) => sized(row, steps,
-    (step) => Array.isArray(step) && step.length <= PAD_COUNT * 128 && step.every(note)));
+    (step) => Array.isArray(step) && step.length <= PAD_COUNT * 128 && step.every(validNote)));
   const hits = (rows) => sized(rows, 4, (row) => sized(row, PAD_COUNT, (mask) => integer(mask, 0, 1048575)));
   const bar = (value) => object(value) &&
     ['patterns', 'tripletPatterns'].every((field) => sized(value[field], PAD_COUNT, (mask) => integer(mask, 0, 1048575))) &&
@@ -85,11 +86,11 @@ function validProject(data) {
     integer(data.active, 0, 3) && integer(data.bank, 0, 3) && sized(data.kits, 4, (kit) => bankKits.has(kit)) &&
     sized(data.settings, PAD_COUNT, pad) && hits(data.patterns) && hits(data.tripletPatterns) &&
     validNotes(data.notes, MAX_STRAIGHT_STEPS) && validNotes(data.tripletNotes, MAX_TRIPLET_STEPS) &&
-    sized(data.song, LANES.length, (lane) => Array.isArray(lane) && (lane.length === 8 || lane.length === BARS) &&
+    sized(data.song, LANES.length, (lane) => Array.isArray(lane) && (lane.length === 8 || lane.length === 32 || (extended && lane.length === BARS)) &&
       lane.every((pattern) => integer(pattern, -1, 3))) &&
-    optional(data.padClearNoConfirm, bool) && optional(data.stepGroove, validStepGroove) &&
-    optional(data.patternLengths, (lengths) => sized(lengths, 4, (length) => [1, 2, 4].includes(length))) &&
-    optional(data.extraBars, (bars) => sized(bars, 4, (items) => sized(items, PATTERN_BARS - 1, bar))) &&
+    optional(data.padClearNoConfirm, bool) && optional(data.stepGroove, (values) => validStepGroove(values, extended)) &&
+    optional(data.patternLengths, (lengths) => sized(lengths, 4, (length) => extended ? integer(length, 1, PATTERN_BARS) : [1, 2, 4].includes(length))) &&
+    optional(data.extraBars, (bars) => sized(bars, 4, (items) => Array.isArray(items) && items.length >= 3 && items.length <= (extended ? PATTERN_BARS - 1 : 3) && items.every(bar))) &&
     optional(data.meter, (value) => ['2/4', '3/4', '4/4', '5/4', '6/8', '7/8'].includes(value)) &&
     optional(data.grid, (value) => ['straight', 'triplet'].includes(value)) &&
     optional(data.countIn, (n) => integer(n, 0, 2)) && optional(data.clickVolume, (n) => between(n, 0, 100)) &&
@@ -156,13 +157,21 @@ export function writeProjectFile(project) {
     entries.push({ pad: Number(key), name, rate, frames, channels: channels.length, source: sourceDetails(source), slice: sliceDetails(sample.slice), cutSource: readCutSource(sample.cutSource, frames / rate), ...(between(sample.bpm, 20, 480) && { bpm: sample.bpm }), ...(empty === true && { empty: true }),
       ...(Number(key) === DRAFT_ASSET && { settings: draft.settings }) });
   }
+  const extended = data.patternLengths?.some((bars) => ![1, 2, 4].includes(bars)) ||
+    data.extraBars?.some((bars) => bars.length > 3) ||
+    data.song?.some((lane) => lane.slice(32).some((clip) => clip >= 0)) ||
+    Object.values(data.stepGroove ?? {}).some((groove) => groove.gate !== undefined || groove.loop !== undefined) ||
+    [...(data.notes ?? []), ...(data.tripletNotes ?? []),
+      ...(data.extraBars ?? []).flatMap((bars) => bars.flatMap((bar) => [bar.notes, bar.tripletNotes]))]
+      .some((rows) => rows.some((row) => row.some((note) => note.ticks > 64 || note.loop !== undefined)));
+  if (!extended && data.song) data.song = data.song.map((lane) => lane.slice(0, 32));
   const header = new TextEncoder().encode(JSON.stringify({ data, entries }));
   const padded = Math.ceil(header.length / 4) * 4;
   if (header.length > MAX_HEADER || 12 + padded + length > MAX_PROJECT_FILE) {
     throw new Error('This project is too large for a portable file (64 MB limit).');
   }
   const prefix = new Uint8Array(12 + padded);
-  prefix.set([...MAGIC, draft ? 5 : needsProFxVersion(project) ? 4 : needsFxVersion(project) ? 3 : project.patternLengths || project.extraBars || project.song?.some((lane) => lane.length > 8) ? 2 : 1, 0, 0, 0]);
+  prefix.set([...MAGIC, extended ? 6 : draft ? 5 : needsProFxVersion(project) ? 4 : needsFxVersion(project) ? 3 : project.patternLengths || project.extraBars || project.song?.some((lane) => lane.length > 8) ? 2 : 1, 0, 0, 0]);
   new DataView(prefix.buffer).setUint32(8, header.length, true);
   prefix.set(header, 12);
   return new Blob([prefix, ...parts], { type: 'application/octet-stream' });
@@ -172,15 +181,16 @@ export function readProjectFile(buffer) {
   if (buffer.byteLength < 12 || buffer.byteLength > MAX_PROJECT_FILE) throw bad();
   const view = new DataView(buffer);
   if (!MAGIC.every((value, index) => view.getUint8(index) === value) ||
-      ![1, 2, 3, 4, 5].includes(view.getUint8(4)) || [5, 6, 7].some((index) => view.getUint8(index) !== 0)) throw bad();
+      ![1, 2, 3, 4, 5, 6].includes(view.getUint8(4)) || [5, 6, 7].some((index) => view.getUint8(index) !== 0)) throw bad();
   const length = view.getUint32(8, true);
   let offset = 12 + Math.ceil(length / 4) * 4;
   if (length > MAX_HEADER || offset > buffer.byteLength) throw bad();
   let meta;
   try { meta = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(buffer, 12, length))); }
   catch { throw bad(); }
-  const hasDraft = view.getUint8(4) === 5;
-  if (!object(meta) || !validProject(meta.data) || !Array.isArray(meta.entries) || meta.entries.length > PAD_COUNT + Number(hasDraft)) throw bad();
+  const version = view.getUint8(4);
+  const hasDraft = version >= 5;
+  if (!object(meta) || !validProject(meta.data, version === 6) || !Array.isArray(meta.entries) || meta.entries.length > PAD_COUNT + Number(hasDraft)) throw bad();
   const samples = {};
   let draft;
   for (const entry of meta.entries) {
@@ -204,6 +214,7 @@ export function readProjectFile(buffer) {
     if (isDraft) draft = { sample, settings: entry.settings };
     else samples[entry.pad] = sample;
   }
-  if (offset !== buffer.byteLength || hasDraft !== Boolean(draft)) throw bad();
-  return { ...meta.data, samples, ...(draft && { draft }) };
+  if (offset !== buffer.byteLength || (version === 5 && !draft)) throw bad();
+  const song = meta.data.song.map((lane) => lane.length === 32 ? [...lane, ...Array(BARS - 32).fill(-1)] : lane);
+  return { ...meta.data, song, samples, ...(draft && { draft }) };
 }

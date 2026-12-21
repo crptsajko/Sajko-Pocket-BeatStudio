@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.44-import.1">
-  <script type="module" src="studio.js?v=0.14.44-import.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.45-take.1">
+  <script type="module" src="studio.js?v=0.14.45-take.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -85,7 +85,7 @@
           <option value="auto">Auto</option><option value="steps">Steps</option>
           <option value="piano">Piano Roll</option><option value="slices">Slice Roll</option>
         </select></label>
-        <label class="record-quantize" title="Align new hits to the grid"><input type="checkbox" id="record-quantize" checked> Quantize</label>
+        <button class="secondary" type="button" id="record-quantize" aria-pressed="true" title="Snap new recordings to the grid">Quantize</button>
       </div>
       <div class="tempo transport-group">
         <label class="transport-value"><span>TEMPO</span><span><input id="bpm" type="number" min="40" max="240" value="92" aria-label="Tempo in BPM"> <small>BPM</small></span></label>
@@ -339,7 +339,7 @@
       <div class="seq-pattern-deck" id="seq-pattern-deck">
         <div><span class="seq-label">Pattern</span><div class="patterns" id="patterns" role="group" aria-label="Active pattern"></div></div>
         <label class="seq-label">Length <select id="pattern-length" aria-label="Pattern length"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option></select></label>
-        <div><span class="seq-label">Edit bar</span><div id="pattern-bars" role="group" aria-label="Pattern bar to edit"></div></div>
+        <div><span class="seq-label">Edit bar</span><div id="pattern-bars" role="group" aria-label="Pattern bar to edit"></div><select id="pattern-bar-jump" aria-label="Pattern bar to edit" hidden></select></div>
         <div class="seq-pattern-actions">
           <button type="button" id="copy-pattern" class="secondary" aria-haspopup="dialog">Copy pattern</button>
           <button type="button" id="clear" class="secondary"><span data-icon="trash"></span> Clear pattern</button>
@@ -733,7 +733,7 @@
       </fieldset>
       <fieldset><legend>Playing</legend>
         <label><input type="checkbox" id="pref-previewSteps"> Audition newly added steps</label>
-        <label><input type="checkbox" id="pref-recordCountIn"> Count-in only when recording</label>
+        <label><input type="checkbox" id="pref-recordCountIn"> Skip count-in on Play</label>
         <label><input type="checkbox" id="pref-keyboardPads"> Play pads from the computer keyboard</label>
         <label><input type="checkbox" id="pref-stopOnHide"> Stop playback when the browser tab is hidden</label>
         <label>Pad response <select id="pref-latency"><option value="interactive">Fast</option><option value="balanced">Balanced</option><option value="playback">Stable</option></select></label>
@@ -833,7 +833,7 @@
         </details>
         <details><summary>03 · Tempo, rhythm and recording</summary>
           <p>Enter a <strong>BPM</strong> or tap <strong>TAP</strong> at least three times. <strong>Swing</strong> changes the groove; Play, Stop and Record control playback and recording. Choose a pattern to decide what you edit and record.</p>
-          <p>The meter button next to the metronome opens <strong>Rhythm &amp; metronome</strong>: time signature, straight or triplet grid, click volume and count-in. Settings can restrict the count-in to recording. Changing the grid does not delete notes outside the visible positions.</p>
+          <p>The meter button next to the metronome opens <strong>Rhythm &amp; metronome</strong>: time signature, straight or triplet grid, click volume and count-in. Settings can skip the count-in when you press Play. Recording starts silently on the first hit. Changing the grid does not delete notes outside the visible positions.</p>
         </details>
         <details><summary>04 · Samples: import, recording and editing</summary>
           <p>Select a pad, then use <strong>More → Import to pad</strong> or <strong>Record to pad</strong>. Import accepts device files, direct audio links, and Commons and Openverse results. Preview opens a player under the selected result. Import Sample also offers YouTube search and shared-tab recording; availability depends on the platform and permissions.</p>
@@ -850,15 +850,15 @@
           </ol>
         </details>
         <details><summary>06 · Steps, Piano Roll, Slice Roll and Song</summary>
-          <p>Patterns A–D can be 1, 2 or 4 bars long; <strong>Edit bar</strong> selects the bar to edit. <strong>Copy pattern</strong> copies steps and notes across all banks; <strong>Clear pattern</strong> removes the pattern data. Overwriting a pattern also changes the Song clips that use it.</p>
+          <p>Patterns A–D can be up to 64 bars long; <strong>Edit bar</strong> selects the bar to edit. <strong>Copy pattern</strong> copies steps and notes across all banks; <strong>Clear pattern</strong> removes the pattern data. Overwriting a pattern also changes the Song clips that use it.</p>
           <p>In <strong>Steps</strong>, Tap toggles individual hits, while Paint adds or removes them by dragging. <strong>Piano Roll</strong> uses the selected pad sample. In Piano Roll and Slice Roll, tap with the pencil to add a block or tap any part of an existing block to remove it. The pointer selects blocks for editing, and the eraser only removes them. Blocks show the waveform; Song clips show the pattern notes and hits.</p>
           <p>In <strong>Steps → Groove</strong>, tap a filled step, enter <strong>Shift (ms)</strong> (negative is earlier, positive is later), choose up to four <strong>Hits</strong> and tap <strong>Apply groove</strong>. The first step cannot shift outside its bar. Set 0 ms and one hit to restore it.</p>
-          <p>In <strong>Song</strong>, arrange patterns as blocks across up to 32 bars. Move shifts a block by dragging or two taps; Erase bar removes one bar. Follow playback scrolls the view with playback.</p>
+          <p>In <strong>Song</strong>, arrange patterns as blocks across up to 64 bars. Move shifts a block by dragging or two taps; Erase bar removes one bar. Follow playback scrolls the view with playback.</p>
         </details>
         <details><summary>07 · Tutorial: arrange sample cuts over drums in Slice Roll</summary>
           <p>Each sequencer view has its own <strong>View size</strong> controls for column width, row height and maximum view height. Pinch the grid with two fingers to zoom columns and rows. <strong>Reset view</strong> restores that view’s defaults.</p>
           <p>Sequence includes a collapsible pad panel and Sample, Chop and Resample shortcuts. With Record to Auto, playing pads records to the selected Steps, Piano Roll or Slice Roll view. Slice notes appear in Steps too; clearing that cell removes its slice notes.</p>
-          <p>To record your performance, choose a destination under <strong>Record to</strong> next to the transport. Use <strong>Piano Roll</strong> for pitches or <strong>Slice Roll</strong> for a row per sound. Arm Record and play the pads, the piano keys or the cut names. Quantize aligns new hits. Turn it off to preserve the timing within each cell; a new strike on the same pad and cell replaces the previous hit. Snap start restores a selected hit to the grid. Note length follows your hold up to the end of the bar. In Piano Roll use <strong>Select</strong> to move a note or drag its right edge to resize. <strong>Snap start</strong> aligns a selected note recorded on a different grid.</p>
+          <p>To record your performance, choose a destination under <strong>Record to</strong> next to the transport. Use <strong>Piano Roll</strong> for pitches or <strong>Slice Roll</strong> for a row per sound. Arm Record and play the pads, the piano keys or the cut names. The first hit starts a silent take at the selected bar. The pattern grows to fit the take. Press Record again or Stop to finish; press Play to hear it. Quantize starts on and aligns new hits. Turn it off to preserve the timing within each cell; a new strike on the same pad and cell replaces the previous hit. Snap start restores a selected hit to the grid. Held notes can continue across bars. In Piano Roll use <strong>Select</strong> to move a note or drag its right edge to resize. <strong>Snap start</strong> aligns a selected note recorded on a different grid.</p>
           <ol>
             <li>Start with drums in <strong>Pattern A</strong>, with 4/4 and a Straight grid. In <strong>Sample Editor</strong>, open <strong>Chop options</strong>, choose <strong>Equal slices</strong> and <strong>4</strong>, then tap <strong>Auto Chop</strong>. You can move the markers or use <strong>Listen</strong> to audition the cuts first.</li>
             <li>Tap <strong>Send to pads &amp; Slice Roll</strong>. The app copies the cuts to free pads and opens <strong>Sequence → Slice Roll</strong> with their group selected in <strong>Sounds</strong>. It needs one free, unused pad per cut. If there isn’t room, try fewer cuts. The original sample and drum pattern stay in place.</li>
@@ -933,7 +933,7 @@
       </details>
       <details><summary>03 · Tempo, rytm i nagrywanie</summary>
         <p>Wpisz <strong>BPM</strong> lub stuknij <strong>TAP</strong> co najmniej trzy razy. <strong>Swing</strong> zmienia puls; Play, Stop i Record sterują odtwarzaniem i zapisem uderzeń. Zmiana patternu wybiera, co edytujesz i nagrywasz.</p>
-        <p>Przycisk metrum obok metronomu otwiera <strong>Rhythm &amp; metronome</strong>: metrum, siatka prosta lub triolowa, głośność kliku i count-in. W Settings możesz ograniczyć count-in do nagrywania. Zmiana siatki nie usuwa nut spoza widocznych pozycji.</p>
+        <p>Przycisk metrum obok metronomu otwiera <strong>Rhythm &amp; metronome</strong>: metrum, siatka prosta lub triolowa, głośność kliku i count-in. W Settings możesz pominąć odliczanie po naciśnięciu Play. Nagrywanie zaczyna się bez odliczania od pierwszego uderzenia. Zmiana siatki nie usuwa nut spoza widocznych pozycji.</p>
       </details>
       <details><summary>04 · Sample: import, nagranie i edycja</summary>
         <p>Wybierz pad, a potem <strong>More → Import to pad</strong> lub <strong>Record to pad</strong>. Import przyjmuje pliki z urządzenia, bezpośrednie linki audio oraz wyniki Commons i Openverse. Preview otwiera odtwarzacz pod wybranym wynikiem. Import Sample udostępnia też wyszukiwanie YouTube i nagrywanie udostępnionej karty; dostępność zależy od systemu i uprawnień.</p>
@@ -950,15 +950,15 @@
         </ol>
       </details>
       <details><summary>06 · Steps, Piano Roll, Slice Roll i Song</summary>
-        <p>Patterny A–D mają długość 1, 2 lub 4 taktów; <strong>Edit bar</strong> wybiera edytowany takt. <strong>Copy pattern</strong> kopiuje kroki i nuty wszystkich banków; <strong>Clear pattern</strong> usuwa dane patternu. Jeśli kopia nadpisze pattern używany w Song, jego klipy też się zmienią.</p>
+        <p>Patterny A–D mogą mieć do 64 taktów; <strong>Edit bar</strong> wybiera edytowany takt. <strong>Copy pattern</strong> kopiuje kroki i nuty wszystkich banków; <strong>Clear pattern</strong> usuwa dane patternu. Jeśli kopia nadpisze pattern używany w Song, jego klipy też się zmienią.</p>
         <p>W <strong>Steps</strong> tryb Tap przełącza pojedyncze uderzenia, a Paint dodaje lub usuwa je przeciągnięciem. <strong>Piano Roll</strong> używa sampla wybranego pada. W Piano Roll i Slice Roll ołówek dodaje klocek, a dotknięcie dowolnej części istniejącego klocka go usuwa. Strzałka zaznacza klocki do edycji, a gumka tylko je usuwa. Klocki pokazują falę dźwięku, a klipy w Song pokazują nuty i uderzenia patternu.</p>
         <p>W <strong>Steps → Groove</strong> dotknij wypełnionego kroku. <strong>Shift (ms)</strong> przyspiesza (wartość ujemna) lub opóźnia (dodatnia) uderzenie. <strong>Hits</strong> ustawia od 1 do 4 uderzeń w tym kroku. Zatwierdź przez <strong>Apply groove</strong>. Pierwszy krok nie może wyjść przed takt. Ustaw 0 ms i jedno uderzenie, żeby wrócić do siatki.</p>
-        <p>W <strong>Song</strong> układaj patterny jako bloki na osi do 32 taktów. Move przesuwa blok przeciągnięciem lub dwoma stuknięciami; Erase bar usuwa jeden takt. Follow playback przewija widok wraz z odtwarzaniem.</p>
+        <p>W <strong>Song</strong> układaj patterny jako bloki na osi do 64 taktów. Move przesuwa blok przeciągnięciem lub dwoma stuknięciami; Erase bar usuwa jeden takt. Follow playback przewija widok wraz z odtwarzaniem.</p>
       </details>
       <details><summary>07 · Tutorial: ułóż cięcia sampla pod perkusję w Slice Roll</summary>
         <p>Każdy widok Sequence ma własne ustawienia <strong>View size</strong>: szerokość kolumn, wysokość rzędów i maksymalną wysokość widoku. Szczypnij siatkę dwoma palcami, żeby zmienić skalę. <strong>Reset view</strong> przywraca domyślny rozmiar tego widoku.</p>
         <p>W Sequence znajdziesz zwijane pady oraz przyciski Sample, Chop i Resample. Gdy Record to jest ustawione na Auto, pady nagrywają do wybranego widoku Steps, Piano Roll lub Slice Roll. Nuty Slice Roll widać również w Steps; wyłączenie pola usuwa jego nuty Slice Roll.</p>
-        <p>Żeby nagrać grę, wybierz cel w <strong>Record to</strong> obok transportu. <strong>Piano Roll</strong> zapisuje wysokości, a <strong>Slice Roll</strong> układa dźwięki w osobnych rzędach. Włącz Record i graj na padach, klawiszach pianina albo nazwach cięć. Quantize wyrównuje nowe uderzenia do siatki. Wyłącz tę opcję, aby zapisać moment zagrania w obrębie kroku. Kolejne uderzenie tego samego pada w tym samym kroku zastępuje poprzednie. Snap start przywraca początek do siatki, a długość wynika z przytrzymania, do końca taktu. W Piano Roll wybierz <strong>Select</strong>, żeby przeciągnąć nutę lub zmienić długość jej prawą krawędzią. <strong>Snap start</strong> dopasowuje początek nuty zapisanej w innej siatce.</p>
+        <p>Żeby nagrać grę, wybierz cel w <strong>Record to</strong> obok transportu. <strong>Piano Roll</strong> zapisuje wysokości, a <strong>Slice Roll</strong> układa dźwięki w osobnych rzędach. Włącz Record i graj na padach, klawiszach pianina albo nazwach cięć. Pierwsze uderzenie zaczyna nagranie w wybranym takcie bez odsłuchu patternu. Pattern wydłuży się według potrzeby. Zakończ przez Record lub Stop, a potem naciśnij Play. Quantize jest domyślnie włączone i wyrównuje uderzenia do siatki. Wyłącz tę opcję, aby zapisać moment zagrania w obrębie kroku. Kolejne uderzenie tego samego pada w tym samym kroku zastępuje poprzednie. Snap start przywraca początek do siatki, a przytrzymane nuty mogą trwać przez kilka taktów. W Piano Roll wybierz <strong>Select</strong>, żeby przeciągnąć nutę lub zmienić długość jej prawą krawędzią. <strong>Snap start</strong> dopasowuje początek nuty zapisanej w innej siatce.</p>
         <ol>
           <li>Zacznij od perkusji w <strong>Pattern A</strong>, w metrum 4/4 i z siatką Straight. W <strong>Sample Editor</strong> otwórz <strong>Chop options</strong>, wybierz <strong>Equal slices</strong> i <strong>4</strong>, a potem <strong>Auto Chop</strong>. Możesz przesunąć markery lub odsłuchać cięcia w trybie <strong>Listen</strong>.</li>
           <li>Naciśnij <strong>Send to pads &amp; Slice Roll</strong>. Apka skopiuje cięcia na wolne pady i otworzy <strong>Sequence → Slice Roll</strong> z grupą wybraną w polu <strong>Sounds</strong>. Każde cięcie potrzebuje wolnego, nieużywanego pada. Jeśli brakuje miejsca, wybierz mniej cięć. Oryginalny sampel i perkusja pozostają na miejscu.</li>

@@ -4,7 +4,8 @@ import { encodeWav } from '../public/audio.js';
 import { outputOptions } from '../public/file-ui.js';
 import { makeProject, templates } from '../public/project-menu.js';
 import { readProjectFile, writeProjectFile } from '../public/project-file.js';
-import { hasHit, notesAt, upgradeProject, writeHit } from '../public/song.js';
+import { setStepGroove, stepGroove } from '../public/step-groove.js';
+import { ensurePatternBars, hasHit, notesAt, upgradeProject, writeHit } from '../public/song.js';
 
 test('project file preserves stereo sample data, effects, chop settings and export options', async () => {
   const project = upgradeProject(makeProject(templates[0]));
@@ -133,4 +134,21 @@ test('cleared factory pads and project confirmation preference survive export an
   assert.equal(reopened.samples[0].channels[0][0], 0);
   assert.equal(reopened.padClearNoConfirm, true);
   assert.equal(reopened.patterns[0][0], 5);
+});
+
+test('long patterns and held step hits require v6 and survive opening the project', async () => {
+  const project = upgradeProject(makeProject());
+  ensurePatternBars(project, 0, 62);
+  writeHit(project, 0, 2, 3, true, 60);
+  setStepGroove(project, 0, 60, 3, 2, 0, 1, 84, 1, 900, true);
+  notesAt(project, 0, 6, 20).push({ pad: 2, key: 53, velocity: 40, ticks: 500, loop: true });
+  project.song[0][61] = 0;
+  const file = await writeProjectFile(project).arrayBuffer();
+  assert.equal(new Uint8Array(file)[4], 6);
+  const reopened = readProjectFile(file);
+  assert.equal(hasHit(reopened, 0, 2, 3, 60), true);
+  assert.equal(stepGroove(reopened, 0, 60, 3, 2).gate, 900);
+  assert.deepEqual(reopened, project);
+  new Uint8Array(file)[4] = 5;
+  assert.throws(() => readProjectFile(file), /newer format/);
 });

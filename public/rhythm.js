@@ -1,4 +1,6 @@
 export const TICKS_PER_QUARTER = 12;
+export const MAX_SEQUENCE_BARS = 64;
+export const MAX_NOTE_TICKS = MAX_SEQUENCE_BARS * 60;
 export const STRAIGHT = 3;
 export const TRIPLET = 4;
 export const MAX_STRAIGHT_STEPS = 20;
@@ -42,7 +44,7 @@ export function rhythmFor(project) {
 
 // Swing lengthens the first sixteenth of each pair; quarter and eighth boundaries stay fixed.
 export function tickTime(tick, bpm, swing = 0) {
-  const offset = tick % 6;
+  const offset = (tick % 6 + 6) % 6;
   const warped = tick + Math.min(offset, 6 - offset) * swing / 200;
   return warped * 60 / (bpm * TICKS_PER_QUARTER);
 }

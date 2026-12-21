@@ -1,7 +1,7 @@
 import { appendNoteWave } from './clip-preview.js';
 import { bindRollPresses } from './performance-recording.js';
 import { BANKS, padLabel, padSlots } from './banks.js';
-import { notesAt } from './song.js?v=groove.1';
+import { notesAt, patternLength, visibleNotes } from './song.js?v=groove.1';
 import { noteTicks, rhythmFor } from './rhythm.js';
 import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
 
@@ -35,7 +35,7 @@ export function editSliceNote(project, { pattern, bar, pad, tick, from, length, 
   const note = {
     ...(delay && { delay }),
     pad, key: 60 + bounded(pitch, 0, -24, 24),
-    ticks: bounded(length, 12, 1, rhythm.ticks - tick),
+    ticks: bounded(length, 12, 1, (from === undefined ? 1 : patternLength(project, pattern) - bar) * rhythm.ticks - tick),
     velocity: bounded(velocity, 85, 1, 100), sliceRoll: true,
   };
   if (target >= 0) row[target] = note;
@@ -44,7 +44,7 @@ export function editSliceNote(project, { pattern, bar, pad, tick, from, length, 
   return note;
 }
 
-export function connectSliceRoll({ project, getName, hasSound, getSample, peaksFor, activeBank, editBar, listen, perform, onChange, openSource }) {
+export function connectSliceRoll({ project, getName, hasSound, getSample, peaksFor, activeBank, editBar, goToBar, listen, perform, onChange, openSource }) {
   const $ = (id) => document.getElementById(id);
   const grid = $('slice-roll-grid');
   const sources = $('slice-roll-source');
@@ -99,8 +99,8 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
       groups.get(source).pads.sort((a, b) => a.index - b.index);
 
     const events = new Map(pads.map(({ pad }) => [pad, []]));
-    for (const { tick } of rhythm.events) for (const note of notesAt(project, pattern, tick, bar)) {
-      if (note.sliceRoll) events.get(note.pad)?.push({ tick, note });
+    for (const event of visibleNotes(project, pattern, bar, rhythm)) {
+      if (event.note.sliceRoll) events.get(event.note.pad)?.push(event);
     }
     if (selected && (selected.pattern !== pattern || selected.bar !== bar ||
       !events.get(selected.pad)?.some(({ tick }) => tick === selected.tick))) selected = undefined;
@@ -112,7 +112,7 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
     if (selected) {
       const note = events.get(selected.pad).find(({ tick }) => tick === selected.tick).note;
       start.value = Math.floor(selected.tick / rhythm.division) + 1;
-      length.max = rhythm.ticks - selected.tick;
+      length.max = (patternLength(project, pattern) - bar) * rhythm.ticks - selected.tick;
       length.value = noteTicks(note);
       pitch.value = note.key - 60;
       velocity.value = note.velocity;
@@ -163,7 +163,7 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
           cell.append(fill);
         }
         if (event && selected?.pad === pad && selected.tick === event.tick) cell.classList.add('slice-selected');
-        if (event && tool === 'select' && !pasting) {
+        if (event && event.originBar === bar && tool === 'select' && !pasting) {
           cell.classList.add('slice-draggable');
           const tailTick = event.tick + noteTicks(event.note);
           if (tailTick <= end) {
@@ -200,9 +200,10 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
             onChange();
             listen(note);
           } else if (event && tool === 'select') {
-            selected = { pattern, bar, pad, tick: event.tick };
+            selected = { pattern, bar: event.originBar, pad, tick: event.originTick };
+            if (event.originBar !== bar) { goToBar(event.originBar); return; }
           } else if (event && (tool === 'draw' || tool === 'erase')) {
-            const row = notesAt(project, pattern, event.tick, bar);
+            const row = notesAt(project, pattern, event.originTick, event.originBar);
             const index = row.indexOf(event.note);
             if (index >= 0) row.splice(index, 1);
             if (selected?.pad === pad && selected.tick === event.tick) selected = undefined;
@@ -335,7 +336,7 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
   start.addEventListener('input', () => {
     if (!selected || !start.value || !start.validity.valid) return;
     const rhythm = rhythmFor(project);
-    length.max = rhythm.ticks - destinationTick(rhythm);
+    length.max = (patternLength(project, selected.pattern) - selected.bar) * rhythm.ticks - destinationTick(rhythm);
   });
   apply.addEventListener('click', () => {
     if (!selected || !start.validity.valid || !start.value) return;

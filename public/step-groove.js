@@ -1,5 +1,5 @@
 import { PAD_COUNT } from './banks.js';
-import { rhythmFor, tickTime, TICKS_PER_QUARTER } from './rhythm.js';
+import { MAX_NOTE_TICKS, MAX_SEQUENCE_BARS, rhythmFor, tickTime, TICKS_PER_QUARTER } from './rhythm.js';
 
 export const MAX_NUDGE_MS = 30;
 export const MAX_RECORD_DELAY = 6;
@@ -12,10 +12,10 @@ export function stepGroove(project, pattern, bar, tick, pad) {
   return project.stepGroove?.[key(pattern, bar, tick, pad)];
 }
 
-export function setStepGroove(project, pattern, bar, tick, pad, offset, repeats, velocity = 100, delay = 0) {
+export function setStepGroove(project, pattern, bar, tick, pad, offset, repeats, velocity = 100, delay = 0, gate = 0, loop = false) {
   const id = key(pattern, bar, tick, pad);
-  if (offset || repeats > 1 || velocity !== 100 || delay) (project.stepGroove ??= {})[id] = {
-    offset, repeats, ...(velocity !== 100 && { velocity }), ...(delay && { delay }),
+  if (offset || repeats > 1 || velocity !== 100 || delay || gate) (project.stepGroove ??= {})[id] = {
+    offset, repeats, ...(velocity !== 100 && { velocity }), ...(delay && { delay }), ...(gate && { gate }), ...(loop && { loop }),
   };
   else if (project.stepGroove) delete project.stepGroove[id];
 }
@@ -29,15 +29,17 @@ export function replacePatternGroove(project, target, source) {
   }
 }
 
-export function validStepGroove(values) {
+export function validStepGroove(values, extended = false) {
   return Boolean(values && typeof values === 'object' && !Array.isArray(values) &&
     Object.entries(values).every(([id, value]) => {
-      if (!/^[0-3]:[0-3]:(0|[1-9]\d?):(0|[1-9]\d?)$/.test(id)) return false;
-      const [, , tick, pad] = id.split(':').map(Number);
-      return tick < 60 && (tick % 3 === 0 || tick % 4 === 0) && pad < PAD_COUNT &&
+      if (!/^[0-3]:(0|[1-9]\d?):(0|[1-9]\d?):(0|[1-9]\d?)$/.test(id)) return false;
+      const [, bar, tick, pad] = id.split(':').map(Number);
+      return bar < (extended ? MAX_SEQUENCE_BARS : 4) && tick < 60 && (tick % 3 === 0 || tick % 4 === 0) && pad < PAD_COUNT &&
         value && bounded(value.offset, -MAX_NUDGE_MS, MAX_NUDGE_MS) && bounded(value.repeats, 1, 4) &&
         (value.velocity === undefined || bounded(value.velocity, 1, 100)) &&
-        (value.delay === undefined || validRecordDelay(value.delay));
+        (value.delay === undefined || validRecordDelay(value.delay)) &&
+        (value.gate === undefined || (extended && bounded(value.gate, 1, MAX_NOTE_TICKS))) &&
+        (value.loop === undefined || (extended && typeof value.loop === 'boolean'));
     }));
 }
 
@@ -61,9 +63,12 @@ export function hitOffsets(project, tick, groove, note) {
 }
 
 // Apply only to this scheduled hit; the pad mix remains unchanged.
-export function stepHitSettings(settings, groove) {
-  return groove?.velocity === undefined ? settings :
-    { ...settings, hitVelocity: groove.velocity };
+export function stepHitSettings(settings, groove, bpm = 120) {
+  return !groove || (groove.velocity === undefined && !groove.gate) ? settings : {
+    ...settings, ...(groove.velocity !== undefined && { hitVelocity: groove.velocity }),
+    ...(groove.gate && { gate: groove.gate * 60 / (bpm * TICKS_PER_QUARTER) }),
+    ...(groove.loop && { loop: true }),
+  };
 }
 
 export function recordedPosition(points, now, bpm, quantize = true) {
