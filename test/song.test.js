@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { starterProject, duration } from '../public/audio.js';
-import { copyPattern, eachEvent, hasEvents, hasHit, noteSettings, notesAt, patternHasData, songBars, upgradeProject, writeHit } from '../public/song.js';
+import { copyPattern, eachEvent, hasEvents, hasHit, noteSettings, notesAt, patternHasData, songBars, upgradeProject, visibleNotesByBar, writeHit } from '../public/song.js';
+import { rhythmFor } from '../public/rhythm.js';
 import { createKitLibrary, kits } from '../public/kits.js';
 import { youtubeId } from '../public/finder.js';
 
@@ -113,4 +114,23 @@ test('YouTube player accepts official watch and short links, rejecting lookalike
   assert.equal(youtubeId('https://www.youtube.com/watch?v=M7lc1UVf-VE'), 'M7lc1UVf-VE');
   assert.equal(youtubeId('https://www.youtube.com.example.org/watch?v=M7lc1UVf-VE'), null);
   assert.equal(youtubeId('javascript:M7lc1UVf-VE'), null);
+});
+
+test('window projection preserves sustained notes, order, and exact end boundaries', () => {
+  const project = upgradeProject(starterProject());
+  const rhythm = rhythmFor(project);
+  const endsAtWindow = { pad: 0, ticks: rhythm.ticks };
+  const sustained = { pad: 0, ticks: rhythm.ticks * 2 + 1 };
+  const newNote = { pad: 0, ticks: 3 };
+  notesAt(project, 0, 0, 0).push(endsAtWindow, sustained);
+  notesAt(project, 0, 0, 1).push(newNote, { pad: 1, ticks: 3 });
+  const result = visibleNotesByBar(project, 0, [1, 2, 3], rhythm, (note) => note.pad === 0);
+  assert.deepEqual([...result], [
+    [1, [
+      { note: sustained, tick: -rhythm.ticks, originBar: 0, originTick: 0 },
+      { note: newNote, tick: 0, originBar: 1, originTick: 0 },
+    ]],
+    [2, [{ note: sustained, tick: -2 * rhythm.ticks, originBar: 0, originTick: 0 }]],
+    [3, []],
+  ]);
 });

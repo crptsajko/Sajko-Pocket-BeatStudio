@@ -1,9 +1,9 @@
 import { appendNoteWave, appendSongPreview } from './clip-preview.js';
 import { bindRollPresses } from './performance-recording.js';
 import { rhythmFor, noteTicks, TRIPLET } from './rhythm.js';
-import { connectSliceRoll } from './slice-roll.js?v=bars.1';
+import { connectSliceRoll } from './slice-roll.js?v=perf.1';
 import { padSlots, padLabel } from './banks.js';
-import { BARS, LANES, blankNotes, notesAt, patternLength, visibleNotes } from './song.js?v=groove.1';
+import { BARS, LANES, blankNotes, notesAt, patternLength, visibleNotesByBar } from './song.js?v=perf.1';
 import { clamp, PATTERNS } from './audio.js?v=groove.1';
 import { appendBeatRuler, barsInView, bindGridArrows, moveSongBlock, revealCell, songBlocks } from './sequence-grid.js';
 
@@ -381,8 +381,8 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
     const content = document.createDocumentFragment();
     const bars = barsInView(project, context.pattern, context.bar, Number($('piano-view').querySelector('[data-view-bars]').value));
     appendBeatRuler(content, rhythm, 'Pitch', 'pianoStep', bars);
-    const recorded = new Map(bars.map((bar) => [bar, visibleNotes(project, context.pattern, bar, rhythm)
-      .filter(({ note }) => note.pad === context.pad && !note.sliceRoll)]));
+    const recorded = visibleNotesByBar(project, context.pattern, bars, rhythm,
+      (note) => note.pad === context.pad && !note.sliceRoll);
     for (let key = context.octave + 11; key >= context.octave; key--) {
       const keyButton = document.createElement('button');
       keyButton.type = 'button';

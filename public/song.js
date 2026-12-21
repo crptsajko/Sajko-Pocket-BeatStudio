@@ -41,14 +41,19 @@ export function ensurePatternBars(project, pattern, length) {
   project.patternLengths[pattern] = Math.max(patternLength(project, pattern), end);
 }
 
-export function visibleNotes(project, pattern, bar, rhythm) {
-  const result = [];
-  for (let originBar = 0; originBar <= bar; originBar++) {
-    const offset = (originBar - bar) * rhythm.ticks;
+// Scan note starts once for the visible window, including earlier sustained notes.
+export function visibleNotesByBar(project, pattern, bars, rhythm, accepts = () => true) {
+  const result = new Map(bars.map((bar) => [bar, []]));
+  const first = bars[0];
+  const last = bars.at(-1);
+  for (let originBar = 0; originBar <= last; originBar++) {
     for (const { tick: originTick } of rhythm.events) {
-      const tick = offset + originTick;
       for (const note of notesAt(project, pattern, originTick, originBar)) {
-        if (tick + noteTicks(note) > 0) result.push({ note, tick, originBar, originTick });
+        if (!accepts(note)) continue;
+        const end = originBar + Math.ceil((originTick + noteTicks(note)) / rhythm.ticks);
+        for (let bar = Math.max(originBar, first); bar < end && bar <= last; bar++) {
+          result.get(bar)?.push({ note, tick: (originBar - bar) * rhythm.ticks + originTick, originBar, originTick });
+        }
       }
     }
   }

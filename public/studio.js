@@ -30,7 +30,7 @@ import { connectImporter } from './import-dialog.js?v=inline.1';
 import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=groove.1';
 import { analyzeSample, extractSlice } from './sample-analysis.js?v=groove.1';
 import { freeSlicePads } from './slice-roll.js?v=record.1';
-import { connectArranger } from './arranger.js?v=bars.1';
+import { connectArranger } from './arranger.js?v=perf.1';
 import { appendBeatRuler, barsInView, bindGridArrows, revealCell } from './sequence-grid.js';
 import { createKitLibrary, kits, sampleFolders } from './kits.js?v=credits.1';
 import { bindDialogScroll } from './dialog-scroll.js?v=rail.1';
@@ -1502,18 +1502,23 @@ async function initializeStudio() {
     }
     queueSave();
   }
+  function setStepAttribute(cell, name, value) {
+    if (cell.getAttribute(name) === value) return;
+    if (value === null) cell.removeAttribute(name);
+    else cell.setAttribute(name, value);
+  }
+
   function paintStep(cell, pad, tick, bar = Number(cell.dataset.bar)) {
     const slice = sliceNotesInStep(project, project.active, bar, pad, tick).length > 0;
     const hit = hasHit(project, project.active, pad, tick, bar);
     const on = hit || slice;
     const groove = hit && stepGroove(project, project.active, bar, tick, pad);
-    cell.setAttribute('aria-pressed', on);
+    setStepAttribute(cell, 'aria-pressed', String(on));
     cell.classList.toggle('step-slice', slice);
-    cell.title = slice ? 'Slice Roll note. Turn off to remove this step and its slice notes.' : '';
+    setStepAttribute(cell, 'title', slice ? 'Slice Roll note. Turn off to remove this step and its slice notes.' : null);
     cell.classList.toggle('step-grooved', Boolean(groove));
     cell.classList.toggle('step-groove-selected', grooveMode && grooveHit?.pad === pad && grooveHit?.tick === tick && grooveHit?.bar === bar);
-    if (groove) cell.dataset.groove = groove.repeats > 1 ? '×' + groove.repeats : groove.offset > 0 || groove.delay ? '+' : groove.offset < 0 ? '−' : String(groove.velocity);
-    else delete cell.dataset.groove;
+    setStepAttribute(cell, 'data-groove', groove ? (groove.repeats > 1 ? '×' + groove.repeats : groove.offset > 0 || groove.delay ? '+' : groove.offset < 0 ? '−' : String(groove.velocity)) : null);
   }
 
   function renderGrid(force = false) {
@@ -1528,7 +1533,7 @@ async function initializeStudio() {
       grid.querySelectorAll('.step').forEach((cell) => {
         paintStep(cell, Number(cell.dataset.pad), rhythm.steps[Number(cell.dataset.step)].tick);
       });
-      grid.querySelectorAll('[data-track]').forEach((node) => node.setAttribute('aria-pressed', Number(node.dataset.track) === selected));
+      grid.querySelectorAll('[data-track]').forEach((node) => setStepAttribute(node, 'aria-pressed', String(Number(node.dataset.track) === selected)));
       markPlayhead();
       return;
     }

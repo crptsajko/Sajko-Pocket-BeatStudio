@@ -1,7 +1,7 @@
 import { appendNoteWave } from './clip-preview.js';
 import { bindRollPresses } from './performance-recording.js';
 import { BANKS, padLabel, padSlots } from './banks.js';
-import { notesAt, patternLength, visibleNotes } from './song.js?v=groove.1';
+import { notesAt, patternLength, visibleNotesByBar } from './song.js?v=perf.1';
 import { noteTicks, rhythmFor } from './rhythm.js';
 import { appendBeatRuler, barsInView, bindGridArrows, revealCell } from './sequence-grid.js';
 
@@ -100,10 +100,13 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
       groups.get(source).pads.sort((a, b) => a.index - b.index);
 
     const bars = barsInView(project, pattern, bar, Number($('slices-view').querySelector('[data-view-bars]').value));
-    const events = new Map(pads.map(({ pad }) => [pad, []]));
-    for (const event of visibleNotes(project, pattern, bar, rhythm)) {
-      if (event.note.sliceRoll) events.get(event.note.pad)?.push(event);
+    const barEvents = visibleNotesByBar(project, pattern, bars, rhythm, (note) => note.sliceRoll);
+    for (const [visibleBar, notes] of barEvents) {
+      const lanes = new Map(pads.map(({ pad }) => [pad, []]));
+      for (const event of notes) lanes.get(event.note.pad)?.push(event);
+      barEvents.set(visibleBar, lanes);
     }
+    const events = barEvents.get(bar);
     if (selected && (selected.pattern !== pattern || selected.bar !== bar ||
       !events.get(selected.pad)?.some(({ tick }) => tick === selected.tick))) selected = undefined;
     start.max = rhythm.steps.length;
@@ -127,14 +130,6 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
     const focus = grid.contains(document.activeElement) ? document.activeElement.dataset : {};
     const content = document.createDocumentFragment();
     appendBeatRuler(content, rhythm, 'Slice', 'sliceStep', bars);
-    const barEvents = new Map(bars.map((visibleBar) => [visibleBar, visibleBar === bar ? events :
-      (() => {
-        const result = new Map(pads.map(({ pad }) => [pad, []]));
-        for (const event of visibleNotes(project, pattern, visibleBar, rhythm)) {
-          if (event.note.sliceRoll) result.get(event.note.pad)?.push(event);
-        }
-        return result;
-      })()]));
     for (const { pad, index } of pads) {
       const label = index === undefined ? padLabel(pad) : 'Cut ' + String(index + 1).padStart(2, '0');
       const preview = document.createElement('button');
