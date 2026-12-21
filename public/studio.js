@@ -26,7 +26,7 @@ import { serializeSaves } from './save-queue.js';
 import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=sample-workflow.1';
 import { createTransport } from './transport.js?v=groove.1';
 import { createTapTempo } from './tap-tempo.js';
-import { connectImporter } from './import-dialog.js?v=kitlist.1';
+import { connectImporter } from './import-dialog.js?v=inline.1';
 import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=groove.1';
 import { analyzeSample, extractSlice } from './sample-analysis.js?v=groove.1';
 import { freeSlicePads } from './slice-roll.js?v=record.1';

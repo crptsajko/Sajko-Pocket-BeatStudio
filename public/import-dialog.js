@@ -23,7 +23,7 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
 
   function stopPreview() {
     preview?.controller.abort();
-    preview?.button?.setAttribute('aria-pressed', 'false');
+    preview?.button.setAttribute('aria-expanded', 'false');
     preview = undefined;
     padButton.disabled = editButton.disabled = true;
     player.pause();
@@ -35,20 +35,21 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
     }
     player.hidden = true;
     clip.hidden = true;
+    if (clip.parentElement !== dialog) dialog.append(clip);
   }
 
   async function previewSound({ filename, getSample }, button, autoplay, destination) {
     stopPreview();
     const current = { controller: new AbortController(), button, destination };
     preview = current;
-    button?.setAttribute('aria-pressed', 'true');
+    button.setAttribute('aria-expanded', 'true');
     $('import-error').textContent = '';
-    $('clip-title').textContent = filename;
+    clip.setAttribute('aria-label', 'Preview: ' + filename);
     padButton.textContent = 'Send to pad ' + padLabel(padTarget);
     status.textContent = destination === undefined ? 'Preparing sample…' : 'Loading sample…';
+    button.closest('.sample-result').append(clip);
     clip.hidden = false;
-    clip.scrollIntoView({ block: 'nearest' });
-    clip.focus({ preventScroll: true });
+    clip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     try {
       const sample = await getSample(current.controller.signal);
       if (preview !== current) return;
@@ -68,8 +69,7 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
       });
     } catch (error) {
       if (preview !== current) return;
-      current.button?.setAttribute('aria-pressed', 'false');
-      preview = undefined;
+      current.failed = true;
       status.textContent = error.message || 'Could not prepare this sample.';
     }
   }
@@ -96,7 +96,7 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
 
   function addResult(list, { filename, detail, source, local, getSample }) {
     const row = document.createElement('li');
-    if (source) row.className = 'online-result';
+    row.className = 'sample-result';
     const metadata = document.createElement('div');
     metadata.className = 'result-text';
     const name = document.createElement('strong');
@@ -132,14 +132,16 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
     };
     const entry = { filename, getSample };
     const listen = makeButton('▶ Preview', 'Preview', () => {
-      if (preview?.button === listen) stopPreview();
+      if (preview?.button === listen && !preview.failed) stopPreview();
       else void previewSound(entry, listen, true);
     });
-    listen.setAttribute('aria-pressed', 'false');
-    const action = source && !local ? 'Send to editor' : 'Load';
-    makeButton(action, action, () => {
-      const destination = source && !local ? null : target;
-      if (preview?.button !== listen) {
+    listen.setAttribute('aria-expanded', 'false');
+    listen.setAttribute('aria-controls', clip.id);
+    const online = source && !local;
+    const action = online ? 'Send to editor' : 'Load';
+    const loadButton = makeButton(action, action, () => {
+      const destination = online ? null : target;
+      if (preview?.button !== listen || preview.failed) {
         void previewSound(entry, listen, false, destination);
       } else if (preview.sample) {
         sendPreview(destination);
@@ -149,6 +151,7 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
         clip.scrollIntoView({ block: 'nearest' });
       }
     });
+    if (online) loadButton.classList.add('result-open-editor');
     row.append(metadata, actions);
     list.append(row);
   }
@@ -170,6 +173,9 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
     parent.append(folder);
   }
   folders.forEach((folder) => addFolder($('import-folders'), folder));
+  $('import-factory').addEventListener('toggle', (event) => {
+    if (!event.target.open && event.target.contains(clip)) stopPreview();
+  }, true);
 
   function setBusy(busy) {
     $('import').disabled = busy;

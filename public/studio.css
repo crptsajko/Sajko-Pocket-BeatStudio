@@ -152,18 +152,16 @@ dialog kbd { border: 1px solid #494b53; color: var(--accent); border-radius: 4px
 #import-dialog { width: min(480px, calc(100% - 28px)); max-width: none; }
 #import-dialog h2 { font-size: 18px; }
 #import-dialog .import-target { margin: 0 0 4px; color: var(--accent); font: 10px var(--mono); letter-spacing: .12em; }
-.import-local { width: 100%; margin: 15px 0; }
-.import-web { border-top: 1px solid var(--line); padding-top: 13px; }
+.import-local { width: 100%; min-height: 42px; margin: 9px 0; }
+.import-web { border-top: 1px solid var(--line); padding-top: 10px; }
 .import-web label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 650; }
 .import-field { display: flex; gap: 7px; }
 .import-field input { width: 100%; min-width: 0; padding: 7px 9px; border: 1px solid #3c4045; border-radius: 7px; background: #101113; color: var(--text); font-size: 13px; }
 #import-link-hint { margin: 7px 0 16px; color: var(--muted); font-size: 11px; }
-#import-results { max-height: 245px; overflow: auto; list-style: none; padding: 0; margin: 6px 0 0; }
+
 #import-results:empty, .import-message:empty { display: none; }
-#import-results li { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding: 7px 2px; }
 .result-text { min-width: 0; }
 .result-text strong { display: block; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#import-results button { flex: none; }
 .import-message { margin: 8px 0 0; }
 #import-error { color: #ff9ba4; }
 @media (min-width: 1100px) { .pad { min-height: 58px; } .waveform { height: 143px; } .studio-grid > section, .sequence-panel { padding: 15px; } }
@@ -275,7 +273,7 @@ dialog kbd { border: 1px solid #494b53; color: var(--accent); border-radius: 4px
 #import-dialog { max-height: 85vh; overflow-y: auto; }
 
 .result-actions { display: flex; align-items: center; gap: 4px; }
-.result-actions button[aria-pressed="true"] { color: var(--accent); border-color: #53663a; }
+.result-actions button[aria-expanded="true"] { color: var(--accent); border-color: var(--accent-edge); background: var(--selected); }
 
 /* The performance surface is its own page. Banks and the transport stay in the same place. */
 .studio-nav { display: flex; align-items: stretch; justify-content: space-between; gap: 9px; margin: 13px 0 10px; }
@@ -721,11 +719,11 @@ footer strong { color: var(--text); }
 .wave-times input { width: 62px; }
 #edit-fade-ms { width: 55px; color: var(--text); padding: 4px; font: 11px var(--mono); background: var(--inset); border: 1px solid var(--line); border-radius: 4px; }
 
-.clip-preview { margin: 9px 0; border: 1px solid var(--line); background: var(--inset); border-radius: 6px; padding: 8px; }
-.clip-preview-head, .clip-markers { display: flex; align-items: center; gap: 5px; justify-content: space-between; }
-.clip-preview-head strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
-.clip-preview button { min-height: 31px; padding-inline: 6px; }
-.clip-preview audio { width: 100%; height: 36px; display: block; margin: 7px 0; }
+.clip-preview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; background: var(--inset); border-radius: 6px; padding: 8px; }
+.clip-transport, .clip-markers { display: flex; align-items: center; gap: 5px; justify-content: space-between; }
+.clip-preview audio { flex: 1; width: 0; min-width: 0; height: 40px; display: block; }
+.clip-preview .icon-button { flex: none; width: 40px; min-height: 40px; }
+.clip-transport:has(audio[hidden]) { order: 1; }
 .clip-markers { flex-wrap: wrap; justify-content: flex-start; margin: 5px 0; }
 .clip-markers label { font-size: 11px; }
 .clip-markers input { width: 58px; min-width: 0; padding: 3px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; font: 11px var(--mono); }
@@ -1246,23 +1244,25 @@ dialog:has(.dialog-scroll-anchor)::-webkit-scrollbar { display: none; }
 #find-sample.find-launch:hover { border-color: var(--accent); }
 #import-dialog { max-height: min(90dvh, 800px); }
 #import-dialog.find-dialog { border-color: var(--accent-edge); }
+#import-dialog { scroll-padding-block-start: 70px; }
+#import-dialog .import-heading { position: sticky; top: 0; z-index: 3; background-color: var(--panel); }
 .find-dialog .import-target { color: color-mix(in srgb, var(--accent) 55%, var(--text)); }
 .find-dialog .import-heading {
   padding: 10px; border-radius: 8px;
   background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 14%, var(--panel)), var(--panel));
 }
-.find-modes { display: grid; grid-template-columns: 1fr 1.42fr; }
+.find-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .find-modes button { white-space: normal; min-height: 42px; padding: 4px 6px; }
-.find-recording { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 8px 12px; margin-top: 12px; }
+.find-recording { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 6px 10px; margin-top: 8px; }
 .find-recording > details { grid-column: 1 / -1; margin: 0; }
 .find-recording > .import-message { margin: 0; }
 #live-start {
-  width: 112px; height: 112px; padding: 8px; flex-direction: column; gap: 6px; font-size: 12px;
-  text-align: center; white-space: normal; text-transform: uppercase; letter-spacing: .04em;
+  min-height: 42px; padding-inline: 9px; gap: 6px; font-size: 12px;
+  text-align: center; white-space: normal;
   color: color-mix(in srgb, #c1334a 48%, var(--text));
   border-color: #ac5764; background: color-mix(in srgb, #d04d63 18%, var(--panel));
 }
-#live-start svg { width: 34px; height: 34px; }
+#live-start svg { width: 16px; height: 16px; }
 #live-start[aria-pressed="true"] { border-color: #ff838f; color: #ffd7da; background: #692d3a; }
 .find-folder { margin: 8px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--inset); }
 .find-folder > summary { cursor: pointer; font-weight: 650; font-size: 13px; padding: 10px; }
@@ -1270,13 +1270,16 @@ dialog:has(.dialog-scroll-anchor)::-webkit-scrollbar { display: none; }
 .find-folder > :not(summary) { margin-inline: 9px; }
 .find-folder form { margin-bottom: 8px; }
 #import-factory { margin: 0 0 12px; }
-.sample-results { list-style: none; padding: 0; margin: 0; }
-.sample-results li {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 8px; padding: 6px 2px; border-top: 1px solid var(--line);
+.sample-results { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; list-style: none; padding: 0; margin: 8px 0 0; }
+.sample-result {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px;
+  border: 1px solid var(--line); border-radius: 7px; background: var(--panel);
 }
+.sample-result:has(> .clip-preview) { border-color: var(--accent-edge); }
+.sample-result .result-text strong { white-space: normal; overflow-wrap: anywhere; }
+.sample-result .result-actions button { min-width: 0; min-height: 40px; flex: 1; }
+.sample-result:has(> .clip-preview audio:not([hidden])) .result-open-editor { display: none; }
 .sample-results small { color: var(--muted); font-size: 10px; }
-#import-results { max-height: none; }
 .clip-destinations { display: flex; flex-wrap: wrap; gap: 6px; }
 .clip-destinations button { flex: 1; min-height: 40px; padding-inline: 6px; }
 .video-external-link { display: inline-block; padding: 8px 0; font-size: 12px; }
@@ -1287,12 +1290,6 @@ dialog:has(.dialog-scroll-anchor)::-webkit-scrollbar { display: none; }
 #pad-tool-hint { color: var(--muted); font-size: 11px; }
 .pad-actions-list { display: grid; gap: 7px; margin-top: 12px; }
 .pad-actions-list button { min-height: 44px; }
-
-/* Make catalog actions clear and easy to tap on narrow screens. */
-#import-results li.online-result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
-.online-result .result-text strong { white-space: normal; overflow-wrap: anywhere; }
-.online-result .result-actions { width: 100%; }
-.online-result .result-actions button { min-width: 0; min-height: 40px; flex: 1; }
 
 .sample-preview-controls { align-items: center; column-gap: 10px; row-gap: 7px; margin-block: 8px; }
 .sample-editor-main .sample-preview-controls {

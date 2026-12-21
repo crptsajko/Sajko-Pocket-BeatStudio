@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.43-background.1">
-  <script type="module" src="studio.js?v=0.14.43-background.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.44-import.1">
+  <script type="module" src="studio.js?v=0.14.44-import.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -617,8 +617,8 @@
     <div class="dialog-heading import-heading"><div><p class="import-target" id="import-target"></p><h2 id="import-title" tabindex="-1">Import sample</h2></div><form method="dialog"><button type="submit" class="icon-button" aria-label="Close" data-icon="close"></button></form></div>
     <div id="find-tools" hidden>
       <div class="find-modes" role="group" aria-label="Sample sources">
-        <button class="secondary" type="button" id="find-library">Sample Library</button>
-        <button class="secondary" type="button" id="find-youtube">Download from YouTube</button>
+        <button class="secondary" type="button" id="find-library">Sample library</button>
+        <button class="secondary" type="button" id="find-youtube">YouTube</button>
       </div>
       <div id="youtube-panel" hidden>
         <p class="import-message">Preview a video here and record audio from playback that allows capture.</p>
@@ -661,7 +661,7 @@
         </details>
       </section>
     </div>
-    <button type="button" class="secondary import-local" id="import-local"><span data-icon="upload"></span> Choose a file from your device</button>
+    <button type="button" class="secondary import-local" id="import-local"><span data-icon="upload"></span> Choose audio file</button>
     <p id="import-progress" class="import-message" role="status"></p>
     <p id="import-error" class="import-message" role="alert"></p>
     <div class="import-web" id="sample-library">
@@ -670,22 +670,13 @@
         <div id="import-folders"></div>
       </details>
       <form id="import-search-form">
-        <label for="import-query">Find samples on Commons &amp; Openverse</label>
+        <label for="import-query">Search Commons &amp; Openverse</label>
         <div class="import-field"><input type="search" id="import-query" placeholder="Try ‘drum’, ‘bass’, or ‘rain’" required maxlength="80" autocomplete="off"><button type="submit" class="secondary">Search</button></div>
       </form>
       <p id="import-search-status" class="import-message" role="status"></p>
-      <section class="clip-preview" id="clip-preview" aria-label="Sample preview and destination" tabindex="-1" hidden>
-        <div class="clip-preview-head"><strong id="clip-title"></strong><button type="button" class="secondary" id="clip-close" aria-label="Close preview">Close</button></div>
-        <audio id="clip-player" controls preload="auto" aria-label="Sample preview"></audio>
-        <div class="clip-destinations">
-          <button type="button" class="secondary" id="clip-pad" disabled>Send to pad</button>
-          <button type="button" class="export" id="clip-edit" disabled>Send to Sample Editor</button>
-        </div>
-        <p id="clip-status" class="import-message" role="status"></p>
-      </section>
       <ul id="import-results" class="sample-results" aria-label="Matching sounds"></ul>
       <details class="find-folder import-link-options" id="import-link-options">
-        <summary>Import from a direct link</summary>
+        <summary>Use an audio link</summary>
         <form id="import-link-form" novalidate>
           <label for="import-url">Audio file URL</label>
           <div class="import-field"><input type="url" id="import-url" placeholder="https://example.com/beat.wav" autocomplete="off" spellcheck="false" aria-describedby="import-link-hint"><button type="submit" class="export" id="import-download">Load audio</button></div>
@@ -693,6 +684,17 @@
         </form>
       </details>
     </div>
+    <section class="clip-preview" id="clip-preview" aria-label="Sample preview" hidden>
+      <div class="clip-transport">
+        <audio id="clip-player" controls preload="auto" aria-label="Sample preview"></audio>
+        <button type="button" class="icon-button" id="clip-close" aria-label="Close preview" title="Close preview"><span data-icon="close"></span></button>
+      </div>
+      <p id="clip-status" class="import-message" role="status"></p>
+      <div class="clip-destinations">
+        <button type="button" class="secondary" id="clip-pad" disabled>Send to pad</button>
+        <button type="button" class="export" id="clip-edit" disabled>Open in editor</button>
+      </div>
+    </section>
   </dialog>
   <dialog id="interface-size-dialog" aria-labelledby="interface-size-title">
     <div class="dialog-heading"><h2 id="interface-size-title">Interface size</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close interface size" data-icon="close"></button></form></div>
@@ -834,7 +836,7 @@
           <p>The meter button next to the metronome opens <strong>Rhythm &amp; metronome</strong>: time signature, straight or triplet grid, click volume and count-in. Settings can restrict the count-in to recording. Changing the grid does not delete notes outside the visible positions.</p>
         </details>
         <details><summary>04 · Samples: import, recording and editing</summary>
-          <p>Select a pad, then use <strong>More → Import to pad</strong> or <strong>Record to pad</strong>. Import accepts device files, direct audio links, and Commons and Openverse results. Import Sample also offers YouTube search and shared-tab recording; availability depends on the platform and permissions.</p>
+          <p>Select a pad, then use <strong>More → Import to pad</strong> or <strong>Record to pad</strong>. Import accepts device files, direct audio links, and Commons and Openverse results. Preview opens a player under the selected result. Import Sample also offers YouTube search and shared-tab recording; availability depends on the platform and permissions.</p>
           <p>Drag the <strong>IN/OUT</strong> handles to set the trim. In Pads, tap the waveform to loop the trim, then tap it again or use the main Stop button. Use − / + to zoom, scissors to fit the trim, and the double arrow to show the full waveform. When zoomed in, use the scroll bar at the top of the waveform. <strong>Open Sample Editor</strong> sits below the waveform. In <strong>Sample Editor</strong>, Import, Mic and Import Sample open a working sample without taking a pad. Use <strong>Assign to pad</strong> for the trimmed sample (Gate), or <strong>Chop options</strong> to cut it. Crop, Normalize, Fade in/out and Undo edit are in Edit options. Reverse, Note loop, RePitch fit and Choke group change how the sample plays. The editor has its own preview transport: its Stop does not stop the project. Tap estimates the preview BPM; use <strong>Apply BPM to project</strong> to copy it to the project.</p>
           <p>In <strong>Edit options</strong>, enter the loop’s <strong>Source BPM</strong> (or try <strong>Estimate BPM</strong>). Select the loop with IN/OUT and press <strong>Fit to project BPM → free pad</strong>. A new sample is rendered at the project tempo without repitching. The original is kept. Use a source BPM between half and twice the project BPM.</p>
           <p><strong>Separate stems</strong> splits the selected trim into drums, bass, vocals and other. The first run downloads a model; you can prepare WAV files or send the stems to four empty pads.</p>
@@ -934,7 +936,7 @@
         <p>Przycisk metrum obok metronomu otwiera <strong>Rhythm &amp; metronome</strong>: metrum, siatka prosta lub triolowa, głośność kliku i count-in. W Settings możesz ograniczyć count-in do nagrywania. Zmiana siatki nie usuwa nut spoza widocznych pozycji.</p>
       </details>
       <details><summary>04 · Sample: import, nagranie i edycja</summary>
-        <p>Wybierz pad, a potem <strong>More → Import to pad</strong> lub <strong>Record to pad</strong>. Import przyjmuje pliki z urządzenia, bezpośrednie linki audio oraz wyniki Commons i Openverse. Import Sample udostępnia też wyszukiwanie YouTube i nagrywanie udostępnionej karty; dostępność zależy od systemu i uprawnień.</p>
+        <p>Wybierz pad, a potem <strong>More → Import to pad</strong> lub <strong>Record to pad</strong>. Import przyjmuje pliki z urządzenia, bezpośrednie linki audio oraz wyniki Commons i Openverse. Preview otwiera odtwarzacz pod wybranym wynikiem. Import Sample udostępnia też wyszukiwanie YouTube i nagrywanie udostępnionej karty; dostępność zależy od systemu i uprawnień.</p>
         <p>Przeciągnij uchwyty <strong>IN/OUT</strong>, aby ustalić fragment. W Pads dotknij fali, aby zapętlić fragment. Dotknij jej ponownie lub użyj głównego Stop. Przyciskami − / + powiększysz falę, nożyczkami dopasujesz widok do fragmentu, a strzałką w obie strony pokażesz całość. Po powiększeniu użyj paska u góry fali do przewijania. <strong>Open Sample Editor</strong> znajduje się pod falą. W <strong>Sample Editor</strong> Import, Mic i Import Sample otwierają próbkę roboczą bez zajmowania pada. <strong>Assign to pad</strong> wysyła przyciętą próbkę w trybie Gate. Opcje Edit udostępniają Crop, Normalize, Fade in/out i Undo edit; Reverse, Note loop, RePitch fit oraz Choke group zmieniają sposób grania sampla. Edytor ma własny transport odsłuchu: jego Stop nie zatrzymuje projektu. Tap wyznacza BPM odsłuchu, a <strong>Apply BPM to project</strong> przenosi je do projektu.</p>
         <p>W <strong>Edit options</strong> wpisz oryginalne <strong>Source BPM</strong> pętli lub użyj <strong>Estimate BPM</strong>. Wyznacz pętlę uchwytami IN/OUT i naciśnij <strong>Fit to project BPM → free pad</strong>. Apka zapisze nową próbkę w tempie projektu z zachowaniem wysokości dźwięku. Oryginał zostanie. Tempo źródła może wynosić od połowy do dwukrotności tempa projektu.</p>
         <p><strong>Separate stems</strong> dzieli zaznaczony fragment na drums, bass, vocals i other. Pierwsze uruchomienie pobiera model; można przygotować WAV-y lub wysłać stemsy na cztery wolne pady.</p>
