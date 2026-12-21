@@ -3,7 +3,7 @@ import { padLabel } from './banks.js';
 import { connectFinder } from './finder.js?v=sample-transport.1';
 import { MAX_BYTES, decodeRemote, downloadSample, searchCommonsPage, searchOpenversePage } from './sample-import.js?v=search-pages.1';
 
-export function connectImporter({ currentTarget, selectedPad, folders, onLoad, announce }) {
+export function connectImporter({ onOpen, currentTarget, selectedPad, folders, onLoad, announce }) {
   const $ = (id) => document.getElementById(id);
   const dialog = $('import-dialog');
   const results = $('import-results');
@@ -244,6 +244,7 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
     dialogTitle.textContent = find ? 'Import Sample' : target === null ? 'Import to editor' : 'Import to pad';
     finder.reset();
     if (find) dialog.querySelectorAll('details').forEach((section) => { section.open = false; });
+    onOpen?.();
     dialog.showModal();
     dialog.scrollTop = 0;
     (find && !mic ? dialogTitle : $(mic ? 'live-start' : 'import-local')).focus({ preventScroll: true });

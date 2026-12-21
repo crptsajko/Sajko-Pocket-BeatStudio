@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.52-beats.1">
-  <script type="module" src="studio.js?v=0.14.52-beats.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.53-loop.1">
+  <script type="module" src="studio.js?v=0.14.53-loop.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -242,6 +242,7 @@
           <button type="button" id="play" class="icon-button play transport-key" aria-label="Play" title="Play / Pause (Space)"><span data-icon="play" aria-hidden="true"></span><span id="play-label" aria-hidden="true">Play</span></button>
           <button type="button" id="stop" class="icon-button transport-key" aria-label="Stop" title="Stop and return to the beginning"><span data-icon="stop" aria-hidden="true"></span><span aria-hidden="true">Stop</span></button>
           <button type="button" id="record" class="icon-button record transport-key" aria-label="Record pads" aria-pressed="false" title="Record into the selected destination"><span data-icon="record" aria-hidden="true"></span><span aria-hidden="true">Record</span></button>
+          <button type="button" id="transport-loop" class="icon-button transport-key" aria-pressed="true" title="Repeat the pattern or song"><span data-icon="loop" aria-hidden="true"></span><span>Loop</span></button>
         </div>
         <div class="transport-capture" role="group" aria-label="Recording settings">
           <label class="record-destination">Record to <select id="record-destination" title="Auto follows the selected Sequence view; Pads records regular hits to Steps">

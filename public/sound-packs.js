@@ -60,7 +60,7 @@ export function bankPackParts(pack) {
   }));
 }
 
-export function connectSoundPacks({ $, factory, curated = [], preview, install, installPack, getSelected, getBank, resetKit, announce, padName, targetVersion }) {
+export function connectSoundPacks({ onOpen, $, factory, curated = [], preview, install, installPack, getSelected, getBank, resetKit, announce, padName, targetVersion }) {
   const dialog = $('sound-packs-dialog');
   const input = $('pack-files');
   const list = $('sound-packs-list');
@@ -395,6 +395,7 @@ export function connectSoundPacks({ $, factory, curated = [], preview, install, 
     finally { opening = false; }
     status.textContent = message;
     render();
+    onOpen?.();
     dialog.showModal();
   });
   dialog.addEventListener('close', () => {

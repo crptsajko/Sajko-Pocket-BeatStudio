@@ -22,7 +22,7 @@ export async function stemInput(sample, trim, mono) {
   return { left, right, mono };
 }
 
-export function connectStems({ $, getSample, getPad, getTrim, preview, install, emptyPads }) {
+export function connectStems({ onOpen, $, getSample, getPad, getTrim, preview, install, emptyPads }) {
   const dialog = $('stem-dialog');
   const run = $('stem-run');
   const cancel = $('stem-cancel');
@@ -74,6 +74,7 @@ export function connectStems({ $, getSample, getPad, getTrim, preview, install, 
     source = { sample, pad: getPad(), trim: { ...getTrim() } };
     show([]);
     status.textContent = sample.name + ' · up to 30 seconds of the selected trim.';
+    onOpen?.();
     dialog.showModal();
   });
   dialog.addEventListener('close', () => { stop(); stopPreview(); show([]); source = null; });

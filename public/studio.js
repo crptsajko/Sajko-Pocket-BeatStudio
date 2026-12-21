@@ -8,8 +8,8 @@ import { curatedFolders, curatedSoundPacks } from './curated-library.js?v=3';
 import { makeDemoProject } from './demo-project.js?v=credits.1';
 import { connectAppearance, padInk, themeColors } from './appearance.js?v=pixel.1';
 import { connectMidi } from './midi.js';
-import { connectSoundPacks } from './sound-packs.js?v=kitlist.1';
-import { connectStems } from './stem-ui.js?v=sajko.1';
+import { connectSoundPacks } from './sound-packs.js?v=preview.2';
+import { connectStems } from './stem-ui.js?v=preview.2';
 import { connectPreferences } from './studio-preferences.js?v=performance.1';
 import { connectGuide } from './guide.js?v=guide.1';
 import { BANKS, BANK_SIZE, bankOf, padSlots, padLabel } from './banks.js';
@@ -24,9 +24,9 @@ import { connectProjectSetup } from './project-setup.js?v=sajko.1';
 import { createProjectHistory } from './project-history.js?v=pad-tools.1';
 import { serializeSaves } from './save-queue.js';
 import { openStorage, migrateProject, readProject, writeProject } from './storage.js?v=sample-workflow.1';
-import { createTransport } from './transport.js?v=take.1';
+import { createTransport } from './transport.js?v=loop.1';
 import { createTapTempo } from './tap-tempo.js';
-import { connectImporter } from './import-dialog.js?v=search-pages.1';
+import { connectImporter } from './import-dialog.js?v=preview.2';
 import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=groove.1';
 import { analyzeSample, extractSlice } from './sample-analysis.js?v=groove.1';
 import { freeSlicePads } from './slice-roll.js?v=beats.1';
@@ -251,6 +251,8 @@ async function initializeStudio() {
   }, (pad, active) => {
     if (bankOf(pad) === bank) padButtons[pad % BANK_SIZE].classList.toggle('sustaining', active);
   }, {
+    loop: () => $('transport-loop').getAttribute('aria-pressed') === 'true',
+    onEnd: () => { running = false; updatePlay(); if (recording) finishRecording(); },
     latency: preferences.latency,
     countIn: () => !preferences.recordCountIn,
     onVoice: trackVoice,
@@ -329,6 +331,7 @@ async function initializeStudio() {
       transport.releaseRepeat();
       stopSamplePreview();
     }
+    if (next === 'sample' && page !== 'sample') stopForPreview();
     if (page === 'sample' && next !== page) {
       stopSamplePreview();
       chopper.close();
@@ -1750,6 +1753,13 @@ async function initializeStudio() {
     updatePlay();
     if (reset && recording) finishRecording();
   }
+  function stopForPreview() {
+    if (running || starting || recording) halt(true);
+  }
+  $('transport-loop').addEventListener('click', (event) => {
+    const button = event.currentTarget;
+    button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+  });
   function finishRecording() {
     noteRecorder.finish();
     recording = false;
@@ -1870,7 +1880,9 @@ async function initializeStudio() {
     updateSamplePreview();
   }
   async function playSamplePreview(once = false) {
-    if (samplePreviewPlaying || !editorSample()) return;
+    if (!editorSample()) return;
+    if (page === 'sample') stopForPreview();
+    if (samplePreviewPlaying) return;
     chopper.stopPlayback();
     const request = ++samplePreviewRequest;
     samplePreviewPlaying = true;
@@ -2138,7 +2150,7 @@ async function initializeStudio() {
     waveformFraction,
     tempo: () => project.bpm,
     beatsPerBar: () => rhythmFor(project).ticks / TICKS_PER_QUARTER,
-    playTrim: () => { stopSamplePreview(); return auditionEditor({ ...editorSettings(), reverse: false, pitch: 0, fitBeats: 0 }); },
+    playTrim: () => { stopForPreview(); stopSamplePreview(); return auditionEditor({ ...editorSettings(), reverse: false, pitch: 0, fitBeats: 0 }); },
     onAudioError: audioError,
     onAssignMode: () => {
       $('editor-pad-picker').open = true;
@@ -2148,7 +2160,7 @@ async function initializeStudio() {
       $('levels-mode').value = 'off';
       updatePads();
     },
-    audition: (region, loop, ended) => { stopSamplePreview(); return transport.auditionSlice(selected, region, loop, ended, showingDraft() ? project.draft : undefined); },
+    audition: (region, loop, ended) => { stopForPreview(); stopSamplePreview(); return transport.auditionSlice(selected, region, loop, ended, showingDraft() ? project.draft : undefined); },
     stopAudition: transport.stopSlice,
     applyTempo: (bpm) => {
       tapTempo.reset();
@@ -2247,7 +2259,7 @@ async function initializeStudio() {
     return { release() { source.stop(); } };
   }
 
-  connectStems({ $, getSample: editorSample, getPad: editorSource, getTrim: editorSettings, preview: previewSample,
+  connectStems({ $, onOpen: stopForPreview, getSample: editorSample, getPad: editorSource, getTrim: editorSettings, preview: previewSample,
     emptyPads: (source) => [bankOf(source), ...BANKS.map((_, i) => i).filter((i) => i !== bankOf(source))]
       .flatMap(padSlots).filter((pad) => !hasSound(pad)),
     install(entries) {
@@ -2255,7 +2267,7 @@ async function initializeStudio() {
       announce('Loaded stems onto ' + entries.map(({ pad }) => padLabel(pad)).join(', ') + '.');
     },
   });
-  connectSoundPacks({ $, preview: previewSample, getSelected: () => selected, getBank: () => bank,
+  connectSoundPacks({ $, onOpen: stopForPreview, preview: previewSample, getSelected: () => selected, getBank: () => bank,
     resetKit: () => { $('kit-select').value = project.kits[bank]; }, announce,
     targetVersion: (pad) => [project.samples[pad], project.kits[bankOf(pad)], JSON.stringify(project.settings[pad])],
     curated: curatedSoundPacks(),
@@ -2350,6 +2362,7 @@ async function initializeStudio() {
   });
 
   connectImporter({
+    onOpen: stopForPreview,
     currentTarget: () => page === 'sample' ? null : selected,
     selectedPad: () => selected,
     folders: [curatedFolders(), ...sampleFolders(library)],
