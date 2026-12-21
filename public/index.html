@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.39-zoom.1">
-  <script type="module" src="studio.js?v=0.14.39-zoom.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.40-rotate.1">
+  <script type="module" src="studio.js?v=0.14.40-rotate.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -314,6 +314,12 @@
     </section>
 
     <section class="panel sequence-panel" id="sequence-page" aria-labelledby="sequence-title" hidden>
+      <div class="rotate-hint">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <rect x="7.5" y="3" width="9" height="18" rx="2"/><path d="M11 18h2"/>
+        </svg>
+        <span>Rotate your phone for more room</span>
+      </div>
       <div class="sequence-actions">
         <button type="button" class="secondary" id="sequence-sample">Sample</button>
         <button type="button" class="secondary" id="sequence-chop">Chop</button>
@@ -461,6 +467,12 @@
       </div></div>
     </section>
     <section class="panel mixer-page" id="faders-page" aria-labelledby="faders-title" hidden>
+      <div class="rotate-hint">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <rect x="7.5" y="3" width="9" height="18" rx="2"/><path d="M11 18h2"/>
+        </svg>
+        <span>Rotate your phone for more room</span>
+      </div>
       <header class="panel-heading"><div class="panel-title"><span class="section-icon" data-icon="volume"></span><div><h2 id="faders-title">Mixer</h2><p id="fader-bank"></p></div></div><div class="mixer-heading-actions"><button class="secondary" id="fader-master-effects" type="button">Master FX</button><button class="secondary" id="fader-resample" type="button">Resample to pad</button></div></header>
       <p class="panel-foot">Double-click or double-tap a slider to reset it.</p>
       <div class="fader-navigation">
@@ -475,6 +487,12 @@
       </div>
     </section>
     <section class="panel mixer-page" id="effects-page" aria-labelledby="effects-title" hidden>
+      <div class="rotate-hint">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <rect x="7.5" y="3" width="9" height="18" rx="2"/><path d="M11 18h2"/>
+        </svg>
+        <span>Rotate your phone for more room</span>
+      </div>
       <header class="panel-heading"><div class="panel-title"><span class="section-icon" data-icon="wave"></span><div><h2 id="effects-title" tabindex="-1">Effects</h2><p>Per pad or on the whole mix</p></div></div><div class="mixer-heading-actions"><button class="secondary" id="effects-back" type="button">← Mixer</button><button class="secondary" id="resample" type="button">Resample to pad</button></div></header>
       <div class="fx-target"><button type="button" id="fx-pad" class="secondary" aria-pressed="true">Selected pad</button><button type="button" class="secondary" id="fx-master" aria-pressed="false">Master</button><output id="fx-target-name"></output></div>
       <div class="fx-grid">

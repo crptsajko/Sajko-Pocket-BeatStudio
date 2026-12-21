@@ -1771,3 +1771,47 @@ dialog { max-width: min(calc(430px * var(--window-size-scale)), calc((100vw - 28
 }
 .sequence-panel #slice-roll-grid.is-sized { --seq-ruler: 108px; }
 .sequence-panel .seq-grid.is-sized :is(.step, .song-clip, .piano-key, .seq-track) { min-height: 0; overflow: hidden; }
+
+.rotate-hint { display: none; }
+@media (max-width: 600px) and (orientation: portrait) {
+  .rotate-hint {
+    position: fixed;
+    inset-inline: 0;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    margin-inline: auto;
+    padding: 6px 12px;
+    border: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--case) 88%, transparent);
+    color: var(--text);
+    font-size: 12px;
+    pointer-events: none;
+    animation: rotate-hint-fade 4s ease both;
+  }
+  .rotate-hint svg {
+    flex: none;
+    width: 19px;
+    height: 19px;
+    color: var(--accent);
+    animation: rotate-hint-phone 1.4s ease-in-out 2;
+  }
+}
+@keyframes rotate-hint-fade {
+  0% { opacity: 0; }
+  8%, 76% { opacity: .96; }
+  100% { opacity: 0; visibility: hidden; }
+}
+@keyframes rotate-hint-phone {
+  0%, 20%, 100% { transform: rotate(0deg); }
+  65%, 80% { transform: rotate(90deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rotate-hint { animation-timing-function: steps(1, end); }
+  .rotate-hint svg { animation: none; }
+}
