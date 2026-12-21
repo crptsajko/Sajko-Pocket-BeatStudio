@@ -3,7 +3,7 @@ import { bindRollPresses } from './performance-recording.js';
 import { BANKS, padLabel, padSlots } from './banks.js';
 import { notesAt, patternLength, visibleNotesByBar } from './song.js?v=perf.1';
 import { noteTicks, rhythmFor } from './rhythm.js';
-import { appendBeatRuler, barsInView, bindGridArrows, revealCell } from './sequence-grid.js';
+import { appendBeatRuler, stepWindow, bindGridArrows, revealCell } from './sequence-grid.js';
 
 // Muted/cleared pads may still be used by an existing pattern. Keep those slots reserved.
 export function freeSlicePads(project, preferredBank, sourcePad, hasSound, count) {
@@ -99,7 +99,10 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
     const pads = source === 'bank' ? padSlots(activeBank()).filter(hasSound).map((pad) => ({ pad })) :
       groups.get(source).pads.sort((a, b) => a.index - b.index);
 
-    const bars = barsInView(project, pattern, bar, Number($('slices-view').querySelector('[data-view-bars]').value));
+    const view = $('slices-view');
+    const { bars, columns } = stepWindow(project, pattern, bar, rhythm,
+      Number(view.querySelector('[data-view-bars]').value), Number(view.querySelector('[data-view-beats]').value));
+    const stepsByBar = new Map(bars.map((visibleBar) => [visibleBar, columns.filter((column) => column.bar === visibleBar)]));
     const barEvents = visibleNotesByBar(project, pattern, bars, rhythm, (note) => note.sliceRoll);
     for (const [visibleBar, notes] of barEvents) {
       const lanes = new Map(pads.map(({ pad }) => [pad, []]));
@@ -129,7 +132,7 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
 
     const focus = grid.contains(document.activeElement) ? document.activeElement.dataset : {};
     const content = document.createDocumentFragment();
-    appendBeatRuler(content, rhythm, 'Slice', 'sliceStep', bars);
+    appendBeatRuler(content, rhythm, 'Slice', 'sliceStep', bars, columns.length);
     for (const { pad, index } of pads) {
       const label = index === undefined ? padLabel(pad) : 'Cut ' + String(index + 1).padStart(2, '0');
       const preview = document.createElement('button');
@@ -142,7 +145,7 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
       content.append(preview);
       for (const visibleBar of bars) {
       const lane = barEvents.get(visibleBar).get(pad).slice().reverse();
-      for (const [step, { tick, group }] of rhythm.steps.entries()) {
+      for (const { step, tick, group } of stepsByBar.get(visibleBar)) {
         const end = Math.min(tick + rhythm.division, rhythm.ticks);
         const event = lane.find((entry) => entry.tick < end && entry.tick + noteTicks(entry.note) > tick);
         const head = event && event.tick >= tick;
@@ -233,7 +236,7 @@ export function connectSliceRoll({ project, getName, hasSound, getSample, peaksF
       (tool === 'draw' ? 'Tap to add or remove a cut. Use Select to move it or resize its right edge.' :
         'Use Select to drag a note or its right edge. A quarter note is 12 ticks. Longer notes loop the cut.') :
       'No sounds in this bank. In Sample Editor, add markers and choose Send cuts to Slice Roll.';
-    grid.style.setProperty('--step-count', rhythm.steps.length * bars.length);
+    grid.style.setProperty('--step-count', columns.length);
     grid.replaceChildren(content);
     if (focus.sliceCell) grid.querySelector('[data-slice-cell="' + focus.sliceCell + '"][data-bar="' + focus.bar + '"]')?.focus({ preventScroll: true });
     if (focus.previewSlice) grid.querySelector('[data-preview-slice="' + focus.previewSlice + '"]')?.focus({ preventScroll: true });

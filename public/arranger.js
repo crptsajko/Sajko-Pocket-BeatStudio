@@ -1,11 +1,11 @@
 import { appendNoteWave, appendSongPreview } from './clip-preview.js';
 import { bindRollPresses } from './performance-recording.js';
 import { rhythmFor, noteTicks, TRIPLET } from './rhythm.js';
-import { connectSliceRoll } from './slice-roll.js?v=perf.1';
+import { connectSliceRoll } from './slice-roll.js?v=beats.1';
 import { padSlots, padLabel } from './banks.js';
 import { BARS, LANES, blankNotes, notesAt, patternLength, visibleNotesByBar } from './song.js?v=perf.1';
 import { clamp, PATTERNS } from './audio.js?v=groove.1';
-import { appendBeatRuler, barsInView, bindGridArrows, moveSongBlock, revealCell, songBlocks } from './sequence-grid.js';
+import { appendBeatRuler, stepWindow, bindGridArrows, moveSongBlock, revealCell, songBlocks } from './sequence-grid.js';
 
 const KEYS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const color = (index) => 'var(--pad-' + (index + 1) + ')';
@@ -379,8 +379,11 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
     showNoteSelection(context);
     const focused = piano.contains(document.activeElement) ? document.activeElement.dataset : {};
     const content = document.createDocumentFragment();
-    const bars = barsInView(project, context.pattern, context.bar, Number($('piano-view').querySelector('[data-view-bars]').value));
-    appendBeatRuler(content, rhythm, 'Pitch', 'pianoStep', bars);
+    const view = $('piano-view');
+    const { bars, columns } = stepWindow(project, context.pattern, context.bar, rhythm,
+      Number(view.querySelector('[data-view-bars]').value), Number(view.querySelector('[data-view-beats]').value));
+    const stepsByBar = new Map(bars.map((bar) => [bar, columns.filter((column) => column.bar === bar)]));
+    appendBeatRuler(content, rhythm, 'Pitch', 'pianoStep', bars, columns.length);
     const recorded = visibleNotesByBar(project, context.pattern, bars, rhythm,
       (note) => note.pad === context.pad && !note.sliceRoll);
     for (let key = context.octave + 11; key >= context.octave; key--) {
@@ -393,7 +396,7 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
       for (const bar of bars) {
       const entries = recorded.get(bar).filter(({ note }) => note.key === key).map(({ note, ...position }) => ({ ...position, entry: note }));
       const map = rhythm.steps.map(({ tick }) => noteUnder(entries, tick, tick + rhythm.division));
-      for (const [step, { tick, group }] of rhythm.steps.entries()) {
+      for (const { step, tick, group } of stepsByBar.get(bar)) {
         const cell = document.createElement('button');
         cell.type = 'button';
         cell.className = 'step piano-note' + (group % 2 ? ' alt' : '');
@@ -462,7 +465,7 @@ export function connectArranger({ project, getName, hasSound, getSample, peaksFo
       }
       }
     }
-    piano.style.setProperty('--step-count', rhythm.steps.length * bars.length);
+    piano.style.setProperty('--step-count', columns.length);
     piano.replaceChildren(content);
     if (focused.noteCell) piano.querySelector('[data-note-cell="' + focused.noteCell + '"][data-bar="' + focused.bar + '"]')?.focus({ preventScroll: true });
     if (focused.playKey) piano.querySelector('[data-play-key="' + focused.playKey + '"]')?.focus({ preventScroll: true });

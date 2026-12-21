@@ -1,4 +1,4 @@
-import { connectSequenceZoom } from './sequence-zoom.js?v=steps.1';
+import { connectSequenceZoom } from './sequence-zoom.js?v=beats.1';
 import { clearStepEvents, sliceNotesInStep, stepHasEvent } from './step-slices.js';
 import { captureDuration, createFreeRecording, createNoteRecorder, recordingTarget } from './performance-recording.js?v=take.1';
 import { renderStretchedSample } from './time-stretch.js';
@@ -29,8 +29,8 @@ import { createTapTempo } from './tap-tempo.js';
 import { connectImporter } from './import-dialog.js?v=search-pages.1';
 import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=groove.1';
 import { analyzeSample, extractSlice } from './sample-analysis.js?v=groove.1';
-import { freeSlicePads } from './slice-roll.js?v=record.1';
-import { connectArranger } from './arranger.js?v=perf.1';
+import { freeSlicePads } from './slice-roll.js?v=beats.1';
+import { connectArranger } from './arranger.js?v=beats.1';
 import { appendBeatRuler, barsInView, bindGridArrows, fillSteps, revealCell, stepWindow } from './sequence-grid.js';
 import { createKitLibrary, kits, sampleFolders } from './kits.js?v=credits.1';
 import { bindDialogScroll } from './dialog-scroll.js?v=rail.1';

@@ -32,7 +32,7 @@ export function connectSequenceZoom(root = document, storage) {
       if (saved && Number.isFinite(saved.width) && Number.isFinite(saved.row) &&
           (saved.height === null || Number.isFinite(saved.height))) {
         current = { width: bound(saved.width, LIMITS.width), row: bound(saved.row, LIMITS.row),
-          height: saved.height === null ? null : bound(saved.height, LIMITS.height), bars: [1, 2, 4, 8].includes(saved.bars) ? saved.bars : 1, beats: [4, 8, 16, 18, 32].includes(saved.beats) ? saved.beats : 0 };
+          height: saved.height === null ? null : bound(saved.height, LIMITS.height), bars: [1, 2, 4, 8].includes(saved.bars) ? saved.bars : 1, beats: [4, 8, 16, 18, 32, 64].includes(saved.beats) ? saved.beats : 0 };
       }
     } catch { /* Keep the default view if storage is unavailable. */ }
 

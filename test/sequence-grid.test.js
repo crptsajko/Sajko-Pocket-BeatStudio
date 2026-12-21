@@ -46,3 +46,29 @@ test('beat window cuts the final bar and fill stays inside it', () => {
   const triplets = stepWindow(project, 0, 0, rhythmFor({ meter: '6/8', grid: 'triplet' }), 1, 2);
   assert.deepEqual(fillSteps(triplets.columns, 'beat').map(({ tick }) => tick), [0, 20]);
 });
+
+
+test('64 beat views reach 16 bars in 4/4 without extending the pattern', () => {
+  const project = { patternLengths: [16] };
+  const rhythm = rhythmFor(project);
+  const full = stepWindow(project, 0, 0, rhythm, 1, 64);
+  assert.equal(full.bars.length, 16);
+  assert.equal(full.columns.length, 256);
+  assert.equal(full.columns.at(-1).bar, 15);
+  assert.equal(full.columns.at(-1).step, 15);
+  const end = stepWindow(project, 0, 14, rhythm, 1, 64);
+  assert.equal(end.bars.length, 2);
+  assert.equal(end.columns.length, 32);
+  assert.equal(project.patternLengths[0], 16);
+});
+
+test('beat windows end at the requested beat in irregular and compound meters', () => {
+  const project = { patternLengths: [40] };
+  const irregular = stepWindow(project, 0, 0, rhythmFor({ meter: '7/8' }), 1, 4);
+  assert.equal(irregular.bars.length, 2);
+  assert.equal(irregular.columns.length, 18);
+  assert.deepEqual([irregular.columns.at(-1).bar, irregular.columns.at(-1).step], [1, 3]);
+  const compound = stepWindow(project, 0, 0, rhythmFor({ meter: '6/8' }), 1, 64);
+  assert.equal(compound.bars.length, 32);
+  assert.equal(compound.columns.length, 384);
+});
