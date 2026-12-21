@@ -405,6 +405,12 @@ public final class MainActivity extends Activity {
         super.onPause();
     }
 
+    @Override protected void onStop() {
+        super.onStop();
+        if (web != null) web.evaluateJavascript(
+                "window.dispatchEvent(new Event('sajo-android-background'));", null);
+    }
+
     private void toast(String message) { Toast.makeText(this, message, Toast.LENGTH_SHORT).show(); }
 
     private static WebResourceResponse error(int code, String message) {

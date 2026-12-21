@@ -55,6 +55,8 @@ async function initializeStudio() {
   for (const item of document.querySelectorAll('[data-icon]')) item.innerHTML = icon(item.dataset.icon);
   connectAppearance();
   const preferences = connectPreferences($);
+  const androidApp = Boolean(window.SajoFiles);
+  $('pref-stopOnHide').closest('label').hidden = androidApp;
   connectGuide();
 
   const projectId = new URLSearchParams(location.search).get('project');
@@ -143,6 +145,7 @@ async function initializeStudio() {
       }
     });
     document.addEventListener('visibilitychange', () => { if (document.hidden && previewTransport) stopDemo(); });
+    if (androidApp) window.addEventListener('sajo-android-background', stopDemo);
     window.addEventListener('pagehide', stopDemo);
     await showProjectMenu(db, undefined, createProject);
     return;
@@ -299,10 +302,6 @@ async function initializeStudio() {
     files.closeMenu();
     announce(await save() ? 'Project saved on this device.' : 'Could not save your changes on this device.');
   });
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') void save();
-  });
-
   function button(className, name, handle) {
     const node = document.createElement('button');
     node.type = 'button';
@@ -1963,12 +1962,20 @@ async function initializeStudio() {
     noteRecorder.finish();
     transport.releaseHeld();
   });
+  function stopInBackground() {
+    halt(true);
+    void save();
+  }
+  if (androidApp) window.addEventListener('sajo-android-background', stopInBackground);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
+    if (!document.hidden) return;
+    if (androidApp || preferences.stopOnHide) {
+      stopInBackground();
+    } else {
       stopSamplePreview();
       noteRecorder.finish();
       transport.releaseHeld();
-      if (preferences.stopOnHide) halt(true);
+      void save();
     }
   });
 

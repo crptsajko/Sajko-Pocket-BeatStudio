@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.42-clips.1">
-  <script type="module" src="studio.js?v=0.14.42-clips.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.43-background.1">
+  <script type="module" src="studio.js?v=0.14.43-background.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -733,7 +733,7 @@
         <label><input type="checkbox" id="pref-previewSteps"> Audition newly added steps</label>
         <label><input type="checkbox" id="pref-recordCountIn"> Count-in only when recording</label>
         <label><input type="checkbox" id="pref-keyboardPads"> Play pads from the computer keyboard</label>
-        <label><input type="checkbox" id="pref-stopOnHide"> Stop playback when the app is hidden</label>
+        <label><input type="checkbox" id="pref-stopOnHide"> Stop playback when the browser tab is hidden</label>
         <label>Pad response <select id="pref-latency"><option value="interactive">Fast</option><option value="balanced">Balanced</option><option value="playback">Stable</option></select></label>
         <small>Applies when the studio is reopened. Actual latency depends on the tablet and audio output.</small>
       </fieldset>
@@ -880,7 +880,7 @@
           <p>An .spbm file contains the project and its used samples, but not the whole local Sound packs library. Back it up before deleting the app or browser data.</p>
         </details>
         <details><summary>11 · MIDI, settings and keyboard shortcuts</summary>
-          <p><strong>Settings → Studio settings</strong> includes appearance, step audition, count-in, pad response, keyboard pads, and stop when hidden. Pad response changes apply after reopening the studio. Themes and custom colors are under <strong>Settings → Theme &amp; colors</strong>. Under <strong>Settings → Interface size</strong>, use the separate sliders for icons, buttons, pads and windows. Changes are saved on this device; Reset sizes restores the defaults. Pad width stays within the screen while larger settings increase height. Dialogs close with X or by tapping outside; scroll the content to see more.</p>
+          <p><strong>Settings → Studio settings</strong> includes appearance, step audition, count-in, pad response, keyboard pads, and a browser option to stop when the tab is hidden. On Android, playback stops when you leave the app or lock the screen. Tap Play to start again. Pad response changes apply after reopening the studio. Themes and custom colors are under <strong>Settings → Theme &amp; colors</strong>. Under <strong>Settings → Interface size</strong>, use the separate sliders for icons, buttons, pads and windows. Changes are saved on this device; Reset sizes restores the defaults. Pad width stays within the screen while larger settings increase height. Dialogs close with X or by tapping outside; scroll the content to see more.</p>
           <p>In MIDI, connect a controller, choose the current pad bank or pitched notes on the selected pad, and optionally follow the incoming BPM clock. MIDI Learn maps a CC to level, pan, pitch, effects or Master. Android also supports Bluetooth MIDI scanning.</p>
           <p>On Pads, use <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> / <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> / <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> / <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd> to play pads; <kbd>Space</kbd> starts or pauses the sequencer. Use <kbd>Ctrl</kbd> (or <kbd>⌘</kbd> on Mac) + <kbd>Z</kbd> to undo and <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> or <kbd>Ctrl</kbd> + <kbd>Y</kbd> to redo outside text fields. Typing in fields does not trigger pads.</p>
         </details>
@@ -980,7 +980,7 @@
         <p>Plik .spbm zawiera projekt i użyte sample, lecz nie całą lokalną bibliotekę Sound packs. Zrób jego kopię przed usunięciem aplikacji lub danych przeglądarki.</p>
       </details>
       <details><summary>11 · MIDI, ustawienia i skróty klawiatury</summary>
-        <p><strong>Settings → Studio settings</strong> zawiera wygląd, odsłuch nowych kroków, count-in, reakcję padów, klawisze padów, i zatrzymanie po ukryciu. Zmiana Pad response działa po ponownym otwarciu studia. Motywy i własne kolory są w <strong>Settings → Theme &amp; colors</strong>. W <strong>Settings → Interface size</strong> osobnymi suwakami ustawisz wielkość ikon, przycisków, padów i okien. Zmiany zapisują się na urządzeniu, a Reset sizes przywraca wartości początkowe. Szerokość padów mieści się w ekranie, a większy rozmiar zwiększa ich wysokość. Okna zamkniesz przez X lub dotknięcie tła; przewiń ich zawartość, aby zobaczyć więcej.</p>
+        <p><strong>Settings → Studio settings</strong> zawiera wygląd, odsłuch nowych kroków, count-in, reakcję padów, klawisze padów oraz opcję zatrzymania po ukryciu karty przeglądarki. W aplikacji na Androida odtwarzanie zatrzymuje się po wyjściu z aplikacji lub zablokowaniu ekranu. Aby zagrać ponownie, naciśnij Play. Zmiana Pad response działa po ponownym otwarciu studia. Motywy i własne kolory są w <strong>Settings → Theme &amp; colors</strong>. W <strong>Settings → Interface size</strong> osobnymi suwakami ustawisz wielkość ikon, przycisków, padów i okien. Zmiany zapisują się na urządzeniu, a Reset sizes przywraca wartości początkowe. Szerokość padów mieści się w ekranie, a większy rozmiar zwiększa ich wysokość. Okna zamkniesz przez X lub dotknięcie tła; przewiń ich zawartość, aby zobaczyć więcej.</p>
         <p>W sekcji MIDI połącz kontroler, wybierz bank padów lub nuty wybranego pada i opcjonalnie śledzenie zegara BPM. MIDI Learn przypisuje kontroler CC do poziomu, panoramy, wysokości, efektów lub Mastera. Android obsługuje również skanowanie Bluetooth MIDI.</p>
         <p>Na ekranie Pads klawisze <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> / <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> / <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> / <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd> grają pady; <kbd>Space</kbd> uruchamia lub wstrzymuje sekwencer. <kbd>Ctrl</kbd> (lub <kbd>⌘</kbd> na Macu) + <kbd>Z</kbd> cofa, a <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> lub <kbd>Ctrl</kbd> + <kbd>Y</kbd> ponawia poza polami tekstowymi. Pisanie w polach nie uruchamia padów.</p>
       </details>
