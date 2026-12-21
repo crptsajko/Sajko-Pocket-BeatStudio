@@ -1,3 +1,4 @@
+import { createNoteRecorder, recordingTarget } from './performance-recording.js';
 import { renderStretchedSample } from './time-stretch.js';
 import { replacePatternGroove, setStepGroove, stepGroove } from './step-groove.js';
 import { cutSource, linkedUpdates } from './linked-cuts.js';
@@ -26,8 +27,8 @@ import { createTapTempo } from './tap-tempo.js';
 import { connectImporter } from './import-dialog.js?v=kitlist.1';
 import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=groove.1';
 import { analyzeSample, extractSlice } from './sample-analysis.js?v=groove.1';
-import { freeSlicePads } from './slice-roll.js';
-import { connectArranger } from './arranger.js?v=groove.1';
+import { freeSlicePads } from './slice-roll.js?v=record.1';
+import { connectArranger } from './arranger.js?v=record.1';
 import { appendBeatRuler, bindGridArrows, revealCell } from './sequence-grid.js';
 import { createKitLibrary, kits, sampleFolders } from './kits.js?v=credits.1';
 import { bindDialogScroll } from './dialog-scroll.js?v=rail.1';
@@ -179,6 +180,16 @@ async function initializeStudio() {
   const empty = { name: 'Empty pad', rate: 32000, channels: [new Float32Array(3200)] };
   let showTracks = false;
   let recording = false;
+  let recordingPaint;
+  const recordDestination = $('record-destination');
+  const noteRecorder = createNoteRecorder(project, () => {
+    queueSave();
+    if (page !== 'sequence' || recordingPaint !== undefined) return;
+    recordingPaint = requestAnimationFrame(() => {
+      recordingPaint = undefined;
+      if (page === 'sequence') arranger.render();
+    });
+  });
   let repeating = false;
   let levels = 'off';
   let monoPads = false;
@@ -229,7 +240,9 @@ async function initializeStudio() {
     countIn: () => !preferences.recordCountIn || recording,
     onVoice: trackVoice,
     onRepeat: ({ pad, tick, pattern, bar }) => {
-      if (pattern !== null) setHitAt(pattern, pad, tick, true, bar);
+      if (pattern !== null && recording) {
+        writePerformance('pads', { pad, pattern, bar, tick, ticks: rhythmFor(project).division });
+      }
       flashPad(pad);
     },
   });
@@ -512,7 +525,7 @@ async function initializeStudio() {
       node.addEventListener(eventName, (event) => {
         const pad = erasePointers.get(event.pointerId);
         erasePointers.delete(event.pointerId);
-        transport.release(event.pointerId);
+        releasePerformance(event.pointerId);
         if (eventName === 'pointerup' && pad !== undefined && page === 'pads') requestClearPad(pad);
       });
     }
@@ -715,18 +728,7 @@ async function initializeStudio() {
       if (!hasSound(selected)) { announce('Select a pad with a sound first.'); return; }
       const note = { pad: selected, key: levels === 'pitch' ? 52 + slot : 60,
         velocity: levels === 'velocity' ? Math.round(10 + slot * 6) : 100, ticks: 3, oneShot: true };
-      if (recording && running) {
-        const point = transport.recordStep();
-        if (point) {
-          const tick = rhythmFor(project).steps[point.step]?.tick;
-          if (tick !== undefined) {
-            const entries = notesAt(project, project.active, tick, point.bar);
-            const index = entries.findIndex((entry) => !entry.sliceRoll && entry.pad === selected && entry.key === note.key);
-            if (index < 0) entries.push(note); else entries[index] = note;
-            queueSave();
-          }
-        }
-      }
+      capturePerformance('levels', { ...note, token });
       void transport.audition(selected, settings(), note, pad).catch(audioError);
       flashPad(pad);
       return 'shot';
@@ -739,10 +741,10 @@ async function initializeStudio() {
     if (monoPads) transport.cutOtherLivePads(pad);
     const mode = padPlayMode(settings().playMode);
     const stopping = mode === 'toggle' && transport.live.toggled(pad);
-    if (!repeating && recording && running && !stopping) {
-      const point = transport.recordStep();
-      if (point && midiVelocity) recordMidiNote(pad, 60, midiVelocity, true, point);
-      else if (point) setHit(pad, point.step, true, point.bar);
+    if (!repeating && !stopping) {
+      capturePerformance(midiVelocity ? 'midi-pads' : 'pads', {
+        pad, token, velocity: midiVelocity || 100, oneShot: Boolean(midiVelocity),
+      });
     }
     const solo = project.settings.some((item) => item.solo);
     if (!channelAudible(project.settings, pad, solo) || project.master === 0 || project.settings[pad].volume === 0) {
@@ -1617,6 +1619,7 @@ async function initializeStudio() {
     }
   }
   function halt(reset) {
+    noteRecorder.finish();
     transportRequest++;
     starting = false;
     chopper.stopPlayback();
@@ -1631,10 +1634,11 @@ async function initializeStudio() {
     else void start();
   }
   function toggleRecord() {
-    if (arranger.isSong()) { announce('Select Steps or Piano Roll to record into a pattern.'); return; }
+    if (arranger.isSong()) { announce('Leave Song to record into a pattern.'); return; }
     recording = !recording;
     $('record').setAttribute('aria-pressed', recording);
     if (recording) void start();
+    else noteRecorder.finish();
   }
   $('play').addEventListener('click', togglePlay);
   $('stop').addEventListener('click', () => halt(true));
@@ -1903,11 +1907,15 @@ async function initializeStudio() {
     }
   });
 
-  document.addEventListener('keyup', (event) => transport.release(keyToken(event)));
-  window.addEventListener('blur', () => transport.releaseHeld());
+  document.addEventListener('keyup', (event) => releasePerformance(keyToken(event)));
+  window.addEventListener('blur', () => {
+    noteRecorder.finish();
+    transport.releaseHeld();
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       stopSamplePreview();
+      noteRecorder.finish();
       transport.releaseHeld();
       if (preferences.stopOnHide) halt(true);
     }
@@ -1934,6 +1942,7 @@ async function initializeStudio() {
       if (next === 'steps') requestAnimationFrame(markPlayhead);
     },
     listen: (note) => void transport.audition(note.pad, project.settings[note.pad], note).catch(audioError),
+    perform: playRollInput,
   });
 
   const mixer = connectMixer({
@@ -2120,40 +2129,48 @@ async function initializeStudio() {
     },
   });
 
-  function recordMidiNote(pad, key, velocity, oneShot, point = transport.recordStep()) {
-    if (!running || !recording || !point) return;
+  function writePerformance(source, { pad, key = 60, velocity = 100, pattern, bar, tick, token, oneShot, ticks }) {
+    const target = recordingTarget(recordDestination.value, source);
+    if (target === 'steps') setHitAt(pattern, pad, tick, true, bar);
+    else noteRecorder.press({ target, pad, key, velocity, pattern, bar, tick, token, ticks,
+      oneShot: recordDestination.value === 'auto' && oneShot });
+  }
+
+  function capturePerformance(source, note) {
+    if (!recording || !running) return;
+    const point = transport.recordStep();
+    if (!point) return;
     const tick = rhythmFor(project).steps[point.step]?.tick;
-    if (tick === undefined) return;
-    const row = notesAt(project, project.active, tick, point.bar);
-    const note = { pad, key, velocity, ticks: 3, ...(oneShot ? { oneShot } : {}) };
-    const old = row.findIndex((item) => !item.sliceRoll && item.pad === pad && item.key === key);
-    if (old >= 0) row[old] = note;
-    else row.push(note);
-    queueSave();
-    return note;
+    if (tick !== undefined) writePerformance(source, { ...note, pattern: project.active, bar: point.bar, tick });
+  }
+
+  function releasePerformance(token) {
+    noteRecorder.release(token);
+    transport.release(token);
+  }
+
+  function playRollInput(note, source) {
+    if (!recording || recordingTarget(recordDestination.value, source) !== source || !hasSound(note.pad)) return;
+    const token = Symbol();
+    capturePerformance(source, { ...note, token });
+    void transport.live.press(note.pad, 'hold', token, { ...note, oneShot: true }).catch(audioError);
+    return () => releasePerformance(token);
   }
 
   connectMidi({ $,
     onPad(slot, velocity) {
       const token = Symbol();
       strike(bank * BANK_SIZE + slot, token, velocity);
-      return () => transport.release(token);
+      return () => releasePerformance(token);
     },
     onKey(key, velocity) {
       const pad = selected;
       if (!hasSound(pad)) return;
-      const note = recordMidiNote(pad, key, velocity, false);
-      const start = performance.now();
       const token = Symbol();
+      capturePerformance('piano', { pad, key, velocity, token });
       void transport.live.press(pad, 'hold', token, { pad, key, velocity, oneShot: true }).catch(audioError);
       flashPad(pad);
-      return () => {
-        transport.release(token);
-        if (note) {
-          note.ticks = clamp(Math.round((performance.now() - start) * project.bpm * TICKS_PER_QUARTER / 60000), 1, 64);
-          queueSave();
-        }
-      };
+      return () => releasePerformance(token);
     },
     onControl(name, fraction) {
       const input = name === 'master' ? $('master') : $('pad-fx-knobs').querySelector('input[name="' + name + '"]');

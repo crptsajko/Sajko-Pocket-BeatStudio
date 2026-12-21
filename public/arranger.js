@@ -1,5 +1,6 @@
+import { bindRollPresses } from './performance-recording.js';
 import { rhythmFor, noteTicks, TRIPLET } from './rhythm.js';
-import { connectSliceRoll } from './slice-roll.js?v=groove.1';
+import { connectSliceRoll } from './slice-roll.js?v=record.1';
 import { padSlots, padLabel } from './banks.js';
 import { BARS, LANES, blankNotes, notesAt, patternLength } from './song.js?v=groove.1';
 import { clamp, PATTERNS } from './audio.js?v=groove.1';
@@ -9,18 +10,23 @@ const KEYS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A�
 const color = (index) => 'var(--pad-' + (index + 1) + ')';
 const noteLabel = (note) => KEYS[note % 12] + (Math.floor(note / 12) - 1);
 
-export function connectArranger({ project, getName, hasSound, selectedPad, activeBank, selectPad, onChange, onMode, listen, editBar, announce, openSliceSource }) {
+export function connectArranger({ project, getName, hasSound, selectedPad, activeBank, selectPad, onChange, onMode, listen, perform, editBar, announce, openSliceSource }) {
   const $ = (id) => document.getElementById(id);
   const tabs = [...document.querySelectorAll('[data-mode]')];
   const timeline = $('song-grid');
   const piano = $('piano-grid');
   const palette = $('song-palette');
-  const slices = connectSliceRoll({ project, getName, hasSound, activeBank, editBar, listen, onChange, openSource: openSliceSource });
+  const slices = connectSliceRoll({ project, getName, hasSound, activeBank, editBar, listen, perform, onChange, openSource: openSliceSource });
   bindGridArrows(piano, 'note-key', 'piano-step');
+  bindRollPresses(piano, '[data-play-key]', (button) => ({
+    pad: selectedPad(), key: Number(button.dataset.playKey), velocity: 85,
+  }), (note) => perform(note, 'piano'), (note) => listen({ ...note, length: 4 }));
   bindGridArrows(timeline, 'lane', 'slot');
   let mode = 'steps';
   let pianoTool = 'draw';
   let selectedNote;
+  let pianoDrag;
+  let suppressPianoClick = false;
   let songBar = -1;
   let pianoStep = -1;
   let playingPatternBar = -1;
@@ -234,16 +240,18 @@ export function connectArranger({ project, getName, hasSound, selectedPad, activ
     return entries;
   }
 
-  function noteUnder(entries, tick) {
+  function noteUnder(entries, tick, end) {
     for (let i = entries.length - 1; i >= 0; i--) {
       const event = entries[i];
-      if (event.tick === tick || (event.tick < tick && event.tick + noteTicks(event.entry) > tick)) return event;
+      if (event.tick < end && event.tick + noteTicks(event.entry) > tick) return event;
     }
   }
 
   function selectNote(context, key, note) {
     selectedNote = { ...context, key, tick: note.tick };
-    const length = noteTicks(note.entry) / rhythmFor(project).division;
+    const rhythm = rhythmFor(project);
+    $('piano-start-step').value = Math.floor(note.tick / rhythm.division) + 1;
+    const length = noteTicks(note.entry) / rhythm.division;
     const select = $('piano-length');
     select.querySelector('[data-exact]')?.remove();
     if (![...select.options].some((option) => option.value === String(length))) {
@@ -258,15 +266,16 @@ export function connectArranger({ project, getName, hasSound, selectedPad, activ
   function showNoteSelection(context) {
     if (selectedNote && Object.keys(context).some((key) => context[key] !== selectedNote[key])) selectedNote = undefined;
     const note = selectedNote && noteAt(context, selectedNote.key, selectedNote.tick).entry;
-    $('piano-apply').disabled = !note;
+    $('piano-start-step').max = rhythmFor(project).steps.length;
+    $('piano-start-step').disabled = $('piano-apply').disabled = !note;
+    $('piano-snap').disabled = !note || selectedNote.tick % rhythmFor(project).division === 0;
     $('piano-selection').value = note ? noteLabel(note.key) + ' · velocity ' + note.velocity :
       pianoTool === 'erase' ? 'Tap any part of a note to erase it.' :
-      pianoTool === 'select' ? 'Tap a note to edit its length or velocity.' : 'Tap a step to draw a note.';
+      pianoTool === 'select' ? 'Tap a note to edit it. Drag to move, or drag its right edge to resize.' : 'Tap a step to draw a note.';
   }
 
-  function setNote(context, key, tick, changeOnly = false) {
+  function setNote(context, key, tick) {
     const { entry, index, notes } = noteAt(context, key, tick);
-    if (changeOnly && !entry) return;
     const rhythm = rhythmFor(project);
     const length = $('piano-length').value;
     const ticks = Math.min(rhythm.ticks - tick, length === 'bar' ? rhythm.ticks : Math.max(1, Math.round(Number(length) * rhythm.division)));
@@ -279,14 +288,84 @@ export function connectArranger({ project, getName, hasSound, selectedPad, activ
     onChange();
   }
 
+  function changePianoNote(from, key, tick, length, velocity, resize) {
+    const old = noteAt(from, from.key, from.tick);
+    if (!old.entry) return;
+    const target = noteAt(from, key, tick);
+    if (target.entry && target.entry !== old.entry) {
+      announce('There is already a note at that pitch and step.');
+      return;
+    }
+    const ticks = clamp(length, 1, rhythmFor(project).ticks - tick);
+    const note = { ...old.entry, key, ticks, velocity };
+    if (resize || ticks !== noteTicks(old.entry)) delete note.oneShot;
+    if (target.entry === old.entry) old.notes[old.index] = note;
+    else {
+      old.notes.splice(old.index, 1);
+      target.notes.push(note);
+    }
+    selectNote(from, key, { entry: note, tick });
+    onChange();
+  }
+
+  const pianoCellAt = (event) => document.elementFromPoint(event.clientX, event.clientY)?.closest('#piano-grid [data-note-cell]');
+
+  function pianoDragTarget(event, drag) {
+    const { source, rhythm, resize, length, stepWidth, x, left, cellTick } = drag;
+    if (resize) return { key: source.key, tick: source.tick, length: clamp(
+      length + Math.round((event.clientX - x + left - piano.getBoundingClientRect().left) / stepWidth * rhythm.division),
+      1, rhythm.ticks - source.tick) };
+    const cell = pianoCellAt(event);
+    if (!cell) return;
+    const key = Number(cell.dataset.noteKey);
+    const destination = rhythm.steps[Number(cell.dataset.pianoStep)].tick;
+    const tick = destination === cellTick ? source.tick : rhythm.steps[clamp(
+      Math.floor(source.tick / rhythm.division) + (destination - cellTick) / rhythm.division,
+      0, rhythm.steps.length - 1)].tick;
+    return { key, tick, length: Math.min(length, rhythm.ticks - tick) };
+  }
+
+  piano.addEventListener('pointermove', (event) => {
+    const drag = pianoDrag;
+    if (drag?.id !== event.pointerId) return;
+    if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) >= 5) drag.moved = true;
+    if (!drag.moved) return;
+    const target = pianoDragTarget(event, drag);
+    for (const cell of piano.querySelectorAll('[data-note-cell]')) {
+      const tick = drag.rhythm.steps[Number(cell.dataset.pianoStep)].tick;
+      cell.classList.toggle('piano-drag-ghost', Boolean(target && Number(cell.dataset.noteKey) === target.key &&
+        tick < target.tick + target.length && tick + drag.rhythm.division > target.tick));
+    }
+    if (target) $('piano-selection').value = noteLabel(target.key) + ' · Step ' +
+      (Math.floor(target.tick / drag.rhythm.division) + 1) + ' · ' + target.length + ' ticks';
+  });
+
+  function finishPianoDrag(event) {
+    const drag = pianoDrag;
+    if (drag?.id !== event.pointerId) return;
+    pianoDrag = undefined;
+    if (piano.hasPointerCapture(event.pointerId)) piano.releasePointerCapture(event.pointerId);
+    if (event.type === 'pointerup') {
+      if (!drag.moved) selectNote(drag.source, drag.source.key, drag.event);
+      else {
+        const target = pianoDragTarget(event, drag);
+        if (target) changePianoNote(drag.source, target.key, target.tick, target.length, drag.event.entry.velocity, drag.resize);
+      }
+      suppressPianoClick = true;
+    }
+    renderPiano();
+  }
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) piano.addEventListener(type, finishPianoDrag);
+
   function renderPiano() {
+    if (pianoDrag) return;
     const context = pianoContext();
     const rhythm = rhythmFor(project);
     const choices = $('piano-pad');
     choices.replaceChildren(...padSlots(activeBank()).map((index) => new Option(padLabel(index) + ' · ' + getName(index), index)));
     choices.value = context.pad;
     showNoteSelection(context);
-    const focused = piano.contains(document.activeElement) ? document.activeElement.dataset.noteCell : undefined;
+    const focused = piano.contains(document.activeElement) ? document.activeElement.dataset : {};
     const content = document.createDocumentFragment();
     appendBeatRuler(content, rhythm, 'Pitch', 'pianoStep');
     for (let key = context.octave + 11; key >= context.octave; key--) {
@@ -294,10 +373,10 @@ export function connectArranger({ project, getName, hasSound, selectedPad, activ
       keyButton.type = 'button';
       keyButton.className = 'piano-key seq-track' + (noteLabel(key).includes('♯') ? ' black' : '');
       keyButton.textContent = noteLabel(key);
-      keyButton.addEventListener('click', () => listen({ pad: context.pad, key, velocity: 85, length: 4 }));
+      keyButton.dataset.playKey = key;
       content.append(keyButton);
       const entries = rowAt(context, key, rhythm);
-      const map = rhythm.steps.map(({ tick }) => noteUnder(entries, tick));
+      const map = rhythm.steps.map(({ tick }) => noteUnder(entries, tick, tick + rhythm.division));
       for (const [step, { tick, group }] of rhythm.steps.entries()) {
         const cell = document.createElement('button');
         cell.type = 'button';
@@ -314,11 +393,33 @@ export function connectArranger({ project, getName, hasSound, selectedPad, activ
           if (selectedNote?.key === key && selectedNote.tick === note.tick) cell.classList.add('seq-note-selected');
           if (starts) cell.textContent = noteLabel(key);
           cell.style.setProperty('--note-velocity', note.entry.velocity + '%');
+          if (pianoTool === 'select') {
+            const tail = note.tick + noteTicks(note.entry);
+            cell.classList.add('piano-draggable');
+            if (tail <= tick + rhythm.division) {
+              const grip = document.createElement('span');
+              grip.className = 'piano-resize';
+              grip.title = 'Drag to resize';
+              grip.style.setProperty('--note-end', (tail - tick) / rhythm.division * 100 + '%');
+              cell.append(grip);
+            }
+            cell.addEventListener('pointerdown', (event) => {
+              if (pianoDrag || event.button !== 0) return;
+              const width = cell.getBoundingClientRect().width;
+              pianoDrag = { source: { ...context, key, tick: note.tick }, event: note, rhythm,
+                cellTick: tick, length: noteTicks(note.entry), id: event.pointerId, x: event.clientX, y: event.clientY,
+                left: piano.getBoundingClientRect().left, resize: event.target.classList.contains('piano-resize'),
+                stepWidth: width + parseFloat(getComputedStyle(piano).columnGap) };
+              piano.setPointerCapture(event.pointerId);
+            });
+          }
         }
         cell.setAttribute('aria-label', noteLabel(key) + ', step ' + (step + 1) +
           (note ? ', velocity ' + note.entry.velocity : ''));
         cell.setAttribute('aria-pressed', Boolean(note));
-        cell.addEventListener('click', () => {
+        cell.addEventListener('pointerdown', () => { suppressPianoClick = false; });
+        cell.addEventListener('click', (event) => {
+          if (suppressPianoClick && event.detail !== 0) return;
           if (pianoTool === 'draw') setNote(context, key, tick);
           else if (note && pianoTool === 'select') selectNote(context, key, note);
           else if (note && pianoTool === 'erase') {
@@ -334,7 +435,8 @@ export function connectArranger({ project, getName, hasSound, selectedPad, activ
     }
     piano.style.setProperty('--step-count', rhythm.steps.length);
     piano.replaceChildren(content);
-    if (focused) piano.querySelector('[data-note-cell="' + focused + '"]')?.focus({ preventScroll: true });
+    if (focused.noteCell) piano.querySelector('[data-note-cell="' + focused.noteCell + '"]')?.focus({ preventScroll: true });
+    if (focused.playKey) piano.querySelector('[data-play-key="' + focused.playKey + '"]')?.focus({ preventScroll: true });
     paintPianoCursor();
   }
 
@@ -370,6 +472,7 @@ export function connectArranger({ project, getName, hasSound, selectedPad, activ
   tabs.forEach((tab) => tab.addEventListener('click', () => {
     const next = tab.dataset.mode;
     if (next === mode) return;
+    pianoDrag = undefined;
     onMode(next, mode);
     mode = next;
     tabs.forEach((button) => button.setAttribute('aria-pressed', button.dataset.mode === mode));
@@ -383,11 +486,31 @@ export function connectArranger({ project, getName, hasSound, selectedPad, activ
   pianoButtons.forEach((button) => button.addEventListener('click', () => {
     pianoTool = button.dataset.pianoTool;
     pianoButtons.forEach((item) => item.setAttribute('aria-pressed', item === button));
-    showNoteSelection(pianoContext());
+    renderPiano();
   }));
-  $('piano-apply').addEventListener('click', () => {
+  $('piano-snap').addEventListener('click', () => {
     if (!selectedNote) return;
-    setNote(pianoContext(), selectedNote.key, selectedNote.tick, true);
+    const rhythm = rhythmFor(project);
+    const current = noteAt(selectedNote, selectedNote.key, selectedNote.tick).entry;
+    if (!current) return;
+    const nearest = rhythm.steps.reduce((best, step) =>
+      Math.abs(step.tick - selectedNote.tick) < Math.abs(best.tick - selectedNote.tick) ? step : best);
+    changePianoNote(selectedNote, selectedNote.key, nearest.tick, noteTicks(current), current.velocity, false);
+    renderPiano();
+  });
+  $('piano-apply').addEventListener('click', () => {
+    if (!selectedNote || !$('piano-start-step').validity.valid || !$('piano-start-step').value) return;
+    const rhythm = rhythmFor(project);
+    const start = Number($('piano-start-step').value) - 1;
+    const step = rhythm.steps[start];
+    if (!step) return;
+    // Keeping the displayed step preserves a note recorded on a different grid.
+    const tick = Math.floor(selectedNote.tick / rhythm.division) === start ? selectedNote.tick : step.tick;
+    const value = $('piano-length').value;
+    const length = value === 'bar' ? rhythm.ticks - tick : Math.round(Number(value) * rhythm.division);
+    const velocity = clamp(Number($('piano-velocity').value) || 85, 1, 100);
+    const current = noteAt(selectedNote, selectedNote.key, selectedNote.tick).entry;
+    if (current) changePianoNote(selectedNote, selectedNote.key, tick, length, velocity, length !== noteTicks(current));
     renderPiano();
   });
   return { render, mark, openSlices(group) {

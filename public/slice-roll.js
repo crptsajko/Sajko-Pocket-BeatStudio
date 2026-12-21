@@ -1,3 +1,4 @@
+import { bindRollPresses } from './performance-recording.js';
 import { BANKS, padLabel, padSlots } from './banks.js';
 import { notesAt } from './song.js?v=groove.1';
 import { noteTicks, rhythmFor } from './rhythm.js';
@@ -40,7 +41,7 @@ export function editSliceNote(project, { pattern, bar, pad, tick, from, length, 
   return note;
 }
 
-export function connectSliceRoll({ project, getName, hasSound, activeBank, editBar, listen, onChange, openSource }) {
+export function connectSliceRoll({ project, getName, hasSound, activeBank, editBar, listen, perform, onChange, openSource }) {
   const $ = (id) => document.getElementById(id);
   const grid = $('slice-roll-grid');
   const sources = $('slice-roll-source');
@@ -61,6 +62,9 @@ export function connectSliceRoll({ project, getName, hasSound, activeBank, editB
   let playingStep = -1;
   let playingBar = -1;
   bindGridArrows(grid, 'slice-pad', 'slice-step');
+  bindRollPresses(grid, '[data-preview-slice]', (button) => ({
+    pad: Number(button.dataset.previewSlice), key: 60, velocity: 85, ticks: 12, sliceRoll: true,
+  }), ({ ticks, sliceRoll, ...note }) => perform(note, 'slices'), listen);
 
   function mark(step, bar) {
     playingStep = step;
@@ -113,7 +117,7 @@ export function connectSliceRoll({ project, getName, hasSound, activeBank, editB
       if (Number(length.value) > rhythm.ticks) length.value = rhythm.ticks;
     }
 
-    const focus = grid.contains(document.activeElement) ? document.activeElement.dataset.sliceCell : '';
+    const focus = grid.contains(document.activeElement) ? document.activeElement.dataset : {};
     const content = document.createDocumentFragment();
     appendBeatRuler(content, rhythm, 'Slice', 'sliceStep');
     for (const { pad, index } of pads) {
@@ -124,7 +128,7 @@ export function connectSliceRoll({ project, getName, hasSound, activeBank, editB
       preview.textContent = label;
       preview.title = getName(pad);
       preview.setAttribute('aria-label', 'Preview ' + label + ' · ' + getName(pad));
-      preview.addEventListener('click', () => listen({ pad, key: 60, velocity: 85, ticks: 12, sliceRoll: true }));
+      preview.dataset.previewSlice = pad;
       content.append(preview);
       const lane = events.get(pad).slice().reverse();
       for (const [step, { tick, group }] of rhythm.steps.entries()) {
@@ -209,7 +213,8 @@ export function connectSliceRoll({ project, getName, hasSound, activeBank, editB
       'No sounds in this bank. In Sample Editor, add markers and choose Send cuts to Slice Roll.';
     grid.style.setProperty('--step-count', rhythm.steps.length);
     grid.replaceChildren(content);
-    if (focus) grid.querySelector('[data-slice-cell="' + focus + '"]')?.focus({ preventScroll: true });
+    if (focus.sliceCell) grid.querySelector('[data-slice-cell="' + focus.sliceCell + '"]')?.focus({ preventScroll: true });
+    if (focus.previewSlice) grid.querySelector('[data-preview-slice="' + focus.previewSlice + '"]')?.focus({ preventScroll: true });
     mark(playingStep, playingBar);
   }
 

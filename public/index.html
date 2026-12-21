@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.36-groove.2">
-  <script type="module" src="studio.js?v=0.14.36-groove.2"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.37-record.1">
+  <script type="module" src="studio.js?v=0.14.37-record.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -81,7 +81,11 @@
       <div class="transport-buttons">
         <button type="button" id="play" class="icon-button play" aria-label="Play" title="Play / Pause (Space)" data-icon="play"></button>
         <button type="button" id="stop" class="icon-button" aria-label="Stop" title="Stop" data-icon="stop"></button>
-        <button type="button" id="record" class="icon-button record" aria-label="Record pads" aria-pressed="false" title="Record pad hits into the pattern" data-icon="record"></button>
+        <button type="button" id="record" class="icon-button record" aria-label="Record pads" aria-pressed="false" title="Record into the selected destination" data-icon="record"></button>
+        <label class="record-destination">Record to <select id="record-destination" title="Auto sends regular pads to Steps and 16 Levels or MIDI to Piano Roll">
+          <option value="auto">Auto</option><option value="steps">Steps</option>
+          <option value="piano">Piano Roll</option><option value="slices">Slice Roll</option>
+        </select></label>
       </div>
       <div class="tempo transport-group">
         <label class="transport-value"><span>TEMPO</span><span><input id="bpm" type="number" min="40" max="240" value="92" aria-label="Tempo in BPM"> <small>BPM</small></span></label>
@@ -356,8 +360,10 @@
           </div>
         </div>
         <div class="seq-note-tools piano-controls">
+          <label>Start step <input id="piano-start-step" type="number" min="1" value="1" disabled></label>
           <label>Length <select id="piano-length"><option value="1">1 step</option><option value="2">2 steps</option><option value="4" selected>4 steps</option><option value="8">8 steps</option><option value="bar">To bar end</option></select></label>
           <label>Velocity <input id="piano-velocity" type="number" min="1" max="100" value="85"></label>
+          <button type="button" id="piano-snap" class="secondary" disabled>Snap start</button>
           <button type="button" id="piano-apply" class="secondary" disabled>Apply to note</button>
           <output id="piano-selection" class="seq-hint">Draw a note or select one to edit it.</output>
         </div>
@@ -772,6 +778,7 @@
           <p>In <strong>Song</strong>, arrange patterns as blocks across up to 32 bars. Move shifts a block by dragging or two taps; Erase bar removes one bar. Follow playback scrolls the view with playback.</p>
         </details>
         <details><summary>07 · Tutorial: arrange sample cuts over drums in Slice Roll</summary>
+          <p>To record your performance, choose a destination under <strong>Record to</strong> next to the transport. Use <strong>Piano Roll</strong> for pitches or <strong>Slice Roll</strong> for a row per sound. Arm Record and play the pads, the piano keys or the cut names. Starts snap to the current grid and the note length follows your hold up to the end of the bar. In Piano Roll use <strong>Select</strong> to move a note or drag its right edge to resize. <strong>Snap start</strong> aligns a selected note recorded on a different grid.</p>
           <ol>
             <li>Start with drums in <strong>Pattern A</strong>, with 4/4 and a Straight grid. In <strong>Sample Editor</strong>, open <strong>Chop options</strong>, choose <strong>Equal slices</strong> and <strong>4</strong>, then tap <strong>Auto Chop</strong>. You can move the markers or use <strong>Listen</strong> to audition the cuts first.</li>
             <li>Tap <strong>Send cuts to Slice Roll</strong>. The app copies the cuts to free pads and opens <strong>Sequence → Slice Roll</strong> with their group selected in <strong>Sounds</strong>. It needs one free, unused pad per cut. If there isn’t room, try fewer cuts. The original sample and drum pattern stay in place.</li>
@@ -869,6 +876,7 @@
         <p>W <strong>Song</strong> układaj patterny jako bloki na osi do 32 taktów. Move przesuwa blok przeciągnięciem lub dwoma stuknięciami; Erase bar usuwa jeden takt. Follow playback przewija widok wraz z odtwarzaniem.</p>
       </details>
       <details><summary>07 · Tutorial: ułóż cięcia sampla pod perkusję w Slice Roll</summary>
+        <p>Żeby nagrać grę, wybierz cel w <strong>Record to</strong> obok transportu. <strong>Piano Roll</strong> zapisuje wysokości, a <strong>Slice Roll</strong> układa dźwięki w osobnych rzędach. Włącz Record i graj na padach, klawiszach pianina albo nazwach cięć. Początek nuty trafia na siatkę, a długość wynika z przytrzymania, do końca taktu. W Piano Roll wybierz <strong>Select</strong>, żeby przeciągnąć nutę lub zmienić długość jej prawą krawędzią. <strong>Snap start</strong> dopasowuje początek nuty zapisanej w innej siatce.</p>
         <ol>
           <li>Zacznij od perkusji w <strong>Pattern A</strong>, w metrum 4/4 i z siatką Straight. W <strong>Sample Editor</strong> otwórz <strong>Chop options</strong>, wybierz <strong>Equal slices</strong> i <strong>4</strong>, a potem <strong>Auto Chop</strong>. Możesz przesunąć markery lub odsłuchać cięcia w trybie <strong>Listen</strong>.</li>
           <li>Naciśnij <strong>Send cuts to Slice Roll</strong>. Apka skopiuje cięcia na wolne pady i otworzy <strong>Sequence → Slice Roll</strong> z grupą wybraną w polu <strong>Sounds</strong>. Każde cięcie potrzebuje wolnego, nieużywanego pada. Jeśli brakuje miejsca, wybierz mniej cięć. Oryginalny sampel i perkusja pozostają na miejscu.</li>
