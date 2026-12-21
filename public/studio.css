@@ -2005,3 +2005,16 @@ label:has(> input[type="checkbox"]:checked) {
 @media (orientation: landscape) and (max-height: 480px) {
   #studio-workspace > .transport { position: relative; }
 }
+
+.step-fill > summary { display: flex; cursor: pointer; list-style: none; }
+.step-fill > summary::-webkit-details-marker { display: none; }
+.step-fill > summary::after { content: '▾'; }
+.step-fill-options { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 5px; }
+@media (orientation: landscape) and (min-width: 640px) and (max-width: 1400px) {
+  .pads-panel #pads, #sequence-pads-slot #pads {
+    width: min(100%, calc(clamp(300px, 88dvh, 650px) * var(--pad-size-scale)));
+    margin-inline: auto;
+    height: auto;
+    aspect-ratio: 4 / 3;
+  }
+}

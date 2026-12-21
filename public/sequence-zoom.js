@@ -21,22 +21,24 @@ export function connectSequenceZoom(root = document, storage) {
     const grid = view.querySelector('.seq-grid');
     const scroll = view.querySelector('.seq-scroll');
     const bars = panel.querySelector('[data-view-bars]');
+    const beats = panel.querySelector('[data-view-beats]');
     const width = panel.querySelector('[data-size="width"]');
     const row = panel.querySelector('[data-size="row"]');
     const height = panel.querySelector('[data-size="height"]');
     const key = 'sajo-sequence-size-' + mode;
-    let current = { ...defaults, height: null, bars: 1 };
+    let current = { ...defaults, height: null, bars: 1, beats: 0 };
     try {
       const saved = JSON.parse(storage.getItem(key) || 'null');
       if (saved && Number.isFinite(saved.width) && Number.isFinite(saved.row) &&
           (saved.height === null || Number.isFinite(saved.height))) {
         current = { width: bound(saved.width, LIMITS.width), row: bound(saved.row, LIMITS.row),
-          height: saved.height === null ? null : bound(saved.height, LIMITS.height), bars: [1, 2, 4, 8].includes(saved.bars) ? saved.bars : 1 };
+          height: saved.height === null ? null : bound(saved.height, LIMITS.height), bars: [1, 2, 4, 8].includes(saved.bars) ? saved.bars : 1, beats: [4, 8, 16, 18, 32].includes(saved.beats) ? saved.beats : 0 };
       }
     } catch { /* Keep the default view if storage is unavailable. */ }
 
     function apply(save = true) {
-      if (bars) bars.value = current.bars;
+      if (bars) { bars.value = current.bars; bars.disabled = Boolean(current.beats); }
+      if (beats) beats.value = current.beats;
       grid.classList.toggle('is-sized', current.width !== defaults.width || current.row !== defaults.row);
       grid.style.setProperty('--seq-cell', current.width + 'px');
       grid.style.setProperty('--seq-row', current.row + 'px');
@@ -60,8 +62,13 @@ export function connectSequenceZoom(root = document, storage) {
       apply();
       grid.dispatchEvent(new CustomEvent('sequence-bars-change', { bubbles: true }));
     });
+    beats?.addEventListener('change', () => {
+      current.beats = Number(beats.value);
+      apply();
+      grid.dispatchEvent(new CustomEvent('sequence-bars-change', { bubbles: true }));
+    });
     panel.querySelector('[data-size-reset]').addEventListener('click', () => {
-      current = { ...defaults, height: null, bars: 1 };
+      current = { ...defaults, height: null, bars: 1, beats: 0 };
       apply();
       if (bars) grid.dispatchEvent(new CustomEvent('sequence-bars-change', { bubbles: true }));
     });

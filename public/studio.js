@@ -1,4 +1,4 @@
-import { connectSequenceZoom } from './sequence-zoom.js?v=bars.1';
+import { connectSequenceZoom } from './sequence-zoom.js?v=steps.1';
 import { clearStepEvents, sliceNotesInStep, stepHasEvent } from './step-slices.js';
 import { captureDuration, createFreeRecording, createNoteRecorder, recordingTarget } from './performance-recording.js?v=take.1';
 import { renderStretchedSample } from './time-stretch.js';
@@ -31,7 +31,7 @@ import { connectChopper, sliceChokeGroup } from './chop-editor.js?v=groove.1';
 import { analyzeSample, extractSlice } from './sample-analysis.js?v=groove.1';
 import { freeSlicePads } from './slice-roll.js?v=record.1';
 import { connectArranger } from './arranger.js?v=perf.1';
-import { appendBeatRuler, barsInView, bindGridArrows, revealCell } from './sequence-grid.js';
+import { appendBeatRuler, barsInView, bindGridArrows, fillSteps, revealCell, stepWindow } from './sequence-grid.js';
 import { createKitLibrary, kits, sampleFolders } from './kits.js?v=credits.1';
 import { bindDialogScroll } from './dialog-scroll.js?v=rail.1';
 import { bindDialogDismiss } from './dialog-dismiss.js';
@@ -238,8 +238,8 @@ async function initializeStudio() {
     playingBar = patternBar;
     $('count-status').textContent = count ? 'Count-in · ' + count : '';
     if (page === 'sequence' && bar < 0 && step >= 0 && $('seq-follow').checked && !arranger.isSong() &&
-        !barsInView(project, project.active, editBar,
-          Number(document.querySelector('.seq-view:not([hidden]) [data-view-bars]')?.value) || 1).includes(patternBar) &&
+        !($('steps-view').hidden ? barsInView(project, project.active, editBar,
+          Number(document.querySelector('.seq-view:not([hidden]) [data-view-bars]')?.value) || 1) : stepBars()).includes(patternBar) &&
         patternBar < patternLength(project, project.active)) {
       editBar = patternBar;
       renderBarControls();
@@ -1132,7 +1132,7 @@ async function initializeStudio() {
   });
   function togglePadWave() {
     if (samplePreviewPlaying) stopSamplePreview();
-    else void playSamplePreview();
+    else void playSamplePreview(true);
   }
   $('wave-minus').addEventListener('click', () => changeView(() => waveView.zoom(.5)));
   $('wave-plus').addEventListener('click', () => changeView(() => {
@@ -1472,9 +1472,28 @@ async function initializeStudio() {
     stroke = undefined;
   });
   grid.addEventListener('sequence-zoom-cancel', () => { stroke = undefined; });
-  function stepBars() {
-    return barsInView(project, project.active, editBar, Number(document.querySelector('#steps-view [data-view-bars]').value));
+  function visibleStepWindow() {
+    return stepWindow(project, project.active, editBar, rhythmFor(project),
+      Number(document.querySelector('#steps-view [data-view-bars]').value),
+      Number(document.querySelector('#steps-view [data-view-beats]').value));
   }
+  function stepBars() {
+    const beats = Number(document.querySelector('#steps-view [data-view-beats]').value);
+    return barsInView(project, project.active, editBar, beats ? Math.ceil(beats / rhythmFor(project).pulses.length) :
+      Number(document.querySelector('#steps-view [data-view-bars]').value));
+  }
+  for (const fill of document.querySelectorAll('[data-step-fill]')) fill.addEventListener('click', () => {
+    let count = 0;
+    for (const { bar, tick } of fillSteps(visibleStepWindow().columns, fill.dataset.stepFill)) {
+      if (stepHasEvent(project, project.active, bar, selected, tick)) continue;
+      writeHit(project, project.active, selected, tick, true, bar);
+      count++;
+    }
+    if (count) { queueSave(); renderGrid(); }
+    fill.closest('details').open = false;
+    fill.closest('details').querySelector('summary').focus();
+    announce(count ? 'Added ' + count + ' hits to ' + padLabel(selected) + '.' : 'Those steps are already filled.');
+  });
   grid.addEventListener('sequence-bars-change', () => renderGrid(true));
   function visibleTracks() {
     const pads = padSlots(bank);
@@ -1527,8 +1546,8 @@ async function initializeStudio() {
     const tracks = visibleTracks();
     if (grooveMode) showGrooveHit();
     const rhythm = rhythmFor(project);
-    const bars = stepBars();
-    grid.style.setProperty('--step-count', rhythm.steps.length * bars.length);
+    const { bars, columns } = visibleStepWindow();
+    grid.style.setProperty('--step-count', columns.length);
     if (!gridNeedsRebuild && String(tracks) === String(renderedTracks) && String(bars) === String(renderedBars)) {
       grid.querySelectorAll('.step').forEach((cell) => {
         paintStep(cell, Number(cell.dataset.pad), rhythm.steps[Number(cell.dataset.step)].tick);
@@ -1542,7 +1561,7 @@ async function initializeStudio() {
     renderedBars = bars;
     gridNeedsRebuild = false;
     const content = document.createDocumentFragment();
-    appendBeatRuler(content, rhythm, 'Pad / beat', 'step', bars);
+    appendBeatRuler(content, rhythm, 'Pad / beat', 'step', bars, columns.length);
     for (const pad of tracks) {
       const label = button('track-label', 'Select ' + getName(pad), () => selectPad(pad));
       label.dataset.track = pad;
@@ -1552,7 +1571,7 @@ async function initializeStudio() {
       label.firstElementChild.textContent = padLabel(pad);
       label.lastElementChild.textContent = getName(pad);
       content.append(label);
-      for (const bar of bars) for (let step = 0; step < rhythm.steps.length; step++) {
+      for (const { bar, step } of columns) {
         const stepButton = button('step' + (rhythm.steps[step].group % 2 ? ' alt' : ''), getName(pad) + ', bar ' + (bar + 1) + ', step ' + (step + 1), (event) => {
           if (ignoreStepClick && event.detail !== 0) return;
           if (grooveMode) {
@@ -1848,7 +1867,7 @@ async function initializeStudio() {
     samplePreviewPosition = undefined;
     updateSamplePreview();
   }
-  async function playSamplePreview() {
+  async function playSamplePreview(once = false) {
     if (samplePreviewPlaying || !editorSample()) return;
     chopper.stopPlayback();
     const request = ++samplePreviewRequest;
@@ -1858,7 +1877,7 @@ async function initializeStudio() {
       const previewSettings = { ...editorSettings(), previewStart: samplePreviewPosition };
       const context = await transport.ready();
       if (request !== samplePreviewRequest) return;
-      const voice = await auditionEditor(previewSettings, page === 'pads' || $('audition-loop').getAttribute('aria-pressed') === 'true',
+      const voice = await auditionEditor(previewSettings, !once && (page === 'pads' || $('audition-loop').getAttribute('aria-pressed') === 'true'),
         page === 'sample' ? samplePreviewBpm : undefined);
       if (request !== samplePreviewRequest) { voice?.release(); return; }
       if (!voice) { stopSamplePreview(); announce('No sound from this pad. Check its level, mute and solo.'); return; }
@@ -1868,7 +1887,7 @@ async function initializeStudio() {
       voice.onEnd(() => { if (request === samplePreviewRequest) stopSamplePreview(); });
     } catch (error) { if (request === samplePreviewRequest) { stopSamplePreview(); audioError(error); } }
   }
-  $('audition').addEventListener('click', playSamplePreview);
+  $('audition').addEventListener('click', () => void playSamplePreview());
   $('audition-pause').addEventListener('click', () => {
     if (!samplePreviewPlaying) return;
     samplePreviewPosition = samplePreviewVoice?.progress() ?? samplePreviewPosition ?? (editorSettings().reverse ? editorSettings().end : editorSettings().start);

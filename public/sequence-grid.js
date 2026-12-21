@@ -40,15 +40,35 @@ export function barsInView(project, pattern, start, requested) {
     (_, index) => start + index);
 }
 
-export function appendBeatRuler(fragment, rhythm, caption, stepData, bars = [0]) {
+export function stepWindow(project, pattern, start, rhythm, barCount, beats) {
+  const perBar = rhythm.pulses.length;
+  const bars = barsInView(project, pattern, start, beats ? Math.ceil(beats / perBar) : barCount);
+  const columns = bars.flatMap((bar, offset) => rhythm.steps.flatMap((cell, step) =>
+    !beats || offset * perBar + cell.group < beats ? [{ ...cell, bar, step }] : []));
+  return { bars, columns };
+}
+
+export function fillSteps(columns, preset) {
+  return columns.filter(({ step, group, bar }, index) => {
+    if (preset === 'alternate-bar') return step === 0 && (bar - columns[0].bar) % 2 === 0;
+    const firstInBeat = step === 0 || columns[index - 1]?.group !== group;
+    if (preset === 'beat') return firstInBeat;
+    if (preset === 'backbeat') return firstInBeat && group % 2 === 1;
+    return ['2', '4', '8'].includes(preset) && index % Number(preset) === 0;
+  });
+}
+
+export function appendBeatRuler(fragment, rhythm, caption, stepData, bars = [0], limit = bars.length * rhythm.steps.length) {
   const corner = document.createElement('span');
   corner.className = 'seq-corner seq-header-cell';
   corner.textContent = caption;
   fragment.append(corner);
   for (const [offset, bar] of bars.entries()) for (const { group, start, length } of beatBands(rhythm)) {
+    const index = offset * rhythm.steps.length + start;
+    if (index >= limit) continue;
     const band = document.createElement('span');
     band.className = 'seq-beat seq-header-cell';
-    band.style.gridColumn = (offset * rhythm.steps.length + start + 2) + ' / span ' + length;
+    band.style.gridColumn = (index + 2) + ' / span ' + Math.min(length, limit - index);
     band.textContent = group === 0 ? 'Bar ' + (bar + 1) + ' · Beat 1' : 'Beat ' + (group + 1);
     fragment.append(band);
   }
@@ -56,7 +76,9 @@ export function appendBeatRuler(fragment, rhythm, caption, stepData, bars = [0])
   spacer.className = 'seq-corner seq-step-corner seq-step-ruler';
   spacer.textContent = 'STEP';
   fragment.append(spacer);
-  for (const bar of bars) for (let step = 0; step < rhythm.steps.length; step++) {
+  for (let index = 0; index < limit; index++) {
+    const bar = bars[Math.floor(index / rhythm.steps.length)];
+    const step = index % rhythm.steps.length;
     const number = document.createElement('span');
     number.className = 'step-index seq-step-ruler' + (rhythm.steps[step].group % 2 ? ' alt' : '');
     number.dataset[stepData] = step;

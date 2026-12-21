@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rhythmFor } from '../public/rhythm.js';
-import { barsInView, beatBands, moveSongBlock, songBlocks } from '../public/sequence-grid.js';
+import { barsInView, beatBands, fillSteps, stepWindow, moveSongBlock, songBlocks } from '../public/sequence-grid.js';
 
 test('ruler groups irregular meter and triplets using the playable grid', () => {
   assert.deepEqual(beatBands(rhythmFor({ meter: '7/8', grid: 'triplet' })), [
@@ -34,4 +34,15 @@ test('the view starts at the edit bar and ends at the pattern boundary', () => {
   assert.deepEqual(barsInView(project, 1, 0, 8), [0]);
   assert.deepEqual(barsInView(project, 2, 8, 8), [8, 9, 10, 11, 12, 13, 14, 15]);
   assert.deepEqual(barsInView({}, 0, 0, 4), [0]);
+});
+
+test('beat window cuts the final bar and fill stays inside it', () => {
+  const project = { patternLengths: [8] };
+  const { columns } = stepWindow(project, 0, 1, rhythmFor(project), 1, 18);
+  assert.equal(columns.length, 72);
+  assert.deepEqual(columns.at(-1), { group: 1, tick: 21, beat: false, bar: 5, step: 7 });
+  assert.equal(fillSteps(columns, '2').length, 36);
+  assert.deepEqual(fillSteps(columns, 'alternate-bar').map(({ bar, tick }) => [bar, tick]), [[1, 0], [3, 0], [5, 0]]);
+  const triplets = stepWindow(project, 0, 0, rhythmFor({ meter: '6/8', grid: 'triplet' }), 1, 2);
+  assert.deepEqual(fillSteps(triplets.columns, 'beat').map(({ tick }) => tick), [0, 20]);
 });

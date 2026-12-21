@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.48-transport.1">
-  <script type="module" src="studio.js?v=0.14.48-transport.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.49-steps.1">
+  <script type="module" src="studio.js?v=0.14.49-steps.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -364,6 +364,7 @@
           <summary>View size</summary>
           <div class="view-size-controls" aria-label="Steps view size">
             <label>Bars shown <select data-view-bars aria-label="Steps bars shown"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option></select></label>
+            <label>Beats shown <select data-view-beats aria-label="Steps beats shown"><option value="0">Use Bars shown</option><option>4</option><option>8</option><option>16</option><option>18</option><option>32</option></select></label>
             <label>Column width <input type="range" min="24" max="128" step="1" data-size="width"><output></output></label>
             <label>Row height <input type="range" min="24" max="96" step="1" data-size="row"><output></output></label>
             <label>Max view height <input type="range" min="160" max="1000" step="10" data-size="height"><output></output></label>
@@ -378,6 +379,17 @@
           </div>
           <button type="button" id="step-groove" class="secondary" aria-pressed="false">Groove</button>
           <button type="button" id="show-tracks" class="secondary" aria-pressed="false">Show all 16 pads</button>
+          <details class="step-fill">
+            <summary class="secondary">Fill selected pad</summary>
+            <div class="step-fill-options" role="group" aria-label="Fill selected pad in visible range">
+              <button type="button" class="secondary" data-step-fill="2">Every 2 steps</button>
+              <button type="button" class="secondary" data-step-fill="4">Every 4 steps</button>
+              <button type="button" class="secondary" data-step-fill="8">Every 8 steps</button>
+              <button type="button" class="secondary" data-step-fill="beat">Every beat</button>
+              <button type="button" class="secondary" data-step-fill="backbeat">Backbeat (2, 4…)</button>
+              <button type="button" class="secondary" data-step-fill="alternate-bar">Every other bar</button>
+            </div>
+          </details>
           <span class="seq-hint" id="step-hint">Tap a cell to toggle a hit. Slice notes also appear here; clearing a cell removes its slice notes.</span>
         </div>
         <form id="step-groove-controls" class="seq-note-tools" hidden>
