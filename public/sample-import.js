@@ -157,13 +157,17 @@ export function plainCredit(value) {
   }).replace(/\s+/g, ' ').trim().slice(0, 200);
 }
 
-export async function searchCommons(query, signal) {
+export async function searchCommonsPage(query, signal, cursor) {
   const url = new URL('https://commons.wikimedia.org/w/api.php');
   url.search = new URLSearchParams({
     origin: '*', action: 'query', generator: 'search', gsrsearch: 'filetype:audio ' + query,
-    gsrnamespace: '6', gsrlimit: '24', prop: 'imageinfo', iiprop: 'url|mime|size|extmetadata',
+    gsrnamespace: '6', gsrlimit: '12', prop: 'imageinfo', iiprop: 'url|mime|size|extmetadata',
     iiextmetadatafilter: 'LicenseShortName|Artist', format: 'json', formatversion: '2',
   });
+  if (cursor) {
+    url.searchParams.set('gsrcontinue', cursor.gsrcontinue);
+    url.searchParams.set('continue', cursor.continue);
+  }
   const response = await fetch(catalogEndpoint(url), {
     credentials: 'omit', referrerPolicy: 'no-referrer',
     signal: withTimeout(signal, 12_000),
@@ -171,7 +175,11 @@ export async function searchCommons(query, signal) {
   if (!response.ok) throw new Error('Library unavailable');
   const data = await response.json();
   if (data.error) throw new Error('Library unavailable');
-  return (data.query?.pages ?? [])
+  const continuation = data.continue;
+  const validToken = (token) => typeof token === 'string' && token.length > 0 && token.length <= 1024;
+  const next = validToken(continuation?.gsrcontinue) && validToken(continuation?.continue)
+    ? { gsrcontinue: continuation.gsrcontinue, continue: continuation.continue } : null;
+  const matches = (data.query?.pages ?? [])
     .sort((a, b) => a.index - b.index)
     .flatMap((page) => {
       const info = page.imageinfo?.[0];
@@ -186,20 +194,24 @@ export async function searchCommons(query, signal) {
         filename: page.title.replace(/^File:/, ''),
         media: media.href, source: { url: source.href, license, ...(creator && { creator }) },
       }];
-    })
-    .slice(0, 12);
+    });
+  return { matches, next };
 }
 
-export async function searchOpenverse(query, signal) {
+export async function searchCommons(query, signal) {
+  return (await searchCommonsPage(query, signal)).matches;
+}
+
+export async function searchOpenversePage(query, signal, page = 1) {
   const url = new URL('https://api.openverse.org/v1/audio/');
-  url.search = new URLSearchParams({ q: query, page_size: '20' });
+  url.search = new URLSearchParams({ q: query, page_size: '12', page: String(page) });
   const response = await fetch(catalogEndpoint(url), {
     credentials: 'omit', referrerPolicy: 'no-referrer',
     signal: withTimeout(signal, 12_000),
   });
   if (!response.ok) throw new Error('Library unavailable');
   const data = await response.json();
-  return (data.results ?? []).flatMap((item) => {
+  const matches = (data.results ?? []).flatMap((item) => {
     if (typeof item.title !== 'string' || !item.license || item.duration > MAX_DURATION * 1000) return [];
     try {
       const media = sampleUrl(item.url);
@@ -212,5 +224,13 @@ export async function searchOpenverse(query, signal) {
     } catch {
       return [];
     }
-  }).slice(0, 12);
+  });
+  const next = Number.isSafeInteger(page) && page > 0 &&
+    ((Number.isSafeInteger(data.page_count) && page < data.page_count) ||
+     (typeof data.next === 'string' && data.next.length > 0)) ? page + 1 : null;
+  return { matches, next };
+}
+
+export async function searchOpenverse(query, signal) {
+  return (await searchOpenversePage(query, signal)).matches;
 }

@@ -1,7 +1,7 @@
 import { encodeWav } from './audio.js?v=0.11.0';
 import { padLabel } from './banks.js';
 import { connectFinder } from './finder.js?v=sample-transport.1';
-import { MAX_BYTES, decodeRemote, downloadSample, searchCommons, searchOpenverse } from './sample-import.js?v=credits.1';
+import { MAX_BYTES, decodeRemote, downloadSample, searchCommonsPage, searchOpenversePage } from './sample-import.js?v=search-pages.1';
 
 export function connectImporter({ currentTarget, selectedPad, folders, onLoad, announce }) {
   const $ = (id) => document.getElementById(id);
@@ -20,6 +20,8 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
   const player = $('clip-player');
   const clip = $('clip-preview');
   const status = $('clip-status');
+  const spinner = $('clip-spinner');
+  const more = $('import-more');
 
   function stopPreview() {
     preview?.controller.abort();
@@ -34,6 +36,7 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
       objectUrl = undefined;
     }
     player.hidden = true;
+    spinner.hidden = true;
     clip.hidden = true;
     if (clip.parentElement !== dialog) dialog.append(clip);
   }
@@ -46,13 +49,15 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
     $('import-error').textContent = '';
     clip.setAttribute('aria-label', 'Preview: ' + filename);
     padButton.textContent = 'Send to pad ' + padLabel(padTarget);
-    status.textContent = destination === undefined ? 'Preparing sample…' : 'Loading sample…';
+    status.textContent = destination === undefined ? 'Preparing sample… Please wait.' : 'Loading sample… Please wait.';
+    spinner.hidden = false;
     button.closest('.sample-result').append(clip);
     clip.hidden = false;
     clip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     try {
       const sample = await getSample(current.controller.signal);
       if (preview !== current) return;
+      spinner.hidden = true;
       current.sample = sample;
       if (current.destination !== undefined) {
         sendPreview(current.destination);
@@ -69,6 +74,7 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
       });
     } catch (error) {
       if (preview !== current) return;
+      spinner.hidden = true;
       current.failed = true;
       status.textContent = error.message || 'Could not prepare this sample.';
     }
@@ -147,7 +153,7 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
         sendPreview(destination);
       } else {
         preview.destination = destination;
-        status.textContent = 'Loading sample…';
+        status.textContent = 'Loading sample… Please wait.';
         clip.scrollIntoView({ block: 'nearest' });
       }
     });
@@ -250,8 +256,12 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
     finder.close();
     stopPreview();
     if (active?.remote) active.controller.abort();
-    search?.abort();
-    search = undefined;
+    if (search?.loading) {
+      search.controller.abort();
+      search = undefined;
+      more.hidden = true;
+      $('import-search-status').textContent = results.children.length ? 'Search again to load more sounds.' : '';
+    }
     if (!results.children.length) $('import-search-status').textContent = '';
   });
   $('import-local').addEventListener('click', () => {
@@ -271,27 +281,25 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
     void load(target, async (signal) => ({ ...await downloadSample(media, signal), media }), true);
   });
 
-  $('import-search-form').addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const query = $('import-query').value.trim();
-    if (!query) return;
-    search?.abort();
-    stopPreview();
-    const request = new AbortController();
-    search = request;
-    $('import-search-status').textContent = 'Searching…';
-    $('import-error').textContent = '';
-    results.replaceChildren();
-    const seen = new Set();
-    let completed = 0;
-    const unavailable = [];
-    const searchProvider = async (name, searchCatalog) => {
+  async function loadMore(session) {
+    if (session.loading || search !== session) return;
+    session.loading = true;
+    more.disabled = true;
+    more.hidden = false;
+    $('import-search-status').textContent = session.seen.size ? 'Loading more sounds…' : 'Searching…';
+    const providers = [
+      ['Commons', searchCommonsPage],
+      ['Openverse', searchOpenversePage],
+    ].filter(([name]) => session.cursors[name] !== null);
+    await Promise.all(providers.map(async ([name, searchCatalog]) => {
       try {
-        const matches = await searchCatalog(query, request.signal);
-        if (search !== request) return;
+        const { matches, next } = await searchCatalog(session.query, session.controller.signal, session.cursors[name]);
+        if (search !== session || session.controller.signal.aborted) return;
+        session.cursors[name] = next;
+        session.unavailable.delete(name);
         for (const { filename, media, source } of matches) {
-          if (seen.has(media)) continue;
-          seen.add(media);
+          if (session.seen.has(media)) continue;
+          session.seen.add(media);
           addResult(results, { filename, source, async getSample(signal) {
             const { bytes } = await downloadSample(media, signal);
             if (signal.aborted) throw signal.reason;
@@ -300,18 +308,34 @@ export function connectImporter({ currentTarget, selectedPad, folders, onLoad, a
           } });
         }
       } catch {
-        unavailable.push(name);
-      } finally {
-        completed++;
-        if (search !== request) return;
-        const state = completed < 2 ? 'Searching the other library…' :
-          unavailable.length ? unavailable.join(' and ') + (unavailable.length === 1 ? ' is' : ' are') + ' unavailable. Try again in a moment.' : '';
-        $('import-search-status').textContent = (seen.size ? seen.size + ' sounds · Preview or send to the editor.' :
-          completed === 2 && unavailable.length < 2 ? 'No compatible sounds found.' : '') + (state ? ' ' + state : '');
+        if (search === session && !session.controller.signal.aborted) session.unavailable.add(name);
       }
-    };
-    await Promise.all([searchProvider('Commons', searchCommons), searchProvider('Openverse', searchOpenverse)]);
-    if (search === request) search = undefined;
+    }));
+    if (search !== session || session.controller.signal.aborted) return;
+    session.loading = false;
+    more.disabled = false;
+    more.hidden = Object.values(session.cursors).every((cursor) => cursor === null);
+    more.textContent = session.unavailable.size ? 'Load more / retry' : 'Load more';
+    const unavailable = [...session.unavailable];
+    const message = unavailable.length ? unavailable.join(' and ') +
+      (unavailable.length === 1 ? ' is' : ' are') + ' unavailable. Try again.' : '';
+    $('import-search-status').textContent = (session.seen.size
+      ? session.seen.size + ' sounds · Preview or send to the editor.'
+      : unavailable.length ? '' : 'No compatible sounds found.') + (message ? ' ' + message : '');
+  }
+
+  more.addEventListener('click', () => { if (search) void loadMore(search); });
+  $('import-search-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const query = $('import-query').value.trim();
+    if (!query) return;
+    search?.controller.abort();
+    stopPreview();
+    search = { query, controller: new AbortController(), seen: new Set(),
+      cursors: { Commons: undefined, Openverse: 1 }, unavailable: new Set(), loading: false };
+    $('import-error').textContent = '';
+    results.replaceChildren();
+    void loadMore(search);
   });
 
   $('waveform').addEventListener('dragover', (event) => {

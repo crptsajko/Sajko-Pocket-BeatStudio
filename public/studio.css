@@ -2018,3 +2018,12 @@ label:has(> input[type="checkbox"]:checked) {
     aspect-ratio: 4 / 3;
   }
 }
+
+/* Online sample search and preview loading */
+.import-more { display: block; margin: 10px auto 0; min-height: 40px; }
+.import-more[hidden], .clip-spinner[hidden] { display: none; }
+.clip-loading { display: flex; align-items: center; gap: 8px; }
+.clip-loading:has(.import-message:empty) { display: none; }
+.clip-spinner { width: 14px; height: 14px; flex: none; border: 2px solid var(--muted); border-top-color: var(--accent); border-radius: 50%; animation: clip-spin .8s linear infinite; }
+@keyframes clip-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .clip-spinner { animation: none; } }

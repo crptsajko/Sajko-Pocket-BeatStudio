@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { downloadSample, MAX_BYTES, sampleUrl, searchCommons, searchOpenverse, plainCredit } from '../public/sample-import.js';
+import { downloadSample, MAX_BYTES, sampleUrl, searchCommons, searchOpenverse, searchCommonsPage, searchOpenversePage, plainCredit } from '../public/sample-import.js';
 
 test('public direct links are allowed, while streaming pages and URLs containing credentials are rejected', () => {
   assert.equal(sampleUrl('https://audio.example/loop.wav?download=1').pathname, '/loop.wav');
@@ -75,4 +75,52 @@ test('catalog credits include creators as safe plain text', async (t) => {
   const openverse = await searchOpenverse('loop', signal);
   assert.deepEqual(openverse[0].source, {url:'https://example.com/original',license:'CC BY 4.0',creator:'Taylor'});
   assert.deepEqual(openverse[1].source, {url:'https://example.com/b',license:'CC0'});
+});
+
+
+test('Commons advances with the server continuation and retains every valid result', async (t) => {
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    requests.push(url);
+    const second = url.searchParams.has('gsrcontinue');
+    const id = second ? 2 : 1;
+    return Response.json({
+      ...(!second && { continue: { continue: 'gsrcontinue||', gsrcontinue: '12|offset' } }),
+      query: { pages: [{ index: 1, title: `File:Sound ${id}.wav`, imageinfo: [{
+        mime: 'audio/wav', size: 10, duration: 1,
+        url: `https://upload.wikimedia.org/sound${id}.wav`,
+        descriptionurl: `https://commons.wikimedia.org/wiki/File:Sound${id}.wav`,
+        extmetadata: { LicenseShortName: { value: 'CC0' } },
+      }] }] },
+    });
+  });
+  const signal = new AbortController().signal;
+  const first = await searchCommonsPage('kick', signal);
+  const second = await searchCommonsPage('kick', signal, first.next);
+  assert.deepEqual(first.matches.map((sound) => sound.filename), ['Sound 1.wav']);
+  assert.deepEqual(second.matches.map((sound) => sound.filename), ['Sound 2.wav']);
+  assert.equal(requests[0].searchParams.get('gsrlimit'), '12');
+  assert.equal(requests[1].searchParams.get('gsrcontinue'), '12|offset');
+  assert.equal(requests[1].searchParams.get('continue'), 'gsrcontinue||');
+  assert.equal(second.next, null);
+});
+
+test('Openverse advances by page without following the returned URL', async (t) => {
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    requests.push(url);
+    const page = Number(url.searchParams.get('page'));
+    return Response.json({ page_count: 2, next: page === 1 ? 'https://untrusted.example/' : null,
+      results: [{ title: `Sound ${page}`, url: `https://audio.example/${page}.wav`,
+        foreign_landing_url: `https://example.com/${page}`, license: 'cc0', duration: 1000 }] });
+  });
+  const signal = new AbortController().signal;
+  const first = await searchOpenversePage('snare', signal);
+  const second = await searchOpenversePage('snare', signal, first.next);
+  assert.equal(first.matches[0].filename, 'Sound 1');
+  assert.equal(second.matches[0].filename, 'Sound 2');
+  assert.equal(requests[0].searchParams.get('page_size'), '12');
+  assert.equal(requests[1].hostname, 'api.openverse.org');
+  assert.equal(requests[1].searchParams.get('page'), '2');
+  assert.equal(second.next, null);
 });

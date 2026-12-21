@@ -7,8 +7,8 @@
   <meta name="description" content="SAJKO Pocket BeatStudio — a beat maker with 16 performance pads, sample editing, and a step sequencer.">
   <title>SAJKO Pocket BeatStudio</title>
   <link rel="icon" href="mark.svg?v=sajko.1" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=0.14.49-steps.1">
-  <script type="module" src="studio.js?v=0.14.49-steps.1"></script>
+  <link rel="stylesheet" href="studio.css?v=0.14.50-search.1">
+  <script type="module" src="studio.js?v=0.14.50-search.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -698,6 +698,7 @@
       </form>
       <p id="import-search-status" class="import-message" role="status"></p>
       <ul id="import-results" class="sample-results" aria-label="Matching sounds"></ul>
+      <button type="button" class="secondary import-more" id="import-more" hidden>Load more</button>
       <details class="find-folder import-link-options" id="import-link-options">
         <summary>Use an audio link</summary>
         <form id="import-link-form" novalidate>
@@ -712,7 +713,7 @@
         <audio id="clip-player" controls preload="auto" aria-label="Sample preview"></audio>
         <button type="button" class="icon-button" id="clip-close" aria-label="Close preview" title="Close preview"><span data-icon="close"></span></button>
       </div>
-      <p id="clip-status" class="import-message" role="status"></p>
+      <div class="clip-loading" role="status"><span id="clip-spinner" class="clip-spinner" aria-hidden="true" hidden></span><span id="clip-status" class="import-message"></span></div>
       <div class="clip-destinations">
         <button type="button" class="secondary" id="clip-pad" disabled>Send to pad</button>
         <button type="button" class="export" id="clip-edit" disabled>Open in editor</button>
